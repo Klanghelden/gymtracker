@@ -20,7 +20,7 @@ const view = $('#view'), gym = $('#gym'), sheet = $('#sheet');
 // ---------- Daten ----------
 const S = { settings: {}, plan: null, saved: null, products: null, active: null, workouts: {}, food: {}, weights: {}, live: false, mem: false, slow: false, tab: 'heute', day: iso(), lift: '' };
 let db = null, base = '', act = null, open = null, ed = null, foodBase = null, scanned = null;
-const KEY = 'gymlog-ausgang';
+const KEY = 'gymlog-ausgang', VERSION = document.currentScript?.src.split('?v=')[1] || '';
 let box = {}; const busy = {}; let offline = false;
 const saveBox = () => { try { localStorage.setItem(KEY + base, JSON.stringify(box)); } catch {} };
 const pathOf = (c, id) => c === 'main' ? `${base}/${id}` : `${base}/lists/${c}/${id}`;
@@ -36,7 +36,14 @@ function bootLocal() {
   const raw = localStorage.getItem(LOCAL);
   if (raw) try { const d = JSON.parse(raw); PARTS.forEach(k => { if (d[k]) S[k] = d[k]; }); act = S.active && clone(S.active); } catch { localStorage.setItem(LOCAL + '-defekt', raw); }
   navigator.storage?.persist?.().catch(() => {});
-  if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && isSecureContext) {
+    const sw = navigator.serviceWorker, had = !!sw.controller; let fresh = false;
+    const swap = () => { if (fresh && !sheet.open && !gym.open) { fresh = false; location.reload(); } };
+    sw.register('sw.js', { updateViaCache: 'none' }).then(reg => document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); })).catch(() => {});
+    // Neue Version da: neu laden, aber nie mitten in einer Eingabe
+    sw.addEventListener('controllerchange', () => { if (had) { fresh = true; swap(); } });
+    [sheet, gym].forEach(d => d.addEventListener('close', () => setTimeout(swap, 400)));
+  }
 }
 async function run(op) {
   const ref = db.doc(op.path);
@@ -158,7 +165,7 @@ const V = {
     return `<div class="top"><h1>${esc(S.plan.name)}</h1><button class="link" data-a="sheet" data-v="splits">Plan wechseln</button> <button class="link" data-a="sheet" data-v="planname" data-x="rename">Umbenennen</button></div>
 ${S.plan.days.length ? '' : '<section class="sec"><p class="empty">Dein Plan ist noch leer. Leg einen Trainingstag an und wähle dabei gleich die Wochentage.</p><button class="btn wide" style="margin-top:14px" data-a="edit" data-v="">Trainingstag anlegen</button></section>'}${!S.plan.days.length ? '' : `<section class="sec" style="padding-top:12px">${WDL.map((w, i) => { const d = byId(S.plan.week[i]); return `<button class="wk" data-a="sheet" data-v="weekday" data-x="${i}"><b>${WD[i]}</b><span class="dot ${d ? col(d.color) : ''}" ${d ? '' : 'style="visibility:hidden"'}></span><span class="${d ? '' : 'mut'}" style="margin:0">${esc(d ? d.name : 'Pause')}</span><span class="mut">Ändern</span></button>`; }).join('')}
 <button class="btn two wide" style="margin-top:18px" data-a="sheet" data-v="cal">In den iPhone-Kalender</button></section>
-<section class="sec"><h2>Trainingstage</h2>${S.plan.days.map(d => `<article class="day ${col(d.color)}"><div class="row"><h3>${esc(d.name)}</h3><button class="link" data-a="edit" data-v="${esc(d.id)}">Bearbeiten</button></div><ul>${d.ex.map(e => `<li><span>${esc(e.n)}</span><span>${e.s} × ${esc(e.r)}</span></li>`).join('')}</ul></article>`).join('')}
+<section class="sec"><h2>Trainingstage</h2>${S.plan.days.map(d => `<article class="day ${col(d.color)}"><div class="row"><h3>${esc(d.name)}</h3><button class="link" data-a="edit" data-v="${esc(d.id)}">Bearbeiten</button></div><ul>${d.ex.map(e => `<li>${exIcon(e.n)}<span>${esc(e.n)}</span><span>${e.s} × ${esc(e.r)}</span></li>`).join('')}</ul></article>`).join('')}
 <button class="btn two wide" style="margin-top:14px" data-a="edit" data-v="">Trainingstag hinzufügen</button></section>`}`;
   },
   essen() {
@@ -180,7 +187,7 @@ ${S.plan.days.length ? '' : '<section class="sec"><p class="empty">Dein Plan ist
 <button class="btn two wide" style="margin-top:14px" data-a="sheet" data-v="weight">Gewicht eintragen</button></section>
 <section class="sec"><h2>Kraft</h2>${names.length ? `<select id="lift" aria-label="Übung" style="margin-top:12px">${names.map(n => `<option ${n === S.lift ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>${lift.length > 1 ? chart('lift', lift, w, { unit: bw ? 'Wdh.' : 'kg' }) : `<p class="empty">Nach dem zweiten Training mit dieser Übung erscheint die Kurve. Bisher: ${fmt(lift[0].v, 1)} ${bw ? 'Wdh.' : 'kg'}.</p>`}<small>${bw ? 'Meiste Wiederholungen in einem Satz.' : 'Geschätztes Maximalgewicht für eine Wiederholung, berechnet aus deinem besten Satz.'}</small>` : `<p class="empty">Nach deinem ersten Training siehst du hier, wie du stärker wirst.</p>`}</section>
 ${h.length ? `<section class="sec"><h2>Trainings</h2>${h.slice(0, 40).map(x => `<details><summary><span class="dot ${col(x.color)}"></span><span class="t">${esc(x.name)}<small>${nice(x.date)}, ${x.min} Min.</small></span><span class="num" style="font-size:22px">${fmt(vol(x))} kg</span></summary>${x.ex.map(e => `<p>${esc(e.n)}<br><small>${e.sets.map(setTxt).join(', ')}</small></p>`).join('')}<button class="link" data-a="delwork" data-v="${esc(x.id)}">Training löschen</button></details>`).join('')}</section>` : ''}
-<section class="sec"><h2>Backup</h2><p class="mut" style="margin:6px 0 14px">${S.local ? 'Deine Daten liegen nur auf diesem Gerät. ' : ''}Sichere alles als Datei, zum Beispiel in iCloud Drive, und lies es auf einem neuen Handy wieder ein.</p><div class="g2"><button class="btn two" data-a="export">Exportieren</button><button class="btn two" data-a="import">Importieren</button></div><input id="file" type="file" accept=".json,application/json" hidden></section>`;
+<section class="sec"><h2>Backup</h2><p class="mut" style="margin:6px 0 14px">${S.local ? 'Deine Daten liegen nur auf diesem Gerät. ' : ''}Sichere alles als Datei, zum Beispiel in iCloud Drive, und lies es auf einem neuen Handy wieder ein.</p><div class="g2"><button class="btn two" data-a="export">Exportieren</button><button class="btn two" data-a="import">Importieren</button></div><input id="file" type="file" accept=".json,application/json" hidden>${VERSION ? `<p style="margin-top:22px"><small>Version ${VERSION}</small></p>` : ''}</section>`;
   }
 };
 function foodHead(s, extra) {
@@ -249,29 +256,47 @@ const SH = {
   weight: () => head('Gewicht eintragen') + `<form data-f="weight"><div class="g2">${field('w-kg', 'Gewicht in kg', '', 'inputmode="decimal" required')}${field('w-date', 'Datum', iso(), `type="date" max="${iso()}" required`)}</div><button class="btn wide">Speichern</button></form>`,
   weights: () => head('Alle Werte') + `<ul class="list">${weights().reverse().map(w => `<li><span class="t">${nice(w.date)}</span><span class="num">${fmt(w.kg, 1)} kg</span><button class="ico" data-a="delweight" data-v="${esc(w.date)}" aria-label="Löschen">×</button></li>`).join('')}</ul>`,
   goals: () => head('Deine Ziele') + `<form data-f="goals"><div class="g2">${field('z-kcal', 'Kalorien pro Tag', inp(S.settings.kcal))}${field('z-protein', 'Eiweiß pro Tag in g', inp(S.settings.protein))}${field('z-goal', 'Zielgewicht in kg', inp(S.settings.goal))}${field('z-rest', 'Satzpause in Sekunden', inp(S.settings.rest || 120))}</div><button class="btn wide">Speichern</button></form>`,
-  food: () => { foodBase = null; scanned = null; return head('Essen eintragen') + (window.claude ? '' : '<button class="btn two wide scanbtn" data-a="sheet" data-v="scan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4M7 8v8M10.5 8v8M14 8v8M17 8v8"/></svg>Barcode scannen</button>') + `<form data-f="food"><p id="prod" hidden></p>${field('f-name', 'Lebensmittel', '', 'placeholder="Suchen oder selbst eintippen" required')}<div id="hits"></div><div class="g2">${field('f-g', 'Menge in g')}${field('f-kcal', 'Kalorien', '', 'inputmode="decimal" required')}</div><div class="g2" style="grid-template-columns:repeat(3,minmax(0,1fr))">${field('f-p', 'Eiweiß g')}${field('f-c', 'Kohlenh. g')}${field('f-f', 'Fett g')}</div><button class="btn wide">Eintragen</button><p style="margin-top:10px"><small>Die Vorschläge sind Richtwerte. Im Zweifel zählt die Packung.</small></p></form>`; },
+  food: () => { foodBase = null; scanned = null; return head('Essen eintragen') + (window.claude ? '' : '<button class="btn two wide scanbtn" data-a="sheet" data-v="scan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4M7 8v8M10.5 8v8M14 8v8M17 8v8"/></svg>Barcode scannen</button>') + `<form data-f="food"><p id="prod" hidden></p>${field('f-name', 'Lebensmittel', '', 'placeholder="Suchen oder selbst eintippen" required')}<div id="hits"></div><div class="g2">${field('f-g', 'Menge in g')}${field('f-kcal', 'Kalorien', '', 'inputmode="decimal" required')}</div><div class="g2 g3">${field('f-p', 'Eiweiß')}${field('f-c', 'Kohlenhydrate')}${field('f-f', 'Fett')}</div><button class="btn wide">Eintragen</button><p style="margin-top:10px"><small>Die Vorschläge sind Richtwerte. Im Zweifel zählt die Packung.</small></p></form>`; },
   scan: () => head('Barcode scannen') + `<div class="cam"><video id="cam" playsinline muted></video><i></i></div><p id="cmsg" role="status">Kamera startet …</p><form data-f="code">${field('c-code', 'Oder Nummer unter dem Barcode eintippen', '', 'inputmode="numeric" maxlength="14"')}<button class="btn two wide">Produkt suchen</button></form><p style="margin-top:10px"><small>Die Nährwerte kommen von Open Food Facts. Dorthin wird nur die Barcode-Nummer geschickt.</small></p>`,
   cal: () => head('In den iPhone-Kalender') + `<p class="mut">Du bekommst eine Kalenderdatei mit jede Woche wiederkehrenden Terminen. Änderst du später den Plan, erstell sie neu und lösche vorher die alten Termine.</p><form data-f="cal"><div class="g2">${field('k-time', 'Uhrzeit', S.settings.time || '18:00', 'type="time" required')}${field('k-min', 'Dauer in Minuten', S.settings.min || 75)}</div><button class="btn wide">Kalenderdatei erstellen</button></form>`,
   finish: () => {
     const n = act.ex.reduce((a, e) => a + e.sets.filter(s => s.ok).length, 0), all = act.ex.reduce((a, e) => a + e.sets.length, 0);
     return head('Training beenden') + (n ? `<p>${n} von ${all} Sätzen abgehakt.${n < all ? ' Offene Sätze werden nicht gespeichert.' : ''}</p><button class="btn wide" data-a="finish">Speichern und beenden</button>` : '<p>Du hast noch keinen Satz abgehakt.</p>') + '<button class="btn two wide" data-a="discard" style="margin-top:10px">Training verwerfen</button>';
   },
-  addex: () => head('Übung hinzufügen') + `<form data-f="addex">${field('a-name', 'Name', '', 'list="lib" required')}<datalist id="lib">${LIB.map(n => `<option value="${esc(n)}">`).join('')}</datalist><button class="btn wide">Hinzufügen</button></form>`,
+  pick: () => `<div class="ptop">${head(pk.mode === 'swap' ? 'Übung tauschen' : 'Übungen wählen')}<input id="pq" type="search" value="${esc(pk.q)}" placeholder="Übung suchen" autocomplete="off" aria-label="Übung suchen"><div class="pf" role="group" aria-label="Muskelgruppe">${['Alle', ...GROUPS].map((g, i) => `<button data-a="pg" data-v="${i - 1}" aria-pressed="${pk.g === i - 1}">${g}</button>`).join('')}</div></div><div id="pgrid">${pickGrid()}</div><div class="pbot"><button class="btn wide" data-a="pdone" ${pk.sel.length ? '' : 'disabled'}>${pickLabel()}</button></div>`,
   edit: () => head(ed.isNew ? 'Neuer Trainingstag' : 'Trainingstag bearbeiten') + `<form data-f="edit">${field('e-name', 'Name', ed.name, 'data-k="name" required')}<div class="cs" role="group" aria-label="Farbe">${Object.entries(COL).map(([c, n]) => `<button type="button" class="${c}" data-a="ecol" data-v="${c}" aria-label="${n}" aria-pressed="${ed.color === c}"></button>`).join('')}</div>
 <p class="fl">Wochentage</p><div class="wds" role="group" aria-label="Wochentage">${WD.map((w, i) => `<button type="button" data-a="ewd" data-v="${i}" aria-pressed="${!!ed.wd[i]}" aria-label="${WDL[i]}">${w}</button>`).join('')}</div>${ed.wd.some((on, i) => on && S.plan.week[i] && S.plan.week[i] !== ed.id) ? `<small>Ersetzt dort: ${ed.wd.map((on, i) => on && S.plan.week[i] && S.plan.week[i] !== ed.id ? `${WD[i]} ${esc(byId(S.plan.week[i])?.name)}` : '').filter(Boolean).join(', ')}</small>` : ''}
-${ed.isNew ? `<label for="e-tpl">Übungen aus Vorlage übernehmen<select id="e-tpl"><option value="">Selbst zusammenstellen</option>${Object.entries(DAYS).map(([k, d]) => `<option value="${k}" ${ed.tpl === k ? 'selected' : ''}>${esc(d[0])}</option>`).join('')}</select></label>` : ''}<p class="fl">Übungen</p><datalist id="lib">${LIB.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
-${ed.ex.map((e, i) => `<div class="exr"><input id="e-n${i}" value="${esc(e.n)}" data-k="n" data-i="${i}" list="lib" aria-label="Übung ${i + 1}" placeholder="Übung"><button type="button" class="ico" data-a="eup" data-v="${i}" aria-label="Nach oben" ${i ? '' : 'disabled style="opacity:.25"'}>↑</button><button type="button" class="ico" data-a="edown" data-v="${i}" aria-label="Nach unten" ${i < ed.ex.length - 1 ? '' : 'disabled style="opacity:.25"'}>↓</button><button type="button" class="ico" data-a="edel" data-v="${i}" aria-label="Entfernen">×</button><div>${field('e-s' + i, 'Sätze', e.s, `data-k="s" data-i="${i}" inputmode="numeric"`)}${field('e-r' + i, 'Wdh.', e.r, `data-k="r" data-i="${i}"`)}<label class="ck"><input id="e-b${i}" type="checkbox" data-k="b" data-i="${i}" ${e.b ? 'checked' : ''}>Langhantel</label></div></div>`).join('')}
-<button type="button" class="btn two wide" data-a="eadd">Übung hinzufügen</button><button class="btn wide" style="margin-top:10px">Speichern</button>${ed.isNew ? '' : '<p style="text-align:center;margin-top:8px"><button type="button" class="link" data-a="ekill">Trainingstag löschen</button></p>'}</form>`,
+${ed.isNew ? `<p class="fl">Mit Vorlage starten</p><div class="pf tpl">${Object.entries(DAYS).map(([k, d]) => `<button type="button" data-a="etpl" data-v="${k}" aria-pressed="${ed.tpl === k}"><span class="dot ${d[1]}"></span>${esc(d[0])}</button>`).join('')}</div>` : ''}<p class="fl">Übungen</p>
+${ed.ex.length ? '' : '<p class="empty" style="margin-top:6px">Noch keine Übungen. Such dir welche aus oder starte mit einer Vorlage.</p>'}${ed.ex.map((e, i) => `<div class="exr"><button type="button" class="exn" data-a="eswap" data-v="${i}" aria-label="${esc(e.n)} tauschen">${exIcon(e.n)}<span>${esc(e.n)}<small>${esc(muscle(e.n))}</small></span></button><button type="button" class="ico" data-a="edel" data-v="${i}" aria-label="${esc(e.n)} entfernen">×</button><div><div class="stp" role="group" aria-label="Sätze"><button type="button" data-a="eset" data-v="${i}" data-x="-1" aria-label="Ein Satz weniger">−</button><b>${esc(e.s)}<small>${num(e.s) === 1 ? 'Satz' : 'Sätze'}</small></b><button type="button" data-a="eset" data-v="${i}" data-x="1" aria-label="Ein Satz mehr">+</button></div><label class="rp"><input id="e-r${i}" value="${esc(e.r)}" data-k="r" data-i="${i}" autocomplete="off" aria-label="Wiederholungen"><small>Wdh.</small></label><button type="button" class="ico" data-a="eup" data-v="${i}" aria-label="Nach oben" ${i ? '' : 'disabled'}>↑</button><button type="button" class="ico" data-a="edown" data-v="${i}" aria-label="Nach unten" ${i < ed.ex.length - 1 ? '' : 'disabled'}>↓</button></div>${EXBY[e.n] ? '' : `<label class="ck"><input id="e-b${i}" type="checkbox" data-k="b" data-i="${i}" ${e.b ? 'checked' : ''}>Mit Langhantel, Scheiben anzeigen</label>`}</div>`).join('')}
+<button type="button" class="btn two wide" data-a="eadd">Übungen aussuchen</button><button class="btn wide" style="margin-top:10px">Speichern</button>${ed.isNew ? '' : '<p style="text-align:center;margin-top:8px"><button type="button" class="link" data-a="ekill">Trainingstag löschen</button></p>'}</form>`,
   import: () => head('Backup einlesen') + `<p>Gefunden: ${Object.keys(imp.workouts).length} Trainings, ${Object.keys(imp.weights).length} Gewichtswerte und ${Object.keys(imp.food).length} Tage mit Essen.</p><p class="mut" style="margin-top:8px">Einträge vom selben Tag oder Training werden überschrieben, ebenso Plan und Ziele. Alles andere bleibt.</p><button class="btn wide" data-a="doimport">Einlesen</button>`
 };
+// Bebilderte Übungsauswahl
+let pk = { mode: 'edit', q: '', g: -1, sel: [] };
+const pickLabel = () => pk.sel.length ? (pk.sel.length === 1 ? '1 Übung hinzufügen' : `${pk.sel.length} Übungen hinzufügen`) : 'Tippe Übungen an';
+const muscle = n => MUSCLE[EXBY[n]?.m]?.[1] || 'Eigene Übung';
+// Eigene Übungen aus Plan und Verlauf tauchen wieder in der Auswahl auf
+const ownEx = () => [...new Set([...(S.plan?.days || []).flatMap(d => d.ex.map(e => e.n)), ...Object.values(S.workouts).flatMap(w => w.ex.map(e => e.n)), ...pk.sel])].filter(n => n && !EXBY[n]);
+function pickGrid() {
+  const q = pk.q.trim().toLowerCase(), ws = q.split(/\s+/), have = pk.mode === 'gym' ? act.ex.map(e => e.n) : ed.ex.map(e => e.n);
+  const hit = n => ws.every(w => (n + ' ' + muscle(n)).toLowerCase().includes(w));
+  const tile = n => `<button class="tile" data-a="ptog" data-v="${esc(n)}" aria-pressed="${pk.sel.includes(n)}">${exIcon(n)}<span>${esc(n)}</span>${have.includes(n) ? '<small>Schon drin</small>' : ''}${pk.sel.includes(n) ? `<b>${pk.mode === 'swap' ? '✓' : pk.sel.indexOf(n) + 1}</b>` : ''}</button>`;
+  const sec = (t, l) => l.length ? `<h3>${t}</h3><div class="tiles">${l.map(tile).join('')}</div>` : '';
+  const own = pk.g < 0 ? ownEx().filter(hit) : [], html = sec('Deine eigenen', own) + GROUPS.map((g, i) => pk.g < 0 || pk.g === i ? sec(g, EXERCISES.filter(e => MUSCLE[e.m][0] === i && hit(e.n)).map(e => e.n)) : '').join('');
+  const exact = q && [...EXERCISES.map(e => e.n), ...ownEx()].some(n => n.toLowerCase() === q);
+  return html + (q && !exact ? `<button class="btn two wide" style="margin-top:16px" data-a="pown">„${esc(pk.q.trim())}“ als eigene Übung</button>` : '') + (!q ? '<p class="mut" style="margin-top:16px;font-size:14px">Fehlt etwas? Tipp den Namen oben ein und leg ihn als eigene Übung an.</p>' : '');
+}
+function openPick(mode, i) { pk = { mode, i, q: '', g: -1, sel: [] }; openSheet('pick'); }
+const drawPick = () => { $('#pgrid').innerHTML = pickGrid(); const b = $('.pbot .btn'); b.textContent = pickLabel(); b.disabled = !pk.sel.length; };
+const newEx = n => { const e = EXBY[n]; return { n, s: e?.s || 3, r: e?.r || '8–12', b: !!e?.b }; };
 let imp = null;
-function openSheet(name, arg) { if (!SH[name]) return; stopScan(); open = { name, arg }; const y = 0; sheet.innerHTML = SH[name](arg); if (!sheet.open) sheet.showModal(); sheet.scrollTop = y; if (['weight', 'food', 'addex', 'planname'].includes(name)) $('input', sheet).focus(); if (name === 'scan') startScan(); }
+function openSheet(name, arg) { if (!SH[name]) return; stopScan(); open = { name, arg }; const y = 0; sheet.innerHTML = SH[name](arg); if (!sheet.open) sheet.showModal(); sheet.scrollTop = y; if (['weight', 'food', 'planname'].includes(name)) $('input', sheet).focus(); if (name === 'scan') startScan(); }
 function redraw() { const y = sheet.scrollTop; sheet.innerHTML = SH[open.name](open.arg); sheet.scrollTop = y; snap(); }
 const closeSheet = () => sheet.open && sheet.close();
 sheet.addEventListener('close', () => { stopScan(); open = null; snap(); });
 sheet.addEventListener('click', e => { if (e.target === sheet && e.offsetY < 0) closeSheet(); });
-function snap() { window.claude?.hot?.snapshot?.(() => ({ tab: S.tab, day: S.day, gym: gym.open ? 1 : 0, open: open && !['finish', 'import', 'scan'].includes(open.name) ? { ...open, ed, foodBase, vals: $$('input', sheet).filter(i => i.id && i.type !== 'checkbox').map(i => [i.id, i.value]) } : null })); }
-function restore(o) { if (o.name === 'edit') { if (!o.ed || !S.plan) return; ed = o.ed; } if ((['weekday', 'cal'].includes(o.name) || o.arg === 'rename') && !S.plan) return; if (o.name === 'addex' && !act) return; openSheet(o.name, o.arg); foodBase = o.foodBase; o.vals.forEach(([i, v]) => { const x = document.getElementById(i); if (x) x.value = v; }); }
+function snap() { window.claude?.hot?.snapshot?.(() => ({ tab: S.tab, day: S.day, gym: gym.open ? 1 : 0, open: open && !['finish', 'import', 'scan', 'pick'].includes(open.name) ? { ...open, ed, foodBase, vals: $$('input', sheet).filter(i => i.id && i.type !== 'checkbox').map(i => [i.id, i.value]) } : null })); }
+function restore(o) { if (o.name === 'edit') { if (!o.ed || !S.plan) return; ed = o.ed; } if ((['weekday', 'cal'].includes(o.name) || o.arg === 'rename') && !S.plan) return; openSheet(o.name, o.arg); foodBase = o.foodBase; o.vals.forEach(([i, v]) => { const x = document.getElementById(i); if (x) x.value = v; }); }
 
 // ---------- Barcode ----------
 const LIBSRC = 'https://cdn.jsdelivr.net/npm/barcode-detector@3.2.5/dist/iife/ponyfill.js', LIBSUM = 'sha384-8t95xhsUmHRfwPozqKyHSZVz5xUr9iHGElQJnq82cZ1yjKd2hPXuQeKFMVhtcUJd';
@@ -336,8 +361,8 @@ function drawGym() {
   const y = gym.scrollTop;
   gym.innerHTML = `<div class="gh"><div class="row"><button data-a="min">Minimieren</button><span class="num" id="clock" style="font-size:22px"></span><button class="btn" data-a="sheet" data-v="finish">Beenden</button></div><div id="now"></div></div><div class="gw">${act.ex.map((e, i) => {
     const l = lastFor(e.n);
-    return `<section class="ex"><div class="row"><h3>${esc(e.n)}</h3><button class="ico" data-a="gdel" data-v="${i}" aria-label="${esc(e.n)} entfernen">×</button></div><small>${e.r ? 'Ziel ' + esc(e.r) + ' Wdh. ' : ''}${l.length ? 'Letztes Mal: ' + l.map(setTxt).join(', ') : ''}</small><div class="set sh" aria-hidden="true"><span></span><span>kg</span><span>Wdh.</span><span></span></div>${e.sets.map((s, j) => `<div class="set ${s.ok ? 'ok' : ''}"><span class="num" style="font-size:20px">${j + 1}</span><input id="kg-${i}-${j}" data-i="${i}" data-j="${j}" data-g="kg" inputmode="decimal" value="${inp(s.kg)}" autocomplete="off" aria-label="Satz ${j + 1} Gewicht in kg"><input id="r-${i}-${j}" data-i="${i}" data-j="${j}" data-g="r" inputmode="numeric" value="${s.r || ''}" autocomplete="off" aria-label="Satz ${j + 1} Wiederholungen"><button data-a="ok" data-v="${i}" data-x="${j}" aria-pressed="${!!s.ok}" aria-label="Satz ${j + 1} geschafft"><svg viewBox="0 0 24 24"><path d="M4 13l5 5L20 6"/></svg></button></div>`).join('')}<div class="row"><button class="link" data-a="gadd" data-v="${i}">Satz dazu</button>${e.sets.length > 1 ? `<button class="link" data-a="gsub" data-v="${i}">Letzten Satz weg</button>` : ''}</div></section>`;
-  }).join('')}<button class="btn two wide" style="margin-top:20px" data-a="sheet" data-v="addex">Übung hinzufügen</button></div><div class="rest" id="rest" hidden><span class="num" id="rt"></span><button data-a="more">+30 s</button><button data-a="skip">Weiter</button></div>`;
+    return `<section class="ex"><div class="row">${exIcon(e.n)}<h3 style="flex:1">${esc(e.n)}</h3><button class="ico" data-a="gdel" data-v="${i}" aria-label="${esc(e.n)} entfernen">×</button></div><small>${e.r ? 'Ziel ' + esc(e.r) + ' Wdh. ' : ''}${l.length ? 'Letztes Mal: ' + l.map(setTxt).join(', ') : ''}</small><div class="set sh" aria-hidden="true"><span></span><span>kg</span><span>Wdh.</span><span></span></div>${e.sets.map((s, j) => `<div class="set ${s.ok ? 'ok' : ''}"><span class="num" style="font-size:20px">${j + 1}</span><input id="kg-${i}-${j}" data-i="${i}" data-j="${j}" data-g="kg" inputmode="decimal" value="${inp(s.kg)}" autocomplete="off" aria-label="Satz ${j + 1} Gewicht in kg"><input id="r-${i}-${j}" data-i="${i}" data-j="${j}" data-g="r" inputmode="numeric" value="${s.r || ''}" autocomplete="off" aria-label="Satz ${j + 1} Wiederholungen"><button data-a="ok" data-v="${i}" data-x="${j}" aria-pressed="${!!s.ok}" aria-label="Satz ${j + 1} geschafft"><svg viewBox="0 0 24 24"><path d="M4 13l5 5L20 6"/></svg></button></div>`).join('')}<div class="row"><button class="link" data-a="gadd" data-v="${i}">Satz dazu</button>${e.sets.length > 1 ? `<button class="link" data-a="gsub" data-v="${i}">Letzten Satz weg</button>` : ''}</div></section>`;
+  }).join('')}<button class="btn two wide" style="margin-top:20px" data-a="gpick">Übungen hinzufügen</button></div><div class="rest" id="rest" hidden><span class="num" id="rt"></span><button data-a="more">+30 s</button><button data-a="skip">Weiter</button></div>`;
   gym.scrollTop = y; drawNow(); clock();
 }
 function drawNow() {
@@ -357,6 +382,23 @@ function clock() {
 }
 function beep() { try { [0, .25].forEach(t => { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = 880; g.gain.value = .15; o.connect(g).connect(audio.destination); o.start(audio.currentTime + t); o.stop(audio.currentTime + t + .14); }); } catch {} }
 const mkEx = e => { const l = lastFor(e.n); return { n: e.n, r: e.r || '', b: !!e.b, sets: [...Array(Math.max(1, Math.min(12, e.s || 3)))].map((_, j) => { const p = l[j] || l.at(-1); return { kg: p?.kg || 0, r: p?.r || 0, ok: false }; }) }; };
+
+// ---------- Tastatur ----------
+// iOS legt die Tastatur über die Seite. Das Eingabefenster zieht deshalb in den sichtbaren Bereich darüber.
+const vv = window.visualViewport; let full = 0, fullW = 0;
+function keyboard() {
+  if (vv.scale > 1.01) return;
+  if (fullW !== innerWidth) { fullW = innerWidth; full = 0; } full = Math.max(full, vv.height);
+  const typing = /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName), kb = typing && full - vv.height > 120, r = document.documentElement;
+  r.classList.toggle('kb', kb); r.style.setProperty('--vt', vv.offsetTop + 'px'); r.style.setProperty('--vh', vv.height + 'px'); r.style.setProperty('--kb', (kb ? full - vv.height : 0) + 'px');
+  if (kb && sheet.open) seen();
+}
+function seen() {
+  const f = document.activeElement; if (!f || !sheet.contains(f) || f.id === 'pq') return;
+  const a = f.getBoundingClientRect(), b = sheet.getBoundingClientRect(), low = f.id === 'f-name' && $('.hits') ? $('.hits').getBoundingClientRect().bottom : a.bottom;
+  if (low > b.bottom - 16) sheet.scrollTop += Math.min(low - b.bottom + 16, a.top - b.top - 40); else if (a.top < b.top + 30) sheet.scrollTop -= b.top + 30 - a.top;
+}
+if (vv) { vv.addEventListener('resize', keyboard); vv.addEventListener('scroll', keyboard); document.addEventListener('focusin', () => setTimeout(keyboard, 60)); document.addEventListener('focusout', () => setTimeout(keyboard, 60)); }
 
 // ---------- Aktionen ----------
 const swap = (a, i, j) => { [a[i], a[j]] = [a[j], a[i]]; };
@@ -380,8 +422,19 @@ const A = {
   delplan(v) { if (!ready()) return; const old = S.saved, n = clone(old); delete n.plans[v]; put('main', 'saved', n); if (open) redraw(); toast('Plan gelöscht.', 'Rückgängig', () => { put('main', 'saved', old); if (open?.name === 'splits') redraw(); }); },
   ewd(i) { ed.wd[i] = !ed.wd[i]; redraw(); },
   setday(v, i) { if (!ready()) return; const p = clone(S.plan); p.week[i] = v; editPlan(p); closeSheet(); },
-  edit(v) { const d = byId(v); ed = d ? { ...clone(d), wd: S.plan.week.map(w => w === d.id) } : { id: uid(), isNew: true, wd: WD.map(() => false), name: '', color: 'rbygw'[S.plan.days.length % 5], ex: [{ n: '', s: 3, r: '8–12', b: false }] }; openSheet('edit'); },
-  ecol(v) { ed.color = v; redraw(); }, eup(i) { swap(ed.ex, +i, i - 1); redraw(); }, edown(i) { swap(ed.ex, +i, +i + 1); redraw(); }, edel(i) { ed.ex.splice(i, 1); redraw(); }, eadd() { ed.ex.push({ n: '', s: 3, r: '8–12', b: false }); redraw(); $('#e-n' + (ed.ex.length - 1)).focus(); },
+  edit(v) { const d = byId(v); ed = d ? { ...clone(d), wd: S.plan.week.map(w => w === d.id) } : { id: uid(), isNew: true, wd: WD.map(() => false), name: '', color: 'rbygw'[S.plan.days.length % 5], ex: [] }; openSheet('edit'); },
+  ecol(v) { ed.color = v; redraw(); }, eup(i) { swap(ed.ex, +i, i - 1); redraw(); }, edown(i) { swap(ed.ex, +i, +i + 1); redraw(); }, edel(i) { ed.ex.splice(i, 1); redraw(); }, eadd() { openPick('edit'); }, eswap(i) { openPick('swap', +i); }, gpick() { openPick('gym'); },
+  etpl(k) { ed.tpl = k; ed.ex = unpack(k); if (!ed.name.trim() || Object.values(DAYS).some(d => d[0] === ed.name)) { ed.name = DAYS[k][0]; ed.color = DAYS[k][1]; } redraw(); },
+  eset(i, d) { ed.ex[i].s = Math.min(12, Math.max(1, (Math.round(num(ed.ex[i].s)) || 3) + +d)); redraw(); },
+  pg(i) { pk.g = +i; const x = $('.pf').scrollLeft; redraw(); $('.pf').scrollLeft = x; sheet.scrollTop = 0; },
+  ptog(n) { pk.sel = pk.sel.includes(n) ? pk.sel.filter(x => x !== n) : pk.mode === 'swap' ? [n] : [...pk.sel, n]; if (pk.mode === 'swap') return A.pdone(); drawPick(); },
+  pown() { const n = pk.q.trim().slice(0, 60); if (!pk.sel.includes(n)) pk.sel.push(n); pk.q = ''; $('#pq').value = ''; if (pk.mode === 'swap') return A.pdone(); drawPick(); sheet.scrollTop = 0; },
+  pdone() {
+    if (!pk.sel.length) return;
+    if (pk.mode === 'gym') { const plan = S.plan?.days.flatMap(d => d.ex) || []; cur = act.ex.length; pk.sel.forEach(n => act.ex.push(mkEx(plan.find(e => e.n === n) || newEx(n)))); closeSheet(); drawGym(); $$('.ex')[cur]?.scrollIntoView(); saveAct(); return; }
+    if (pk.mode === 'swap') ed.ex[pk.i] = { ...newEx(pk.sel[0]), s: ed.ex[pk.i].s }; else ed.ex.push(...pk.sel.map(newEx));
+    openSheet('edit');
+  },
   ekill() { if (!ready()) return; const old = S.plan, p = clone(old); p.days = p.days.filter(d => d.id !== ed.id); p.week = p.week.map(w => w === ed.id ? '' : w); editPlan(p); closeSheet(); toast('Trainingstag gelöscht.', 'Rückgängig', () => put('main', 'plan', old)); },
   start(v) {
     if (!ready()) return; closeSheet(); if (act) return openGym();
@@ -488,7 +541,6 @@ const F = {
   food() { const v = k => num($('#f-' + k).value), n = $('#f-name').value.trim(); if (!n) return; 
     if (scanned && v('g') && S.live) put('main', 'products', { list: { ...S.products?.list, [scanned]: { name: n, g: v('g'), per: foodBase || ['kcal', 'p', 'c', 'f'].map(k => v(k) / v('g') * 100) } } });
     putFood(S.day, uid(), { name: n, g: v('g'), kcal: v('kcal'), p: v('p'), c: v('c'), f: v('f'), at: Date.now() }); closeSheet(); toast(`${n} eingetragen.`); },
-  addex() { const n = $('#a-name').value.trim(); if (!n) return; const t = S.plan?.days.flatMap(d => d.ex).find(e => e.n === n); act.ex.push(mkEx(t || { n, s: 3 })); cur = act.ex.length - 1; closeSheet(); drawGym(); gym.scrollTop = gym.scrollHeight; saveAct(); },
   edit() { if (!ready()) return; const { isNew, wd, tpl, ...d } = ed; d.name = d.name.trim(); d.ex = d.ex.filter(e => e.n.trim()).map(e => ({ ...e, n: e.n.trim(), s: Math.min(12, Math.max(1, Math.round(num(e.s)) || 3)) })); if (!d.name) return; if (!d.ex.length) return toast('Füg mindestens eine Übung hinzu.'); const p = clone(S.plan), i = p.days.findIndex(x => x.id === d.id); if (i < 0) p.days.push(d); else p.days[i] = d; p.week = p.week.map((w, i) => wd[i] ? d.id : w === d.id ? '' : w); editPlan(p); closeSheet(); toast('Trainingstag gespeichert.'); },
   cal() { const t = $('#k-time').value, m = num($('#k-min').value) || 75; if (S.live) put('main', 'settings', { ...S.settings, time: t, min: m }); const f = ics(t, m); closeSheet(); save('trainingsplan.ics', f, 'Kalenderdatei erstellt.'); }
 };
@@ -498,14 +550,14 @@ document.addEventListener('input', e => {
   const t = e.target, d = t.dataset;
   if (d.g) { act.ex[d.i].sets[d.j][d.g] = d.g === 'r' ? Math.round(num(t.value)) : num(t.value); cur = +d.i; drawNow(); saveAct(); }
   else if (d.k) { const v = t.type === 'checkbox' ? t.checked : t.value; if (d.i) ed.ex[d.i][d.k] = v; else ed[d.k] = v; }
-  else if (t.id === 'f-name') { if (!scanned) foodBase = null; search(t.value); }
+  else if (t.id === 'f-name') { if (!scanned) foodBase = null; search(t.value); if (document.documentElement.classList.contains('kb')) seen(); }
+  else if (t.id === 'pq') { pk.q = t.value; drawPick(); }
   else if (t.id === 'f-g' && foodBase) scale();
   else if (/^f-(kcal|p|c|f)$/.test(t.id)) foodBase = null;
   if (sheet.open) snap();
 });
 document.addEventListener('focusin', e => { if (e.target.dataset?.g) { cur = +e.target.dataset.i; drawNow(); e.target.select(); } });
 document.addEventListener('change', async e => {
-  if (e.target.id === 'e-tpl') { const k = e.target.value; ed.tpl = k; if (k) { ed.ex = unpack(k); if (!ed.name.trim()) ed.name = DAYS[k][0]; } redraw(); }
   if (e.target.id === 'lift') { S.lift = e.target.value; render(); }
   if (e.target.id === 'file') { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { imp = parseBackup(await f.text()); openSheet('import'); } catch { toast('Das ist keine Backup-Datei dieser App.'); } }
 });

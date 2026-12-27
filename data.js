@@ -26,8 +26,6 @@ const SPLITS = [
   ['5er-Split', 'Eine Muskelgruppe pro Tag', ['chest', 'back', 'legs', 'shoulders', 'arms', '', '']],
   ['Ganzkörper, 3 Tage', 'Wenig Zeit, große Übungen', ['fullA', '', 'fullB', '', 'fullC', '', '']]
 ];
-const MORE = ['Hackenschmidt-Kniebeuge', 'Bulgarian Split Squats', 'Ausfallschritte', 'Hip Thrust', 'Adduktoren', 'Brustpresse', 'Butterfly', 'Kabelrudern', 'T-Bar-Rudern', 'Kurzhantelrudern', 'Überzüge am Kabel', 'Schulterpresse Maschine', 'Seitheben am Kabel', 'Kabelcurls', 'Schrägbankcurls', 'Stirndrücken', 'Cable Crunch', 'Plank'];
-const LIB = [...new Set([...Object.values(DAYS).flatMap(d => d[2].map(x => x.split('|')[0])), ...MORE])].sort((a, b) => a.localeCompare(b, 'de'));
 // Richtwerte pro 100 g: Name, kcal, Eiweiß, Kohlenhydrate, Fett, übliche Portion in g
 const FOODS = [
   ['Hähnchenbrust, roh', 110, 23, 0, 1.5, 200], ['Rinderhack, mager', 130, 21, 0, 5, 150], ['Putenbrust-Aufschnitt', 105, 22, 1, 1.5, 50],
