@@ -205,3 +205,10 @@ dialog{color:var(--ink);border:0;padding:0;max-width:none;max-height:none}
 .feier{text-align:center;background:radial-gradient(120% 90% at 50% 0,#245c33 0,#13251a 55%,#0d120f 100%);color:#f4f7f2;border-radius:16px;padding:24px 18px;margin-top:14px;font-size:18px}.feier svg{width:92px;margin-bottom:12px}.feier b{color:#c4f94a}.feier p+p{margin-top:6px}
 .srs{display:flex;gap:8px;margin:14px 0 12px}.srs i{flex:0 1 42px;aspect-ratio:1;border-radius:50%;background:var(--soft);color:var(--mut);display:grid;place-items:center;font:600 16px var(--head)}.srs .ok{background:#13251a}.srs svg{height:58%}.srs .now{outline:2px solid var(--ink);outline-offset:2px}
 @media(prefers-reduced-motion:no-preference){.prb,.feier svg{animation:pump .5s ease-out}}
+
+/* Tastenfeld */
+.wgd{text-align:center;font-size:22px;font-weight:600;margin-top:4px}.wgd .num{font-size:68px;line-height:1.05}.wgd .leer{color:var(--mut);opacity:.5}.wgl{text-align:center;font-size:14px}
+.keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px;user-select:none;-webkit-user-select:none}.keys button{min-height:58px;padding:0;border-radius:12px;background:var(--soft);font:700 30px var(--head);display:grid;place-items:center}.keys button:active{background:var(--ink);color:var(--bg)}
+.keys svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.wgf{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:end}.wgf .btn{min-height:52px;padding:0 10px}.wgf input{min-height:52px}
+@media(max-height:640px){.keys button{min-height:50px}}

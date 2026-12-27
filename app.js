@@ -388,6 +388,10 @@ let lg = null;
 const ownSports = () => [...new Set([...(S.plan?.days || []), ...Object.values(S.workouts)].map(x => x.sport))].filter(n => n && !SPORTBY[n]);
 const burnTxt = () => { const k = burn((SPORTBY[lg.sport]?.met || 6) * EFF[lg.eff][1], num(lg.min)); return k ? `Verbrauch: etwa ${fmt(k)} kcal. Das ist ein grober Richtwert, dein Kalorienziel ändert sich dadurch nicht.` : 'Trag dein Körpergewicht ein, dann schätzt die App auch den Verbrauch.'; };
 const logSport = (sport, d) => { lg = { sport, name: d?.name || sport, color: d?.color || 'g', dayId: d?.id || '', min: d?.min || SPORTBY[sport]?.min || 60, eff: 2, date: iso() }; openSheet('log'); };
+// Tastenfeld fürs Gewicht: eine Nachkommastelle, das Komma setzt sich bei Bedarf selbst (955 wird 95,5)
+let wg = { v: '', d: '' };
+const wgOk = () => num(wg.v) >= 20 && num(wg.v) <= 400;
+const wgShow = () => `<span class="num ${wg.v ? '' : 'leer'}">${wg.v || '0,0'}</span> kg`;
 const SH = {
   sum: () => {
     const { w, pr, more, st, today, hit, undo } = sm, sets = w.ex.reduce((a, e) => a + e.sets.length, 0), kg = vol(w), n = S.settings.name, left = soll() - st.now.n;
@@ -406,7 +410,12 @@ const SH = {
   kind: () => head('Was für ein Tag?') + `<ul class="list">${[['', 'Bankdrücken', 'Krafttraining', 'Übungen mit Sätzen, Gewicht und Wiederholungen'], ['hiit', 'Burpees', 'HIIT mit der App', 'Übungen aussuchen, die App stoppt die Zeit'], ['kurs', HK, 'HIIT-Kurs', 'Im Gym, du trägst nur die Zeit ein'], ['mobil', 'Weltbeste Dehnung', 'Mobilität', 'Beweglichkeit, geführt mit Timer'], ['sport', 'Fußball', 'Sport', 'Fußball, Rugby, Tennis und mehr']].map(([k, i, t, x]) => `<li>${row('newday', k, exIcon(i), t, x)}</li>`).join('')}</ul>`,
   sports: m => head('Welche Sportart?') + `<div class="tiles" style="margin-top:14px">${[...SPORTS.map(x => x.n), ...ownSports()].map(n => `<button class="tile" data-a="sport" data-v="${esc(n)}" data-x="${m}">${sIcon(n)}<span>${esc(n)}</span></button>`).join('')}</div><form data-f="ownsport" data-m="${m}">${field('os', 'Andere Sportart', '', 'maxlength="40" placeholder="Zum Beispiel: Bouldern" required')}<button class="btn two wide">Übernehmen</button></form>`,
   log: () => head(esc(lg.name)) + `<form data-f="log"><div class="lgi">${sIcon(lg.sport)}</div><p class="fl">Wie anstrengend war es?</p><div class="effs" role="group" aria-label="Anstrengung">${Object.entries(EFF).map(([k, e]) => `<button type="button" data-a="eff" data-v="${k}" aria-pressed="${lg.eff == k}">${e[0]}</button>`).join('')}</div><div class="g2">${field('lg-min', 'Dauer in Minuten', lg.min, 'inputmode="numeric" required')}${field('lg-date', 'Datum', lg.date, `type="date" max="${iso()}" required`)}</div><p id="lgk" class="mut" style="margin-top:12px;font-size:14px">${burnTxt()}</p><button class="btn wide">Eintragen</button></form>`,
-  weight: () => head('Gewicht eintragen') + `<form data-f="weight"><div class="g2">${field('w-kg', 'Gewicht in kg', '', 'inputmode="decimal" required')}${field('w-date', 'Datum', iso(), `type="date" max="${iso()}" required`)}</div><button class="btn wide">Speichern</button></form>`,
+  weight: () => {
+    const l = weights().at(-1);
+    return head('Gewicht eintragen') + `<form data-f="weight"><p class="wgd" id="wgd" role="status">${wgShow()}</p><p class="mut wgl">${l ? `Letzter Eintrag: ${fmt(l.kg, 1)} kg, ${nice(l.date).replace(/^(Heute|Gestern)$/, x => x.toLowerCase())}` : 'Tippe dein Gewicht ein.'}</p>
+<div class="keys" role="group" aria-label="Tastenfeld">${['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', 'del'].map(k => `<button type="button" data-a="key" data-v="${k}" ${k === 'del' ? 'aria-label="Letzte Ziffer löschen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6.5-7zM12 9.500l5 5M17 9.500l-5 5"/></svg>' : k === ',' ? 'aria-label="Komma">,' : '>' + k}</button>`).join('')}</div>
+<div class="wgf"><label for="w-date">Datum<input id="w-date" type="date" value="${wg.d}" max="${iso()}" required></label><button class="btn" id="wgb" ${wgOk() ? '' : 'disabled'}>Speichern</button></div></form>`;
+  },
   weights: () => head('Alle Werte') + `<ul class="list">${weights().reverse().map(w => `<li><span class="t">${nice(w.date)}</span><span class="num">${fmt(w.kg, 1)} kg</span><button class="ico" data-a="delweight" data-v="${esc(w.date)}" aria-label="Löschen">×</button></li>`).join('')}</ul>`,
   goals: () => head('Deine Ziele') + `<form data-f="goals">${field('z-name', 'Dein Name', S.settings.name || '', 'maxlength="30" autocomplete="given-name"')}<div class="g2">${field('z-kcal', 'Kalorien pro Tag', inp(S.settings.kcal))}${field('z-protein', 'Eiweiß pro Tag in g', inp(S.settings.protein))}${field('z-goal', 'Zielgewicht in kg', inp(S.settings.goal))}${field('z-rest', 'Satzpause in Sekunden', inp(S.settings.rest || 120))}</div><button class="btn wide">Speichern</button></form>`,
   food: () => { foodBase = null; scanned = null; return head('Essen eintragen') + (window.claude ? '' : '<button class="btn two wide scanbtn" data-a="sheet" data-v="scan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4M7 8v8M10.5 8v8M14 8v8M17 8v8"/></svg>Barcode scannen</button>') + `<form data-f="food"><p id="prod" hidden></p>${field('f-name', 'Lebensmittel', '', 'placeholder="Suchen oder selbst eintippen" required')}<div id="hits"></div><div class="g2">${field('f-g', 'Menge in g')}${field('f-kcal', 'Kalorien', '', 'inputmode="decimal" required')}</div><div class="g2 g3">${field('f-p', 'Eiweiß')}${field('f-c', 'Kohlenhydrate')}${field('f-f', 'Fett')}</div><button class="btn wide">Eintragen</button><p style="margin-top:10px"><small>Die Vorschläge sind Richtwerte. Im Zweifel zählt die Packung.</small></p></form>`; },
@@ -446,7 +455,7 @@ function openPick(mode, i) { pk = { mode, i, q: '', g: mode === 'gym' ? -1 : ed.
 const drawPick = () => { $('#pgrid').innerHTML = pickGrid(); const b = $('.pbot .btn'); b.textContent = pickLabel(); b.disabled = !pk.sel.length; };
 const newEx = n => { const e = EXBY[n]; return { n, s: e?.s || 3, r: e?.r || '8–12', b: !!e?.b }; };
 let imp = null;
-function openSheet(name, arg) { if (!SH[name]) return; stopScan(); open = { name, arg }; const y = 0; sheet.innerHTML = SH[name](arg); if (!sheet.open) sheet.showModal(); sheet.scrollTop = y; if (['weight', 'food', 'planname'].includes(name)) $('input', sheet).focus(); if (name === 'scan') startScan(); }
+function openSheet(name, arg) { if (!SH[name]) return; if (name === 'weight') wg = { v: '', d: iso() }; stopScan(); open = { name, arg }; const y = 0; sheet.innerHTML = SH[name](arg); if (!sheet.open) sheet.showModal(); sheet.scrollTop = y; if (['food', 'planname'].includes(name)) $('input', sheet).focus(); if (name === 'scan') startScan(); }
 function redraw() { const y = sheet.scrollTop; sheet.innerHTML = SH[open.name](open.arg); sheet.scrollTop = y; snap(); }
 const closeSheet = () => sheet.open && sheet.close();
 sheet.addEventListener('close', () => { if (sheet.open) return; stopScan(); // schon wieder geöffnet: das verspätete Signal ignorieren
@@ -651,6 +660,12 @@ function switchPlan(p) {
 }
 const editPlan = p => put('main', 'plan', { ...p, own: true, id: p.id || uid() });
 const A = {
+  key(k) {
+    let v = wg.v;
+    if (k === 'del') v = v.slice(0, -1).replace(/,$/, ''); else if (k === ',') v = v && !v.includes(',') ? v + ',' : v;
+    else if (/,\d$/.test(v)) return; else if (v || k !== '0') { v += k; if (!v.includes(',') && +v > 400) v = v.slice(0, -1) + ',' + k; }
+    wg.v = v; $('#wgd').innerHTML = wgShow(); $('#wgb').disabled = !wgOk();
+  },
   onext() { if (onb.i === onb.st.length - 1) { const o = onb, n = o.name; onb = null; S.tab = 'heute'; saveOnb(o); render(); toast(n ? `Los geht’s, ${n}!` : 'Los geht’s!'); } else { onb.i++; if (onb.st[onb.i] === 'plan') saveOnb(onb); render(); } scrollTo(0, 0); },
   oback() { onb.i--; render(); scrollTo(0, 0); },
   oskip() { onb.name ||= ($('#o-name')?.value || '').trim(); const o = onb; onb = null; S.tab = 'heute'; saveOnb(o); render(); scrollTo(0, 0); },
@@ -819,7 +834,7 @@ const F = {
     const n = $('#p-name').value.trim(); if (!n || !ready()) return;
     if (f.dataset.m === 'new') { S.tab = 'plan'; switchPlan({ id: uid(), own: true, name: n, days: [], week: WD.map(() => '') }); } else { editPlan({ ...clone(S.plan), name: n }); closeSheet(); }
   },
-  weight() { const kg = num($('#w-kg').value), d = $('#w-date').value; if (kg < 20 || kg > 400) return toast('Bitte ein Gewicht in kg eintragen.'); const m = milestone(d, kg); put('weights', d, { date: d, kg }); closeSheet(); if (m) { openSheet('feier', m); party(m.big ? 170 : 90); } else toast('Gewicht gespeichert.'); },
+  weight() { const kg = num(wg.v), d = $('#w-date').value; if (!wgOk()) return; if (!d || d > iso()) return toast('Das Datum passt nicht.'); const m = milestone(d, kg); put('weights', d, { date: d, kg }); closeSheet(); if (m) { openSheet('feier', m); party(m.big ? 170 : 90); } else toast('Gewicht gespeichert.'); },
   goals() { if (!ready()) return; put('main', 'settings', { ...S.settings, name: $('#z-name').value.trim(), ...Object.fromEntries(['kcal', 'protein', 'goal', 'rest'].map(k => [k, num($('#z-' + k).value)])) }); closeSheet(); toast('Ziele gespeichert.'); },
   food() { const v = k => num($('#f-' + k).value), n = $('#f-name').value.trim(); if (!n) return; 
     if (scanned && v('g') && S.live) put('main', 'products', { list: { ...S.products?.list, [scanned]: { name: n, g: v('g'), per: foodBase || ['kcal', 'p', 'c', 'f'].map(k => v(k) / v('g') * 100) } } });
@@ -852,6 +867,11 @@ document.addEventListener('change', async e => {
   if (e.target.id === 'cfile') { const f = e.target.files[0]; e.target.value = ''; if (f) readPhoto(f); return; }
   if (e.target.id === 'lift') { S.lift = e.target.value; render(); }
   if (e.target.id === 'file') { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { imp = parseBackup(await f.text()); openSheet('import'); } catch { toast('Das ist keine Backup-Datei dieser App.'); } }
+});
+// Am Computer geht auch die normale Tastatur
+document.addEventListener('keydown', e => {
+  if (open?.name !== 'weight' || !sheet.open || e.metaKey || e.ctrlKey || e.target.id === 'w-date') return;
+  const k = e.key === 'Backspace' ? 'del' : e.key === '.' ? ',' : e.key; if (/^(\d|,|del)$/.test(k)) { e.preventDefault(); A.key(k); } else if (e.key === 'Enter' && wgOk() && e.target.id !== 'wgb' && e.target.dataset.a !== 'close') { e.preventDefault(); $('#sheet form').requestSubmit(); }
 });
 let today = iso();
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (open?.name === 'scan') stopScan(); if (act && gym.open) { clearTimeout(saveT); put('main', 'active', clone(act)); } } else { if (open?.name === 'scan' && !stream && !photoBusy) startScan(); if (gym.open) keepOn(); flush(); if (iso() !== today) { today = iso(); S.day = today; } render(); } });
