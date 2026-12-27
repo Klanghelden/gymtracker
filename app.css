@@ -195,3 +195,5 @@ dialog{color:var(--ink);border:0;padding:0;max-width:none;max-height:none}
 @media(prefers-reduced-motion:no-preference){.onb>.bolt,.hi1 .bolt{animation:pump .5s ease-out}@keyframes pump{0%{transform:scale(.8)}60%{transform:scale(1.07)}100%{transform:none}}}
 .onb input::placeholder{color:#b4beb5;opacity:1}
 .two2{grid-template-columns:repeat(2,minmax(0,1fr))}.hero .hk{align-self:start;color:inherit;margin-top:8px;padding:0}
+.stps{list-style:decimal;padding-left:22px;margin-top:12px}.stps li{padding:5px 0}
+.pcode{background:var(--soft);border-radius:10px;padding:12px;margin:14px 0;font:13px/1.45 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;max-height:118px;overflow:auto;user-select:all;-webkit-user-select:all}

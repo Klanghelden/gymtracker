@@ -1,0 +1,30 @@
+name: Erinnerungen
+on:
+  schedule:
+    # Zeiten in UTC. Zusammen ergeben sie im Sommer und im Winter 7:52 Uhr in Deutschland.
+    - cron: '52 5 * * *'
+    - cron: '52 6 * * *'
+  workflow_dispatch:
+    inputs:
+      art:
+        description: Welche Nachricht?
+        type: choice
+        options: [test, tag]
+        default: test
+permissions:
+  contents: read
+jobs:
+  senden:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: node .github/push.mjs
+        env:
+          ZEITPLAN: ${{ github.event.schedule }}
+          ART: ${{ inputs.art }}
+          PUSH_KEY: ${{ secrets.PUSH_KEY }}
+          PUSH_ABO_1: ${{ secrets.PUSH_ABO_1 }}
+          PUSH_ABO_2: ${{ secrets.PUSH_ABO_2 }}
+          PUSH_ABO_3: ${{ secrets.PUSH_ABO_3 }}
+          PUSH_ABO_4: ${{ secrets.PUSH_ABO_4 }}

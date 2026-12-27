@@ -29,13 +29,20 @@ const pathOf = (c, id) => c === 'main' ? `${base}/${id}` : `${base}/lists/${c}/$
 function send(op) { if (S.local) return persist(); if (!db) return; box[op.path + (op.item ? '#' + op.item : '')] = op; saveBox(); pump(op.path); }
 // Außerhalb von Claude (z. B. GitHub Pages) liegt alles im Speicher dieses Geräts.
 const LOCAL = 'gymlog-daten', PARTS = ['settings', 'plan', 'saved', 'products', 'active', 'workouts', 'food', 'weights'];
-function persist() { try { localStorage.setItem(LOCAL, JSON.stringify(Object.fromEntries(PARTS.map(k => [k, S[k]])))); } catch { toast('Speichern hat nicht geklappt. Sichere deine Daten unter Verlauf als Backup.'); } }
+function persist() { tellSW(); try { localStorage.setItem(LOCAL, JSON.stringify(Object.fromEntries(PARTS.map(k => [k, S[k]])))); } catch { toast('Speichern hat nicht geklappt. Sichere deine Daten unter Verlauf als Backup.'); } }
+// Der Service Worker schreibt daraus den Text der täglichen Erinnerung. Bleibt auf dem Gerät.
+let told = '';
+function tellSW() {
+  if (!('caches' in window) || !S.local) return;
+  const v = JSON.stringify({ name: S.settings.name || '', week: S.plan ? S.plan.week.map(id => byId(id)?.name || '') : [], done: history().map(x => x.date).sort().at(-1) || '' });
+  if (v === told) return; told = v; caches.open('gminfo').then(c => c.put('info', new Response(v))).catch(() => { told = ''; });
+}
 function bootLocal() {
   try { localStorage.setItem('gymlog-test', '1'); localStorage.removeItem('gymlog-test'); } catch { S.mem = S.live = true; return; }
   S.local = S.live = true;
   const raw = localStorage.getItem(LOCAL);
   if (raw) try { const d = JSON.parse(raw); PARTS.forEach(k => { if (d[k]) S[k] = d[k]; }); act = S.active && clone(S.active); } catch { localStorage.setItem(LOCAL + '-defekt', raw); }
-  navigator.storage?.persist?.().catch(() => {});
+  navigator.storage?.persist?.().catch(() => {}); tellSW();
   if ('serviceWorker' in navigator && isSecureContext) {
     const sw = navigator.serviceWorker, had = !!sw.controller; let fresh = false;
     const swap = () => { if (fresh && !sheet.open && !gym.open) { fresh = false; location.reload(); } };
@@ -222,7 +229,7 @@ const V = {
         return `<li class="${s === t ? 'now' : ''}" aria-label="${WDL[i]}: ${esc(c ? c.name : 'Pause')}${c ? `, ${c.kind ? kName(c) : 'Krafttraining'}` : ''}${dn ? ', erledigt' : ''}"><i class="${c ? col(c.color) : 'off'} ${dn ? 'done' : ''}">${c ? kIcon(c) : ''}</i><span>${w}</span></li>`;
       }).join('')}</ul></section>`;
     }
-    return h + backupHint() + foodHead(t, `<button class="btn two wide" style="margin-top:18px" data-a="food">Essen eintragen</button>`) + weightRow();
+    return h + (backupHint() || pushHint()) + foodHead(t, `<button class="btn two wide" style="margin-top:18px" data-a="food">Essen eintragen</button>`) + weightRow();
   },
   plan() {
     if (!S.plan) return `<div class="top"><h1>Dein Split</h1><p class="mut">Alles lässt sich später anpassen.</p></div><section class="sec">${splitList()}</section>`;
@@ -251,7 +258,7 @@ ${S.plan.days.length ? '' : '<section class="sec"><p class="empty">Dein Plan ist
 <button class="btn two wide" style="margin-top:14px" data-a="sheet" data-v="weight">Gewicht eintragen</button></section>
 <section class="sec"><h2>Kraft</h2>${names.length ? `<select id="lift" aria-label="Übung" style="margin-top:12px">${names.map(n => `<option ${n === S.lift ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>${lift.length > 1 ? chart('lift', lift, w, { unit: bw ? UN[lu] : 'kg' }) : `<p class="empty">Nach dem zweiten Training mit dieser Übung erscheint die Kurve. Bisher: ${fmt(lift[0].v, 1)} ${bw ? UN[lu] : 'kg'}.</p>`}<small>${lu ? 'Bester Wert in einem Satz.' : bw ? 'Meiste Wiederholungen in einem Satz.' : 'Geschätztes Maximalgewicht für eine Wiederholung, berechnet aus deinem besten Satz.'}</small>` : `<p class="empty">Nach deinem ersten Training siehst du hier, wie du stärker wirst.</p>`}</section>
 ${h.length ? `<section class="sec"><h2>Trainings</h2><p class="mut">Letzte 7 Tage: ${wk.length} ${wk.length === 1 ? 'Einheit' : 'Einheiten'}, ${fmt(wk.reduce((a, x) => a + x.min, 0))} Minuten</p>${h.slice(0, 40).map(x => `<details><summary><span class="dot ${col(x.color)}"></span><span class="t">${esc(x.name)}<small>${nice(x.date)}${x.kind ? `, ${kName(x)}` : `, ${x.min} Min.`}</small></span><span class="num" style="font-size:22px">${x.kind ? x.min + ' Min.' : fmt(vol(x)) + ' kg'}</span></summary>${x.kind === 'sport' ? `<p>${esc(x.sport)}, ${EFF[x.eff]?.[0].toLowerCase() || 'mittel'}<br><small>${doneTxt(x)}</small></p>` : ''}${x.ex.map(e => `<p>${esc(e.n)}<br><small>${x.kind ? rnd(e.sets.length) + ' je ' + e.sets[0].r + ' Sekunden' : e.sets.map(s => setTxt(s, e.u)).join(', ')}</small></p>`).join('')}<button class="link" data-a="delwork" data-v="${esc(x.id)}">Training löschen</button></details>`).join('')}</section>` : ''}
-<section class="sec"><h2>Backup</h2><p class="mut" style="margin:6px 0 14px">${S.local ? 'Deine Daten liegen nur auf diesem Gerät. ' : ''}Sichere alles als Datei, zum Beispiel in iCloud Drive, und lies es auf einem neuen Handy wieder ein.${S.local ? ` Alle 14 Tage erinnert dich die App daran. ${S.settings.backup ? 'Letztes Backup: ' + nice(S.settings.backup) + '.' : ''}` : ''}</p><div class="g2"><button class="btn two" data-a="export">Exportieren</button><button class="btn two" data-a="import">Importieren</button></div><input id="file" type="file" accept=".json,application/json" hidden>${VERSION ? `<p style="margin-top:22px"><small>Version ${VERSION}</small></p>` : ''}</section>`;
+${S.local ? '<section class="sec"><h2>Erinnerungen</h2><p class="mut" style="margin:6px 0 14px">Jeden Morgen eine kurze Nachricht auf dem Sperrbildschirm: welches Training ansteht und ein bisschen Motivation.</p><button class="btn two wide" data-a="sheet" data-v="push">Erinnerungen einrichten</button></section>' : ''}<section class="sec"><h2>Backup</h2><p class="mut" style="margin:6px 0 14px">${S.local ? 'Deine Daten liegen nur auf diesem Gerät. ' : ''}Sichere alles als Datei, zum Beispiel in iCloud Drive, und lies es auf einem neuen Handy wieder ein.${S.local ? ` Alle 14 Tage erinnert dich die App daran. ${S.settings.backup ? 'Letztes Backup: ' + nice(S.settings.backup) + '.' : ''}` : ''}</p><div class="g2"><button class="btn two" data-a="export">Exportieren</button><button class="btn two" data-a="import">Importieren</button></div><input id="file" type="file" accept=".json,application/json" hidden>${VERSION ? `<p style="margin-top:22px"><small>Version ${VERSION}</small></p>` : ''}</section>`;
   }
 };
 function foodHead(s, extra) {
@@ -267,6 +274,21 @@ function backupDays() {
 function backupHint() {
   const n = backupDays(); if (!S.local || act || n < 14 || S.settings.bkLater > iso()) return '';
   return `<section class="sec"><div class="bk"><h3>Zeit für ein Backup</h3><p>${S.settings.backup ? `Dein letztes Backup ist ${n} Tage her.` : 'Du hast noch kein Backup.'} Deine Daten liegen nur auf diesem Gerät.</p><div class="g2"><button class="btn" data-a="export">Jetzt sichern</button><button class="btn two" data-a="bkLater">In 3 Tagen</button></div></div></section>`;
+}
+// ---------- Erinnerungen ----------
+const PUSHKEY = 'BLh72VeCB9TpZ6ULMC9x-Rk1iRcdOEtg7XyDWfUvgdY0-DV7nISOILQFh7xoWN6FP0epn-DFRsJNHfGGtYXP0CY';
+const pushCan = () => S.local && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+let pu = { on: false, code: '', busy: false };
+const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const pushCode = s => 'GYM-' + b64u(new TextEncoder().encode(JSON.stringify([s.endpoint, b64u(s.getKey('p256dh')), b64u(s.getKey('auth'))])));
+async function pushLook() {
+  if (!pushCan()) return;
+  try { const s = Notification.permission === 'granted' && await (await navigator.serviceWorker.ready).pushManager.getSubscription(); pu = { ...pu, on: !!s, code: s ? pushCode(s) : '' }; } catch { pu.on = false; }
+  if (open?.name === 'push') redraw();
+}
+function pushHint() {
+  if (!pushCan() || act || !S.plan || S.settings.pushNo || Notification.permission !== 'default') return '';
+  return `<section class="sec"><div class="bk"><h3>Soll ich dich erinnern?</h3><p>Du bekommst jeden Morgen eine kurze Nachricht, welches Training ansteht.</p><div class="g2"><button class="btn" data-a="sheet" data-v="push">Ja, gern</button><button class="btn two" data-a="pushNo">Nein danke</button></div></div></section>`;
 }
 function weightRow() {
   const w = weights(), l = w.at(-1), g = num(S.settings.goal);
@@ -328,6 +350,10 @@ const ownSports = () => [...new Set([...(S.plan?.days || []), ...Object.values(S
 const burnTxt = () => { const k = burn((SPORTBY[lg.sport]?.met || 6) * EFF[lg.eff][1], num(lg.min)); return k ? `Verbrauch: etwa ${fmt(k)} kcal. Das ist ein grober Richtwert, dein Kalorienziel ändert sich dadurch nicht.` : 'Trag dein Körpergewicht ein, dann schätzt die App auch den Verbrauch.'; };
 const logSport = (sport, d) => { lg = { sport, name: d?.name || sport, color: d?.color || 'g', dayId: d?.id || '', min: d?.min || SPORTBY[sport]?.min || 60, eff: 2, date: iso() }; openSheet('log'); };
 const SH = {
+  push: () => head('Erinnerungen') + (!pushCan() ? `<p>Nachrichten gehen nur, wenn die App auf dem Home-Bildschirm liegt.</p><ol class="stps"><li>Öffne diese Seite in Safari und tippe auf Teilen.</li><li>Wähle „Zum Home-Bildschirm“.</li><li>Öffne die App über das neue Icon und komm hierher zurück.</li></ol><p class="mut" style="font-size:14px;margin-top:12px">Dein iPhone braucht dafür mindestens iOS 16.4.</p>`
+    : Notification.permission === 'denied' ? '<p>Nachrichten sind für diese App gesperrt. Auf dem iPhone erlaubst du sie unter Einstellungen, Mitteilungen, Gym-Log. Danach öffnest du die App neu.</p>'
+    : !pu.on ? `<p>Du bekommst jeden Morgen gegen 8 Uhr eine kurze Nachricht: welches Training ansteht und ein bisschen Motivation. Manchmal kommt sie etwas später.</p><p class="mut" style="font-size:14px;margin-top:10px">Dein Name und dein Plan bleiben auf dem Handy.</p><button class="btn wide" data-a="pushOn" ${pu.busy ? 'disabled' : ''}>${pu.busy ? 'Einen Moment …' : 'Erinnerungen einschalten'}</button>`
+    : `<p><b>Dein Handy ist bereit.</b> Damit die tägliche Nachricht ankommt, muss es einmal angemeldet werden. Schick dafür diesen Code in den Chat mit Claude. Das ist nur einmal nötig.</p><p class="pcode">${esc(pu.code)}</p><div class="g2"><button class="btn" data-a="pushShare">Code senden</button><button class="btn two" data-a="pushCopy">Kopieren</button></div><button class="btn two wide" style="margin-top:10px" data-a="pushProbe">Beispiel anzeigen</button><p style="text-align:center;margin-top:8px"><button class="link" data-a="pushOff">Erinnerungen ausschalten</button></p>`),
   splits: () => head('Plan wechseln') + `<p class="mut" style="margin-bottom:14px">${S.plan?.own ? 'Dein jetziger Plan bleibt unter „Deine Pläne“ gespeichert.' : 'Deine bisherigen Trainings bleiben erhalten.'}</p>` + splitList(),
   planname: m => head(m === 'new' ? 'Eigener Plan' : 'Plan umbenennen') + `<form data-f="planname" data-m="${esc(m)}">${field('p-name', 'Name', m === 'new' ? '' : S.plan.name, 'maxlength="60" placeholder="Zum Beispiel: Mein Plan 2027" required')}<button class="btn wide">${m === 'new' ? 'Plan anlegen' : 'Speichern'}</button></form>`,
   weekday: i => head(WDL[i]) + `<ul class="list">${[...S.plan.days, { id: '', name: 'Pause' }].map(d => `<li><button class="pick" data-a="setday" data-v="${esc(d.id)}" data-x="${i}" style="display:flex;gap:12px;align-items:center"><span class="dot ${d.id ? col(d.color) : ''}" ${d.id ? '' : 'style="visibility:hidden"'}></span>${esc(d.name)}${S.plan.week[i] === d.id ? '<small style="margin-left:auto">Aktuell</small>' : ''}</button></li>`).join('')}</ul>`,
@@ -375,7 +401,7 @@ function openPick(mode, i) { pk = { mode, i, q: '', g: mode === 'gym' ? -1 : ed.
 const drawPick = () => { $('#pgrid').innerHTML = pickGrid(); const b = $('.pbot .btn'); b.textContent = pickLabel(); b.disabled = !pk.sel.length; };
 const newEx = n => { const e = EXBY[n]; return { n, s: e?.s || 3, r: e?.r || '8–12', b: !!e?.b }; };
 let imp = null;
-function openSheet(name, arg) { if (!SH[name]) return; stopScan(); open = { name, arg }; const y = 0; sheet.innerHTML = SH[name](arg); if (!sheet.open) sheet.showModal(); sheet.scrollTop = y; if (['weight', 'food', 'planname'].includes(name)) $('input', sheet).focus(); if (name === 'scan') startScan(); }
+function openSheet(name, arg) { if (!SH[name]) return; if (name === 'push') pushLook(); stopScan(); open = { name, arg }; const y = 0; sheet.innerHTML = SH[name](arg); if (!sheet.open) sheet.showModal(); sheet.scrollTop = y; if (['weight', 'food', 'planname'].includes(name)) $('input', sheet).focus(); if (name === 'scan') startScan(); }
 function redraw() { const y = sheet.scrollTop; sheet.innerHTML = SH[open.name](open.arg); sheet.scrollTop = y; snap(); }
 const closeSheet = () => sheet.open && sheet.close();
 sheet.addEventListener('close', () => { if (sheet.open) return; stopScan(); // schon wieder geöffnet: das verspätete Signal ignorieren
@@ -676,6 +702,20 @@ const A = {
   hit(i) { const f = hits[i]; if (scanned) { scanned = null; $('#prod').hidden = true; } $('#f-name').value = f.name; foodBase = f.per; $('#f-g').value = inp(f.g); if (f.per) scale(); else ['kcal', 'p', 'c', 'f'].forEach(k => $('#f-' + k).value = inp(f[k])); $('#hits').innerHTML = ''; $('#f-g').focus(); $('#f-g').select(); },
   delweight(v) { const o = S.weights[v]; put('weights', v, null); redraw(); toast('Wert gelöscht.', 'Rückgängig', () => { put('weights', v, o); if (open?.name === 'weights') redraw(); }); },
   delwork(v) { const o = S.workouts[v]; put('workouts', v, null); toast('Training gelöscht.', 'Rückgängig', () => put('workouts', v, o)); },
+  async pushOn() {
+    if (pu.busy) return;
+    // Die Erlaubnis muss direkt aus dem Antippen heraus erfragt werden
+    const ask = Notification.requestPermission(); pu.busy = true; redraw();
+    try {
+      if (await ask === 'granted') { const reg = await navigator.serviceWorker.ready; await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: PUSHKEY }); }
+    } catch { toast('Das Einschalten hat nicht geklappt. Prüf deine Internetverbindung und versuch es nochmal.'); }
+    pu.busy = false; await pushLook(); if (open?.name === 'push') redraw();
+  },
+  async pushOff() { try { await (await (await navigator.serviceWorker.ready).pushManager.getSubscription())?.unsubscribe(); } catch {} put('main', 'settings', { ...S.settings, pushNo: 1 }); await pushLook(); toast('Erinnerungen sind ausgeschaltet.'); },
+  pushNo() { put('main', 'settings', { ...S.settings, pushNo: 1 }); toast('Alles klar. Du findest die Erinnerungen später unter Verlauf.'); },
+  async pushCopy() { try { await navigator.clipboard.writeText(pu.code); toast('Code kopiert.'); } catch { toast('Kopieren geht hier nicht. Halte den Code gedrückt und kopiere ihn.'); } },
+  async pushShare() { if (!navigator.share) return A.pushCopy(); try { await navigator.share({ text: pu.code }); } catch (e) { if (e.name !== 'AbortError') A.pushCopy(); } },
+  async pushProbe() { (await navigator.serviceWorker.ready).active?.postMessage('probe'); },
   bkLater() { put('main', 'settings', { ...S.settings, bkLater: shift(iso(), 3) }); },
   rstep(by) { const n = Math.min(600, Math.max(15, (num(S.settings.rest) || 120) + +by)); put('main', 'settings', { ...S.settings, rest: n }); $('#rlen').textContent = mmss(n); },
   async export() {
