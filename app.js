@@ -412,8 +412,9 @@ const SH = {
   weight: () => {
     const l = weights().at(-1);
     return head('Gewicht eintragen') + `<form data-f="weight"><p class="wgd" id="wgd" role="status">${wgShow()}</p><p class="mut wgl">${l ? `Letzter Eintrag: ${fmt(l.kg, 1)} kg, ${nice(l.date).replace(/^(Heute|Gestern)$/, x => x.toLowerCase())}` : 'Tippe dein Gewicht ein.'}</p>
+<div class="wgp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10.500h16M8 3v4M16 3v4"/></svg><span id="wgdt">${nice(wg.d)}</span><input id="w-date" type="date" value="${wg.d}" max="${iso()}" aria-label="Datum" required></div>
 <div class="keys" role="group" aria-label="Tastenfeld">${['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', 'del'].map(k => `<button type="button" data-a="key" data-v="${k}" ${k === 'del' ? 'aria-label="Letzte Ziffer löschen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6.5-7zM12 9.500l5 5M17 9.500l-5 5"/></svg>' : k === ',' ? 'aria-label="Komma">,' : '>' + k}</button>`).join('')}</div>
-<div class="wgf"><label for="w-date">Datum<input id="w-date" type="date" value="${wg.d}" max="${iso()}" required></label><button class="btn" id="wgb" ${wgOk() ? '' : 'disabled'}>Speichern</button></div></form>`;
+<button class="btn wide" id="wgb" ${wgOk() ? '' : 'disabled'}>Speichern</button></form>`;
   },
   weights: () => head('Alle Werte') + `<ul class="list">${weights().reverse().map(w => `<li><span class="t">${nice(w.date)}</span><span class="num">${fmt(w.kg, 1)} kg</span><button class="ico" data-a="delweight" data-v="${esc(w.date)}" aria-label="Löschen">×</button></li>`).join('')}</ul>`,
   goals: () => head('Deine Ziele') + `<form data-f="goals">${field('z-name', 'Dein Name', S.settings.name || '', 'maxlength="30" autocomplete="given-name"')}<div class="g2">${field('z-kcal', 'Kalorien pro Tag', inp(S.settings.kcal))}${field('z-protein', 'Eiweiß pro Tag in g', inp(S.settings.protein))}${field('z-goal', 'Zielgewicht in kg', inp(S.settings.goal))}${field('z-rest', 'Satzpause in Sekunden', inp(S.settings.rest || 120))}</div><button class="btn wide">Speichern</button></form>`,
@@ -863,10 +864,12 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('focusin', e => { if (e.target.dataset?.g) { cur = +e.target.dataset.i; drawNow(); e.target.select(); } });
 document.addEventListener('change', async e => {
+  if (e.target.id === 'w-date') { if (!e.target.value || e.target.value > iso()) e.target.value = iso(); wg.d = e.target.value; $('#wgdt').textContent = nice(wg.d); return; }
   if (e.target.id === 'cfile') { const f = e.target.files[0]; e.target.value = ''; if (f) readPhoto(f); return; }
   if (e.target.id === 'lift') { S.lift = e.target.value; render(); }
   if (e.target.id === 'file') { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { imp = parseBackup(await f.text()); openSheet('import'); } catch { toast('Das ist keine Backup-Datei dieser App.'); } }
 });
+document.addEventListener('click', e => { if (e.target.id === 'w-date') try { e.target.showPicker?.(); } catch {} });
 // Am Computer geht auch die normale Tastatur
 document.addEventListener('keydown', e => {
   if (open?.name !== 'weight' || !sheet.open || e.metaKey || e.ctrlKey || e.target.id === 'w-date') return;
