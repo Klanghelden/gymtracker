@@ -7,6 +7,7 @@ const UP = 'M54 20V9M50.5 12.5L54 9L57.5 12.5', POSE = {
   dec: { h: [12, 46], n: [20, 43], p: [36, 36], a: [[20, 33, 20, 23]], l: [[46, 37, 50, 48]], g: 'M8 54L42 40M16 51V59M37 43V59', w: [['p', 20, 20]] },
   mpress: { h: [22, 14], n: [22, 23], p: [22, 40], a: [[30, 28, 40, 25]], l: [[34, 41, 35, 55, 39, 55]], g: 'M14 18V47H30M22 47V58M43 15V36' },
   cfly: { v: 1, h: [32, 11], n: [32, 20], p: [32, 36], a: [[45, 25, 36, 31]], l: [[37, 47, 38, 58]], g: 'M59 5V59M5 5V59', c: 'M36 31L59 9M28 31L5 9' },
+  crfly: { v: 1, h: [32, 11], n: [32, 20], p: [32, 36], a: [[44, 20, 54, 21]], l: [[37, 47, 38, 58]], g: 'M60 5V59M4 5V59', c: 'M54 21L4 12M10 21L60 12' },
   dfly: { v: 1, h: [32, 13], n: [32, 22], p: [32, 38], a: [[45, 22, 53, 14]], l: [[38, 48, 38, 58]], w: [['D', 53, 13], ['D', 11, 13]] },
   deck: { v: 1, h: [32, 11], n: [32, 20], p: [32, 37], a: [[43, 23, 42, 12]], l: [[42, 44, 42, 57]], g: 'M47 8V26M17 8V26M24 45H40' },
   push: { h: [51, 28], n: [44, 32], p: [27, 39], a: [[46, 41, 44, 51]], l: [[16, 45, 7, 52]], g: 'M4 56H60' },
@@ -28,6 +29,7 @@ const UP = 'M54 20V9M50.5 12.5L54 9L57.5 12.5', POSE = {
   ohp: { v: 1, h: [32, 20], n: [32, 29], p: [32, 43], a: [[45, 24, 44, 11]], l: [[37, 51, 38, 60]], w: [['B', 10]] },
   dohp: { v: 1, h: [32, 20], n: [32, 29], p: [32, 43], a: [[46, 25, 44, 12]], l: [[37, 51, 38, 60]], w: [['D', 45, 10], ['D', 19, 10]] },
   mohp: { v: 1, h: [32, 20], n: [32, 29], p: [32, 44], a: [[46, 25, 45, 13]], l: [[42, 48, 42, 59]], g: 'M57 5V59M7 5V59M57 13H42M7 13H22M24 51H40' },
+  sdohp: { v: 1, h: [32, 20], n: [32, 29], p: [32, 44], a: [[46, 25, 44, 12]], l: [[42, 48, 42, 59]], g: 'M24 51H40', w: [['D', 45, 10], ['D', 19, 10]] },
   lat: { v: 1, h: [32, 11], n: [32, 20], p: [32, 36], a: [[44, 20, 54, 18]], l: [[37, 47, 38, 58]], w: [['D', 55, 18], ['D', 9, 18]] },
   clat: { v: 1, one: 1, h: [32, 11], n: [32, 20], p: [32, 36], a: [[44, 20, 54, 18]], l: [[37, 47, 38, 58]], g: 'M6 30V59H16', c: 'M54 18L8 55' },
   front: { h: [27, 9], n: [27, 18], p: [27, 35], a: [[37, 19, 47, 17]], l: [[28, 46, 27, 58, 31, 58]], w: [['d', 48, 17]] },
@@ -75,11 +77,39 @@ const UP = 'M54 20V9M50.5 12.5L54 9L57.5 12.5', POSE = {
   nordic: { h: [49, 25], n: [42, 30], p: [28, 41], a: [[45, 40, 51, 36]], l: [[17, 53, 5, 55]], g: 'M4 59H60M4 48H11' },
   bridge: { h: [10, 49], n: [17, 52], p: [33, 42], a: [[24, 56, 32, 56]], l: [[45, 36, 47, 56, 51, 56]], g: 'M4 60H60' },
   carry: { v: 1, h: [32, 11], n: [32, 20], p: [32, 36], a: [[42, 31, 42, 41]], l: [[37, 47, 38, 58]], w: [['D', 43, 43], ['D', 21, 43]] },
+  floor: { h: [12, 46], n: [20, 48], p: [37, 48], a: [[20, 39, 20, 30]], l: [[46, 36, 52, 52]], g: 'M4 55H60', w: [['p', 20, 27]] },
+  inv: { h: [13, 29], n: [20, 33], p: [35, 41], a: [[16, 24, 21, 15]], l: [[46, 46, 56, 53]], g: 'M4 60H60M30 60V11', w: [['p', 21, 14]] },
+  superm: { h: [50, 35], n: [42, 40], p: [26, 44], a: [[50, 37, 58, 32]], l: [[16, 43, 6, 38]], g: 'M4 51H60' },
+  land: { h: [23, 11], n: [23, 20], p: [22, 36], a: [[30, 25, 37, 14]], l: [[24, 47, 22, 58, 27, 58]], g: 'M37 12L59 58M52 59H62' },
+  pike: { h: [44, 46], n: [40, 38], p: [28, 20], a: [[48, 44, 47, 55]], l: [[19, 37, 12, 53]], g: 'M4 59H60' },
+  extrot: { v: 1, one: 1, h: [32, 11], n: [32, 20], p: [32, 36], a: [[40, 30, 52, 28]], l: [[37, 47, 38, 58]], g: 'M60 5V59', c: 'M52 28H60' },
+  bdip: { h: [28, 13], n: [28, 22], p: [30, 39], a: [[19, 27, 21, 36]], l: [[43, 42, 54, 55]], g: 'M6 39H24M9 39V59M21 39V59' },
+  wall: { h: [20, 13], n: [18, 22], p: [18, 39], a: [[21, 31, 29, 35]], l: [[34, 39, 34, 56, 38, 56]], g: 'M11 5V60H58' },
+  pistol: { h: [34, 13], n: [28, 21], p: [21, 37], a: [[38, 23, 48, 21]], l: [[37, 37, 29, 56, 34, 56], [38, 36, 54, 36]] },
+  slrdl: { h: [49, 23], n: [41, 26], p: [25, 30], a: [[41, 35, 41, 44]], l: [[29, 43, 27, 58, 32, 58], [14, 28, 4, 26]], w: [['d', 41, 46]] },
+  donkey: { h: [51, 28], n: [44, 32], p: [25, 34], a: [[45, 42, 44, 53]], l: [[13, 31, 11, 18], [24, 50, 12, 53]], g: 'M4 58H60' },
+  bird: { h: [50, 27], n: [43, 32], p: [25, 34], a: [[52, 30, 60, 27], [44, 42, 43, 53]], l: [[14, 33, 4, 32], [24, 50, 12, 53]], g: 'M4 58H60' },
+  through: { h: [47, 21], n: [39, 25], p: [22, 29], a: [[36, 34, 29, 41]], l: [[27, 43, 25, 58, 30, 58]], g: 'M5 5V59', c: 'M29 41L5 54' },
+  legr: { h: [10, 47], n: [18, 50], p: [35, 51], a: [[25, 54, 33, 55]], l: [[41, 37, 45, 23]], g: 'M4 58H60' },
+  bug: { h: [10, 47], n: [18, 50], p: [35, 50], a: [[18, 40, 18, 30], [11, 41, 5, 34]], l: [[38, 36, 50, 35], [47, 46, 58, 47]], g: 'M4 58H60' },
+  hollow: { h: [13, 41], n: [20, 46], p: [33, 51], a: [[12, 38, 5, 31]], l: [[45, 46, 56, 41]], g: 'M4 58H60' },
+  bicycle: { h: [16, 35], n: [21, 42], p: [35, 49], a: [[28, 35, 18, 32]], l: [[41, 36, 52, 40], [48, 46, 59, 43]], g: 'M4 57H60' },
+  situp: { h: [29, 17], n: [27, 26], p: [21, 44], a: [[34, 32, 40, 30]], l: [[35, 34, 43, 51]], g: 'M6 57H58' },
+  pallof: { v: 1, h: [32, 11], n: [32, 20], p: [32, 36], a: [[42, 29, 34, 27]], l: [[38, 47, 40, 58]], g: 'M60 5V59', c: 'M34 27H60' },
+  chop: { v: 1, h: [30, 13], n: [31, 22], p: [32, 37], a: [[47, 19, 53, 11], [38, 21, 51, 12]], l: [[39, 47, 42, 58]], g: 'M60 5V59', c: 'M52 11L60 7' },
+  chair: { h: [27, 11], n: [26, 20], p: [26, 37], a: [[26, 30, 36, 30]], l: [[38, 35, 40, 48]], g: 'M19 6V59M19 34H40M12 59H40' },
+  clean: { v: 1, h: [32, 11], n: [32, 20], p: [32, 36], a: [[45, 27, 39, 20]], l: [[39, 47, 40, 58]], w: [['B', 20]] },
+  plie: { v: 1, h: [32, 13], n: [32, 22], p: [32, 38], a: [[38, 32, 33, 43]], l: [[47, 43, 45, 58]], w: [['D', 32, 45]] },
+  jump: { h: [34, 9], n: [30, 17], p: [23, 30], a: [[37, 23, 46, 18]], l: [[36, 31, 30, 43]], g: 'M37 49H59V60H37Z' },
+  run: { h: [34, 9], n: [32, 18], p: [30, 34], a: [[23, 25, 30, 31], [40, 25, 46, 18]], l: [[42, 40, 38, 52], [24, 46, 12, 46]], g: 'M6 60H54L59 27H52' },
+  walk: { h: [29, 9], n: [28, 18], p: [27, 34], a: [[23, 26, 28, 33], [35, 26, 43, 25]], l: [[35, 44, 36, 56], [23, 46, 14, 54]], g: 'M5 61L52 57L57 27H50' },
+  bike: { h: [37, 13], n: [32, 21], p: [20, 35], a: [[39, 29, 48, 28]], l: [[35, 38, 31, 51], [32, 34, 36, 46]], g: 'M20 40V60M10 60H56M48 28L52 60M20 50H50M14 40H25' },
+  rope: { v: 1, h: [32, 10], n: [32, 19], p: [32, 35], a: [[41, 28, 48, 34]], l: [[35, 45, 35, 55]], c: 'M48 34C64 48 50 62 32 62S0 48 16 34' },
   none: { g: 'M20 32H44M14 20V44M20 16V48M44 16V48M50 20V44' }
 };
-const GROUPS = ['Brust', 'Rücken', 'Schultern', 'Bizeps', 'Trizeps', 'Beine', 'Po', 'Waden', 'Bauch', 'Unterarme'];
+const GROUPS = ['Brust', 'Rücken', 'Schultern', 'Bizeps', 'Trizeps', 'Beine', 'Po', 'Waden', 'Bauch', 'Unterarme', 'Ganzkörper', 'Ausdauer'];
 // Muskel: Gruppe und Name
-const MUSCLE = { br: [0, 'Brust'], ru: [1, 'Oberer Rücken und Latissimus'], ls: [1, 'Unterer Rücken'], na: [1, 'Nacken'], sc: [2, 'Schultern'], bi: [3, 'Bizeps'], tr: [4, 'Trizeps'], qu: [5, 'Beine vorn'], ha: [5, 'Beine hinten'], ad: [5, 'Innenschenkel'], po: [6, 'Po'], wa: [7, 'Waden'], ba: [8, 'Bauch'], ua: [9, 'Unterarme'] };
+const MUSCLE = { br: [0, 'Brust'], ru: [1, 'Oberer Rücken und Latissimus'], ls: [1, 'Unterer Rücken'], na: [1, 'Nacken'], sc: [2, 'Schultern'], bi: [3, 'Bizeps'], tr: [4, 'Trizeps'], qu: [5, 'Beine vorn'], ha: [5, 'Beine hinten'], ad: [5, 'Innenschenkel'], po: [6, 'Po'], wa: [7, 'Waden'], ba: [8, 'Bauch'], ua: [9, 'Unterarme'], gz: [10, 'Ganzkörper'], au: [11, 'Ausdauer'] };
 // Name | Muskel | Haltung | Sätze | Wiederholungen | b = Langhantel. Haltung:d zeichnet Kurzhanteln, Haltung:- kein Gewicht
 const EXERCISES = `Bankdrücken|br|flat|4|6–8|b
 Bankdrücken Kurzhantel|br|flat:d|3|8–10
@@ -203,39 +233,148 @@ Mountain Climbers|ba|climb|3|30 s
 Handgelenkcurls|ua|wrist|3|15–20
 Reverse Curls|ua|curl|3|10–12
 Farmer's Walk|ua|carry|3|40 m
-Dead Hang|ua|pull|3|45 s`.split('\n').map(l => { const [n, m, p, s, r, b] = l.split('|'), [k, w] = p.split(':'); return { n, m, k, w, s: +s, r, b: !!b }; });
+Dead Hang|ua|pull|3|45 s
+Floor Press|br|floor|3|6–10|b
+Negativbankdrücken Kurzhantel|br|dec:d|3|8–12
+Liegestütze mit erhöhten Füßen|br|push|3|8–15
+Klimmzüge Hammergriff|ru|pull|3|6–10
+Klimmzüge mit Zusatzgewicht|ru|pull|4|4–8
+Inverted Rows|ru|inv|3|8–15|b
+Kabelrudern einarmig|ru|crow|3|10–12
+Seal Rows|ru|srow|3|8–12
+Trap-Bar-Kreuzheben|ls|dead|3|5–8
+Superman|ls|superm|3|12–15
+Schulterdrücken Kurzhantel sitzend|sc|sdohp|3|8–10
+Landmine Press|sc|land|3|8–12
+Pike Push-ups|sc|pike|3|6–12
+Außenrotation am Kabel|sc|extrot|3|12–15
+Reverse Flys am Kabel|sc|crfly|3|12–15
+Zottman Curls|bi|curl:d|3|8–12
+Hammercurls am Seil|bi|ccurl|3|10–12
+Schrägbankcurls am Kabel|bi|ccurl|3|10–12
+Bankdips|tr|bdip|3|10–15
+JM Press|tr|skull|3|6–10|b
+French Press SZ|tr|skull|3|8–12
+Kniebeuge ohne Gewicht|qu|squat:-|3|15–25
+Box Squats|qu|squat|4|5–8|b
+Belt Squat|qu|goblet:-|3|10–12
+Pistol Squats|qu|pistol|3|5–8
+Wandsitzen|qu|wall|3|45 s
+Einbeiniges rumänisches Kreuzheben|ha|slrdl|3|8–12
+Sumo Squats|ad|plie|3|10–15
+Copenhagen Plank|ad|side|3|20 s
+Hip Thrust einbeinig|po|bridge|3|8–12
+Donkey Kicks|po|donkey|3|15–20
+Cable Pull Through|po|through|3|12–15
+Wadenheben Multipresse|wa|calf|4|10–15
+Sit-ups|ba|situp|3|15–25
+Beinheben liegend|ba|legr|3|12–20
+Knieheben im Stütz|ba|chair|3|12–15
+Bicycle Crunches|ba|bicycle|3|20
+Dead Bug|ba|bug|3|10–12
+Hollow Hold|ba|hollow|3|30 s
+Bird Dog|ba|bird|3|10–12
+Pallof Press|ba|pallof|3|10–12
+Holzhacker am Kabel|ba|chop|3|10–12
+Umsetzen|gz|clean|4|3–5|b
+Thruster|gz|ohp|3|8–10|b
+Burpees|gz|push|3|10–15
+Box Jumps|gz|jump|3|6–10
+Laufband|au|run|1|20 min
+Gehen mit Steigung|au|walk|1|30 min
+Fahrrad|au|bike|1|30 min
+Rudergerät|au|crow|1|15 min
+Stairmaster|au|step:-|1|20 min
+Seilspringen|au|rope|5|2 min`.split('\n').map(l => { const [n, m, p, s, r, b] = l.split('|'), [k, w] = p.split(':'); return { n, m, k, w, s: +s, r, b: !!b }; });
 const EXBY = Object.fromEntries(EXERCISES.map(e => [e.n, e]));
 
-const exIcon = name => {
-  const e = EXBY[name] || { k: 'none' }, o = POSE[e.k], m = e.m, f = v => Math.round(v * 10) / 10;
-  const mir = q => q.map((v, i) => i % 2 ? v : 64 - v), line = (q, c) => `<path class="${c}" d="M${q.map((v, i) => i % 2 ? f(v) : (i ? 'L' : '') + f(v) + ' ').join('')}"/>`;
-  let out = '';
-  if (o.g) out += `<path class="g" d="${o.g}"/>`;
-  if (o.c) out += `<path class="c" d="${o.c}"/>`;
-  if (o.n) {
-    const { n, p, h } = o, L = Math.hypot(n[0] - p[0], n[1] - p[1]), u = [(n[0] - p[0]) / L, (n[1] - p[1]) / L], z = o.s || 1, fr = [-u[1] * z, u[0] * z];
-    let arms = o.a.map(q => [...(o.v ? [n[0] + 7, n[1] + 1] : n), ...q]), legs = o.l.map(q => [...(o.v ? [p[0] + 3.5, p[1]] : p), ...q]);
-    if (o.v) { arms = [...arms, ...(o.one ? [[n[0] - 7, n[1] + 1, 20, 30, 21, 40]] : arms.map(mir))]; legs = [...legs, ...legs.map(mir)]; }
-    const at = (t, off = 0) => [n[0] + (p[0] - n[0]) * t + fr[0] * off, n[1] + (p[1] - n[1]) * t + fr[1] * off], dot = (x, y, r) => `<circle class="m" cx="${f(x)}" cy="${f(y)}" r="${r}"/>`;
-    const seg = (q, a, b) => line([q[0] + (q[2] - q[0]) * a, q[1] + (q[3] - q[1]) * a, q[0] + (q[2] - q[0]) * b, q[1] + (q[3] - q[1]) * b], 'm');
-    legs.forEach(q => out += line(q, 'l'));
-    out += o.v ? `<path class="t" d="M${n[0] - 6} ${n[1] + 1}H${n[0] + 6}L${p[0] + 3.5} ${p[1]}H${p[0] - 3.5}Z"/>` : line([...n, ...p], 'b');
-    const v = o.v;
-    if (m === 'br') out += v ? dot(28, n[1] + 4, 3.4) + dot(36, n[1] + 4, 3.4) : line([...at(.08, 1.8), ...at(.42, 1.8)], 'm');
-    if (m === 'ru') out += v ? line([25.5, n[1] + 3, 29, n[1] + 11], 'm') + line([38.5, n[1] + 3, 35, n[1] + 11], 'm') : line([...at(.1, -1.8), ...at(.55, -1.8)], 'm');
-    if (m === 'ls') out += line([...at(.5, -1.8), ...at(.92, -1.8)], 'm');
-    if (m === 'ba') out += v ? line([32, n[1] + 8, 32, p[1] - 1], 'm') : line([...at(.42, 1.8), ...at(.9, 1.8)], 'm');
-    if (m === 'na') out += line([27, n[1], 32, n[1] - 2.5, 37, n[1]], 'm');
-    if (m === 'po') out += v ? dot(32, p[1] - .5, 4.2) : dot(p[0] - fr[0] * 1.5, p[1] - fr[1] * 1.5, 4.6);
-    out += `<circle class="h" cx="${h[0]}" cy="${h[1]}" r="5"/>`;
-    if (['qu', 'ha', 'ad'].includes(m)) (v ? legs : legs.slice(0, 1)).forEach(q => out += seg(q, .2, .85));
-    if (m === 'wa') out += seg(legs[0].slice(2), .1, .65);
-    arms.forEach(q => out += line(q, 'a'));
-    if (m === 'sc') arms.slice(0, v ? 2 : 1).forEach(q => out += dot(q[0], q[1], 4));
-    if (m === 'bi' || m === 'tr') arms.slice(0, v ? 2 : 1).forEach(q => out += seg(q, .22, .9));
-    if (m === 'ua') arms.slice(0, v ? 2 : 1).forEach(q => out += seg(q.slice(2), .1, .8));
-  }
+// ---------- Figur ----------
+// Zeichnet aus den Gelenkpunkten einen Menschen: Kopf mit Haaren, Trägershirt, Shorts, Schuhe. Der Zielmuskel ist farbig.
+const FIG = (() => {
+  const f = v => Math.round(v * 10) / 10, len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) || 1;
+  // Weiche geschlossene Linie durch alle Punkte
+  const blob = P => { const n = P.length, q = i => P[(i + n) % n]; return `M${f(P[0][0])} ${f(P[0][1])}` + P.map((_, i) => { const a = q(i - 1), b = q(i), c = q(i + 1), d = q(i + 2); return `C${f(b[0] + (c[0] - a[0]) / 6)} ${f(b[1] + (c[1] - a[1]) / 6)} ${f(c[0] - (d[0] - b[0]) / 6)} ${f(c[1] - (d[1] - b[1]) / 6)} ${f(c[0])} ${f(c[1])}`; }).join('') + 'Z'; };
+  const disc = (x, y, r, z = 1) => `M${f(x - r)} ${f(y)}a${r} ${r} 0 1 ${z > 0 ? 1 : 0} ${2 * r} 0a${r} ${r} 0 1 ${z > 0 ? 1 : 0} ${-2 * r} 0Z`;
+  // Achsen eines Körperteils von a nach b: Punkt bei Anteil t mit Abstand o nach vorn
+  const ax = (a, b, z) => { const L = len(a, b), F = [-(a[1] - b[1]) / L * z, (a[0] - b[0]) / L * z]; return (t, o) => [a[0] + (b[0] - a[0]) * t + F[0] * o, a[1] + (b[1] - a[1]) * t + F[1] * o]; };
+  const part = (a, b, z, rows) => { const at = ax(a, b, z); return blob([...rows.map(r => at(r[0], r[1])), ...[...rows].reverse().map(r => at(r[0], -r[2]))]); };
+  const UA = [[-.06, 2, 2], [.12, 3.1, 3.1], [.42, 3.1, 3], [.8, 2.2, 2.5], [1, 1.9, 2]], FA = [[0, 1.9, 1.9], [.28, 2.4, 2.3], [.7, 1.7, 1.6], [1, 1.3, 1.3]];
+  const TH = [[-.06, 3.2, 3.4], [.1, 4.2, 4.6], [.4, 4.1, 4.2], [.8, 2.9, 3], [1, 2.6, 2.6]], SH = [[0, 2.5, 2.4], [.3, 2.4, 3.5], [.7, 1.8, 2.2], [1, 1.5, 1.6]];
+  const P = (c, d) => `<path class="${c}" d="${d}"/>`, pts = q => q.reduce((a, v, i) => (i % 2 ? a[a.length - 1].push(v) : a.push([v]), a), []);
+  const arm = (q, z, far) => { const [a, b, c] = pts(q), L = len(b, c); return P(far ? 'sk far' : 'sk', part(a, b, z, UA) + disc(...b, 1.9, z) + part(b, c, z, FA) + disc(c[0] + (c[0] - b[0]) / L * .9, c[1] + (c[1] - b[1]) / L * .9, 1.9, z)); };
+  const leg = (q, z, far, v, hip = '') => {
+    const [a, b, c, d] = pts(q); let shoe;
+    if (v) shoe = blob([[c[0] - 1.7, c[1] - .8], [c[0] + 1.7, c[1] - .8], [c[0] + 2.1 + z * .8, c[1] + 2.4], [c[0] - 2.1 + z * .8, c[1] + 2.4]]);
+    else {
+      const at = ax(b, c, z), t = d || at(1, 4), L = len(t, c), X = [(t[0] - c[0]) / L, (t[1] - c[1]) / L], Y = [-X[1] * z, X[0] * z];
+      shoe = blob([[-1.9, -1.6], [1.5, -1.7], [3.3, -.4], [5.6, .5], [5.7, 2], [1.5, 2.1], [-2.3, 2.1], [-2.5, .3]].map(([x, y]) => [c[0] + X[0] * x + Y[0] * y, c[1] + X[1] * x + Y[1] * y]));
+    }
+    return P(far ? 'sk far' : 'sk', part(a, b, z, TH) + disc(...b, 2.5, z) + part(b, c, z, SH)) + P(far ? 'so far' : 'so', shoe) + P(far ? 'sr far' : 'sr', hip + part(a, b, z, [[-.08, 3.4, 3.8], [.1, 4.6, 4.9], [.35, 4.6, 4.7], [.6, 4.1, 4.2]]));
+  };
+  const face = (h, n, z) => {
+    const L = len(h, n), U = [(h[0] - n[0]) / L, (h[1] - n[1]) / L], F = [-U[1] * z, U[0] * z], m = ([x, y]) => [h[0] + F[0] * x + U[0] * y, h[1] + F[1] * x + U[1] * y];
+    return P('sk', blob([[-2.4, -3], [-4, -.3], [-3.8, 2.4], [-1.5, 4.4], [1.5, 4.4], [3.4, 2.9], [3.7, .9], [4.8, -.7], [3.7, -1.4], [3.7, -2.9], [2.4, -4.3], [0, -3.7]].map(m))) + P('ha', blob([[-2.8, -2.5], [-4.6, 0], [-4.4, 3], [-1.8, 5.4], [1.9, 5.5], [4.1, 3.6], [2.6, 3], [.4, 2.6], [-.2, .9], [-1.3, .5], [-1.6, -1.5]].map(m))) + P('ha', disc(...m([2.6, .5]), .55)) + P('ln', `M${m([-.4, .2]).map(f).join(' ')}L${m([-.7, -1.2]).map(f).join(' ')}`);
+  };
+  const front = (h, back) => { const m = ([x, y]) => [h[0] + x, h[1] + y], S = a => blob([...a, ...[...a].reverse().map(([x, y]) => [-x, y])].map(m)); return P('sk', disc(h[0] - 3.9, h[1] + .4, 1) + disc(h[0] + 3.9, h[1] + .4, 1) + S([[1.6, -4.6], [3.7, -2.2], [3.7, 1], [2.7, 3.6], [1, 4.7]])) + (back ? P('ha', S([[1.8, -5.3], [4.2, -2.4], [3.9, .8], [2.6, 2.7]])) : P('ha', S([[1.9, -5.4], [4.2, -2.8], [3.9, -.5], [3.1, -2], [1.2, -2.6]])) + P('ha', disc(h[0] - 1.5, h[1] + .1, .55) + disc(h[0] + 1.5, h[1] + .1, .55)) + P('ln', `M${h[0] - 1.1} ${h[1] + 2.4}Q${h[0]} ${h[1] + 3.1} ${h[0] + 1.1} ${h[1] + 2.4}`)); };
+  return { f, blob, disc, ax, part, P, pts, arm, leg, face, front, UA, len };
+})();
+const ICONS = {};
+const exIcon = name => ICONS[name] ||= (() => {
+  const { blob, disc, ax, part, P, pts, arm, leg, face, front } = FIG, e = EXBY[name] || { k: 'none' }, o = POSE[e.k], m = e.m, v = o.v, z = o.s || 1;
+  const mir = q => q.map((x, i) => i % 2 ? x : 64 - x), shift = (q, x, y) => q.map((c, i) => c + (i % 2 ? y : x));
   const W = e.w === '-' ? [] : e.w === 'B' ? [['B', 42]] : (o.w || []).map(x => e.w === 'd' && x[0] === 'p' ? ['d', x[1], x[2]] : x);
-  W.forEach(([t, x, y]) => out += t === 'p' ? `<circle class="p" cx="${x}" cy="${y}" r="8"/><circle class="q" cx="${x}" cy="${y}" r="2"/>` : t === 'd' ? `<circle class="p" cx="${x}" cy="${y}" r="4.5"/><circle class="q" cx="${x}" cy="${y}" r="1.2"/>` : t === 'D' ? `<path class="g" d="M${x - 4} ${y}H${x + 4}"/><path class="k" d="M${x - 4.5} ${y - 3}V${y + 3}M${x + 4.5} ${y - 3}V${y + 3}"/>` : `<path class="g" d="M4 ${x}H60"/><path class="k" d="M10 ${x - 7}V${x + 7}M54 ${x - 7}V${x + 7}M6 ${x - 4}V${x + 4}M58 ${x - 4}V${x + 4}"/>`);
+  let out = '';
+  // Scheiben stehen hinter der Person, damit man sie ganz sieht
+  W.forEach(([t, x, y]) => { if (t === 'p') out += `<circle class="p" cx="${x}" cy="${y}" r="8.4"/><circle class="p2" cx="${x}" cy="${y}" r="5.2"/>`; if (t === 'B') out += `<path class="g" d="M3 ${x}H61"/><path class="k" d="M10 ${x - 7}V${x + 7}M54 ${x - 7}V${x + 7}M6 ${x - 4}V${x + 4}M58 ${x - 4}V${x + 4}"/>`; });
+  if (o.g) out += P('g', o.g);
+  if (o.c) out += P('c', o.c);
+  if (o.n) {
+    const { n, p, h } = o, M = d => P('mu', d);
+    if (v) {
+      const back = m === 'ru' || m === 'na', X = n[0], y = n[1], w = p[1] - y, sy = pt => blob([...pt, ...[...pt].reverse().map(([x, t]) => [-x, t])].map(([x, t]) => [X + x, y + t]));
+      const A = o.a.length > 1 ? [[X + 7, y + 1.5, ...o.a[0]], [X - 7, y + 1.5, ...o.a[1]]] : [[X + 7, y + 1.5, ...o.a[0]], o.one ? [X - 7, y + 1.5, X - 10, y + 11, X - 9.5, y + 20] : mir([X + 7, y + 1.5, ...o.a[0]])];
+      const G = [[p[0] + 3.6, p[1], ...o.l[0]], mir([p[0] + 3.6, p[1], ...o.l[0]])], zs = [-1, 1], up = A.map(q => q[3] < q[1]);
+      const arms = A.map((q, i) => arm(q, zs[i])).join('');
+      G.forEach((q, i) => out += leg(q, zs[i], 0, 1));
+      if (up[0]) out += arms;
+      out += P('sk', part([X, y + 3], [h[0], h[1]], 1, [[0, 2.6, 2.6], [.3, 2.2, 2.2], [1, 2, 2]]) + sy([[2.4, -1.6], [5.6, -.2], [7.6, 1.2], [6, 5]]));
+      out += P('sr hip', sy([[4.7, w * .72], [5.6, w * .9], [7, w + 1.6], [4, w + 3.6], [.6, w + 3]])) + P('ts', sy([[2.6, .6], [4.6, -.4], [5.4, 2.6], [6.7, 5.4], [5.6, w * .5], [4.8, w * .72], [5.3, w * .9]].concat([[2, w * .93]])));
+      const duo = pt => M(blob(pt.map(([x, t]) => [X + x, y + t]))) + M(blob(pt.map(([x, t]) => [X - x, y + t])));
+      if (m === 'br') out += duo([[.5, 2.4], [3.4, 1.8], [6, 3], [5.8, 5.6], [3.2, 7], [.6, 6]]);
+      if (m === 'ru') out += duo([[.7, 3.4], [4, 2.6], [6.6, 5], [5.6, w * .5], [3.6, w * .68], [.8, w * .6]]);
+      if (m === 'ls') out += duo([[.5, w * .5], [2.6, w * .55], [2.6, w * .85], [.5, w * .88]]);
+      if (m === 'na') out += duo([[.2, -2.6], [2.2, -2.2], [6, .3], [3, 3.2], [.2, 5.5]]);
+      if (m === 'ba') out += [0, 1, 2].map(i => duo([[.4, w * .42 + i * 2.9], [2.7, w * .42 + i * 2.9], [2.7, w * .42 + 2.3 + i * 2.9], [.4, w * .42 + 2.3 + i * 2.9]])).join('');
+      if (m === 'po') out += duo([[.4, w - 1.6], [3.4, w - 2.2], [6, w + .4], [4.6, w + 3], [.8, w + 2.4]]);
+      G.forEach((q, i) => { const [a, b, c] = pts(q); if (m === 'qu' || m === 'gz') out += M(part(a, b, zs[i], [[.12, 2.6, 2.6], [.45, 3, 3], [.86, 1.6, 1.6]])); if (m === 'ad') out += M(part(a, b, zs[i], [[.1, 3.2, -.2], [.4, 3.4, 0], [.8, 2.2, -.6]])); });
+      out += front(h, back);
+      if (!up[0]) out += arms;
+      A.forEach((q, i) => { const [a, b, c] = pts(q); if (m === 'sc' || m === 'gz') out += M(part(a, b, zs[i], [[-.14, 1.8, 1.8], [.06, 3, 3], [.32, 2.6, 2.6], [.5, .8, .8]])); if (m === 'bi' || m === 'tr') out += M(part(a, b, zs[i], [[.2, 1.6, 1.6], [.5, 2.3, 2.3], [.85, 1.3, 1.3]])); if (m === 'ua') out += M(part(b, c, zs[i], [[.05, 1.3, 1.3], [.3, 1.9, 1.9], [.8, 1, 1]])); });
+    } else {
+      const A = o.a.map(q => [...n, ...q]), G = o.l.map(q => [...p, ...q]), at = ax(n, p, z), T = a => blob(a.map(([t, x]) => at(t, x)));
+      out += arm(A[1] ? [n[0] + 1, n[1], ...A[1].slice(2)] : shift(A[0], 2, -.8), z, 1) + leg(G[1] || shift(G[0], 2.4, -.8), z, 1);
+      out += P('sk', part(at(.06, -.3), h, z, [[0, 3, 3], [.35, 2.2, 2.2], [1, 2, 2]]));
+      out += face(h, n, z) + P('ts', T([[-.09, 1], [.04, 3.2], [.25, 4.7], [.48, 3.9], [.75, 3.4], [1, 3.4], [1.06, 0], [1, -4], [.8, -3.6], [.6, -2.9], [.36, -3.9], [.12, -3.9], [-.06, -2.2]]));
+      out += leg(G[0], z, 0, 0, T([[.84, 3.5], [1.05, 3.8], [1.16, 0], [1.1, -4.4], [.96, -5], [.82, -3.8]]));
+      if (m === 'br' || e.k === 'push' && m === 'gz') out += M(T([[.06, 2.4], [.12, 4], [.27, 4.8], [.44, 4], [.42, 1.2], [.2, .4]]));
+      if (m === 'ru') out += M(T([[.08, -3.6], [.34, -4], [.62, -2.9], [.7, -.8], [.42, .5], [.16, -.6]]));
+      if (m === 'ls') out += M(T([[.5, -3.1], [.75, -3.3], [.95, -4], [.96, -1.6], [.72, -.7], [.5, -1]]));
+      if (m === 'na') out += M(T([[-.2, -1], [0, 0], [.2, -3.6], [0, -3.4]]));
+      if (m === 'ba') out += M(T([[.44, 4], [.7, 3.4], [.96, 3.4], [.94, 1.4], [.7, .9], [.46, 1.4]]));
+      if (m === 'po') out += M(T([[.86, -4], [1, -5.1], [1.14, -4], [1.2, -1.6], [1.04, -.4], [.88, -1.2]]));
+      const [a, b, c] = pts(G[0]);
+      if (m === 'qu' || m === 'gz' || m === 'au') out += M(part(a, b, z, [[.12, 3.9, -.3], [.45, 4.2, .4], [.7, 3.4, .2], [.93, 1.9, -.6]]));
+      if (m === 'ha') out += M(part(a, b, z, [[.14, 0, 4.4], [.45, .3, 4.3], [.7, 0, 3.4], [.95, -.7, 2]]));
+      if (m === 'ad') out += M(part(a, b, z, [[.14, 1.8, 2], [.45, 1.8, 2], [.88, .8, 1]]));
+      if (m === 'wa') out += M(part(b, c, z, [[.05, -.6, 2.2], [.3, .3, 3.4], [.55, -.2, 2.7], [.75, -.8, 1.7]]));
+      out += arm(A[0], z);
+      const [s, el, ha] = pts(A[0]);
+      if (m === 'sc') out += M(part(s, el, z, [[-.16, 1.8, 1.8], [.06, 3.2, 3.2], [.36, 2.7, 2.7], [.55, .7, .7]]));
+      if (m === 'bi') out += M(part(s, el, z, [[.24, 2.6, -.2], [.5, 3, .3], [.75, 2.2, 0], [.94, 1.3, -.4]]));
+      if (m === 'tr') out += M(part(s, el, z, [[.18, -.2, 2.7], [.45, .3, 3], [.75, 0, 2.4], [.95, -.5, 1.5]]));
+      if (m === 'ua') out += M(part(el, ha, z, [[.03, 1.3, 1.3], [.3, 2, 1.9], [.8, 1, 1]]));
+    }
+  }
+  W.forEach(([t, x, y]) => { if (t === 'p') out += `<circle class="q" cx="${x}" cy="${y}" r="1.7"/>`; if (t === 'd') out += `<circle class="p" cx="${x}" cy="${y}" r="4.2"/><circle class="q" cx="${x}" cy="${y}" r="1.3"/>`; if (t === 'D') out += `<path class="g" d="M${x - 4} ${y}H${x + 4}"/><path class="k" d="M${x - 4.5} ${y - 3}V${y + 3}M${x + 4.5} ${y - 3}V${y + 3}"/>`; });
   return `<svg class="exi" viewBox="0 0 64 64" aria-hidden="true">${out}</svg>`;
-};
+})();
