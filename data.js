@@ -14,6 +14,12 @@ const DAYS = {
   chest: ['Brust', 'r', ['Bankdrücken|4|6–8|b', 'Schrägbankdrücken Kurzhantel|4|8–10', 'Dips|3|8–12', 'Fliegende am Kabel|3|12–15']],
   back: ['Rücken', 'b', ['Kreuzheben|3|4–6|b', 'Klimmzüge|4|6–10', 'Langhantelrudern|3|8–10|b', 'Latzug eng|3|10–12', 'Face Pulls|3|12–15']],
   shoulders: ['Schultern', 'g', ['Schulterdrücken Langhantel|4|6–8|b', 'Seitheben|4|12–15', 'Reverse Flys|3|12–15', 'Shrugs|3|10–12']],
+  hiitA: ['HIIT Einstieg', 'y', ['Hampelmann|1|', 'Kniebeuge ohne Gewicht|1|', 'Mountain Climbers|1|', 'Schattenboxen|1|', 'Plank|1|'], { kind: 'hiit', work: 30, rest: 30, rounds: 3 }],
+  hiitB: ['HIIT Ganzkörper', 'r', ['Burpees|1|', 'Squat Jumps|1|', 'Mountain Climbers|1|', 'Skater Jumps|1|', 'Kniehebelauf|1|', 'Plank|1|'], { kind: 'hiit', work: 40, rest: 20, rounds: 3 }],
+  tabata: ['Tabata', 'b', ['Burpees|1|', 'Squat Jumps|1|', 'Mountain Climbers|1|', 'Kniehebelauf|1|'], { kind: 'hiit', work: 20, rest: 10, rounds: 4 }],
+  mobAll: ['Mobilität Ganzkörper', 'g', ['Katze-Kuh|1|', 'Weltbeste Dehnung|1|', 'Brustwirbelsäule drehen|1|', 'Tiefe Hocke halten|1|', 'Hüftbeuger dehnen|1|', 'Beinrückseite dehnen|1|', 'Brust dehnen|1|', 'Kindhaltung|1|'], { kind: 'mobil', work: 45, rest: 10, rounds: 2 }],
+  mobHip: ['Mobilität Hüfte & Beine', 'g', ['Hüftbeuger dehnen|1|', 'Taube|1|', 'Schmetterling|1|', 'Tiefe Hocke halten|1|', 'Beinrückseite dehnen|1|', 'Waden dehnen|1|'], { kind: 'mobil', work: 60, rest: 10, rounds: 1 }],
+  mobUp: ['Mobilität Schultern & Rücken', 'b', ['Katze-Kuh|1|', 'Brustwirbelsäule drehen|1|', 'Schultern mit Stab|1|', 'Brust dehnen|1|', 'Kobra|1|', 'Faszienrolle Rücken|1|'], { kind: 'mobil', work: 45, rest: 10, rounds: 2 }],
   arms: ['Arme', 'w', ['SZ-Curls|4|8–10', 'Enges Bankdrücken|4|8–10|b', 'Hammercurls|3|10–12', 'Trizepsdrücken am Kabel|3|10–12', 'Konzentrationscurls|2|12–15']]
 };
 // Woche: Montag bis Sonntag, '' = Pause
@@ -23,6 +29,7 @@ const SPLITS = [
   ['Push Pull Beine, 3 Tage', 'Kompakt, mit einem Pausentag dazwischen', ['push', '', 'pull', '', 'legs', '', '']],
   ['Oberkörper Unterkörper, 4 Tage', 'Zweimal pro Woche, gut in der Diät machbar', ['upper', 'lower', '', 'upper', 'lower', '', '']],
   ['PPL plus OK/UK, 5 Tage', 'Mischung aus Volumen und Frequenz', ['push', 'pull', 'legs', '', 'upper', 'lower', '']],
+  ['Fit und stark, 6 Tage', 'Kraft, HIIT und Mobilität gemischt', ['fullA', 'hiitB', 'mobAll', 'fullB', 'hiitA', 'fullC', '']],
   ['5er-Split', 'Eine Muskelgruppe pro Tag', ['chest', 'back', 'legs', 'shoulders', 'arms', '', '']],
   ['Ganzkörper, 3 Tage', 'Wenig Zeit, große Übungen', ['fullA', '', 'fullB', '', 'fullC', '', '']]
 ];

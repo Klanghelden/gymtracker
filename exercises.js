@@ -102,14 +102,59 @@ const UP = 'M54 20V9M50.5 12.5L54 9L57.5 12.5', POSE = {
   plie: { v: 1, h: [32, 13], n: [32, 22], p: [32, 38], a: [[38, 32, 33, 43]], l: [[47, 43, 45, 58]], w: [['D', 32, 45]] },
   jump: { h: [34, 9], n: [30, 17], p: [23, 30], a: [[37, 23, 46, 18]], l: [[36, 31, 30, 43]], g: 'M37 49H59V60H37Z' },
   run: { h: [34, 9], n: [32, 18], p: [30, 34], a: [[23, 25, 30, 31], [40, 25, 46, 18]], l: [[42, 40, 38, 52], [24, 46, 12, 46]], g: 'M6 60H54L59 27H52' },
+  runo: { h: [34, 9], n: [32, 18], p: [30, 34], a: [[23, 25, 30, 31], [40, 25, 46, 18]], l: [[42, 40, 38, 52], [24, 46, 12, 46]], g: 'M4 60H60' },
   walk: { h: [29, 9], n: [28, 18], p: [27, 34], a: [[23, 26, 28, 33], [35, 26, 43, 25]], l: [[35, 44, 36, 56], [23, 46, 14, 54]], g: 'M5 61L52 57L57 27H50' },
   bike: { h: [37, 13], n: [32, 21], p: [20, 35], a: [[39, 29, 48, 28]], l: [[35, 38, 31, 51], [32, 34, 36, 46]], g: 'M20 40V60M10 60H56M48 28L52 60M20 50H50M14 40H25' },
   rope: { v: 1, h: [32, 10], n: [32, 19], p: [32, 35], a: [[41, 28, 48, 34]], l: [[35, 45, 35, 55]], c: 'M48 34C64 48 50 62 32 62S0 48 16 34' },
+  jack: { v: 1, h: [32, 13], n: [32, 22], p: [32, 37], a: [[44, 17, 49, 7]], l: [[41, 46, 47, 57]], g: 'M6 61H58' },
+  knees: { h: [31, 9], n: [30, 18], p: [28, 34], a: [[22, 26, 30, 30], [38, 26, 42, 17]], l: [[42, 32, 41, 46], [27, 46, 24, 58, 29, 58]], g: 'M8 61H56' },
+  sqjump: { h: [32, 9], n: [31, 18], p: [28, 33], a: [[24, 26, 17, 32]], l: [[33, 43, 27, 53]], g: 'M14 61H48', c: 'M52 44V28M48.5 31.5L52 28L55.5 31.5' },
+  skater: { v: 1, h: [27, 15], n: [28, 24], p: [31, 38], a: [[40, 31, 47, 26], [19, 34, 29, 40]], l: [[44, 45, 55, 53], [24, 47, 26, 58]], g: 'M6 61H58' },
+  pjack: { h: [52, 32], n: [45, 36], p: [28, 40], a: [[46, 44, 44, 53]], l: [[17, 46, 8, 52], [18, 41, 10, 44]], g: 'M4 57H60' },
+  box: { h: [28, 11], n: [26, 20], p: [23, 36], a: [[38, 20, 50, 18], [33, 27, 35, 18]], l: [[32, 45, 32, 57, 37, 57], [18, 46, 11, 56]], g: 'M6 61H58', x: '<circle cx="52" cy="18" r="3.6" fill="#d9534a" stroke="#0007" stroke-width=".7"/><circle cx="37" cy="17" r="3.3" fill="#b23f38" stroke="#0007" stroke-width=".7"/>' },
+  ropes: { h: [32, 15], n: [28, 23], p: [20, 37], a: [[34, 32, 42, 26], [36, 30, 42, 35]], l: [[33, 41, 28, 56, 33, 56]], c: 'M42 26C46 16 49 40 53 28S58 34 62 32M42 35C46 45 49 28 53 42S58 38 62 42' },
+  cat: { h: [51, 35], n: [44, 33], p: [25, 35], a: [[45, 43, 44, 53]], l: [[25, 53, 13, 55]], g: 'M4 59H60', c: 'M26 24Q34 16 43 23' },
+  child: { h: [46, 50], n: [38, 47], p: [20, 45], a: [[48, 54, 59, 55]], l: [[31, 54, 14, 55]], g: 'M4 59H62' },
+  cobra: { h: [45, 25], n: [41, 34], p: [28, 49], a: [[45, 44, 45, 54]], l: [[16, 53, 5, 54]], g: 'M2 58H60' },
+  hipflex: { h: [29, 13], n: [28, 22], p: [27, 37], a: [[33, 31, 40, 37]], l: [[41, 41, 41, 56, 46, 56], [23, 53, 9, 55]], g: 'M4 60H58' },
+  world: { h: [44, 28], n: [37, 31], p: [22, 37], a: [[39, 41, 38, 53], [38, 19, 39, 9]], l: [[41, 43, 42, 55, 47, 55], [13, 46, 4, 54]], g: 'M2 60H60' },
+  deepsq: { v: 1, h: [32, 20], n: [32, 29], p: [32, 46], a: [[41, 41, 33, 37]], l: [[46, 42, 44, 57]], g: 'M8 61H56' },
+  fold: { h: [43, 40], n: [37, 34], p: [27, 23], a: [[38, 43, 36, 53]], l: [[27, 40, 26, 57, 31, 57]], g: 'M8 61H56' },
+  door: { h: [31, 11], n: [30, 20], p: [28, 36], a: [[22, 18, 22, 8]], l: [[36, 46, 38, 57, 43, 57], [24, 47, 16, 56]], g: 'M20 3V61M8 61H56' },
+  stick: { v: 1, h: [32, 18], n: [32, 27], p: [32, 42], a: [[45, 21, 52, 11]], l: [[37, 51, 38, 60]], g: 'M6 11H58' },
+  pigeon: { h: [33, 18], n: [31, 27], p: [27, 43], a: [[36, 37, 43, 50]], l: [[43, 48, 33, 54], [15, 50, 3, 54]], g: 'M2 59H60' },
+  bfly: { v: 1, h: [32, 14], n: [32, 23], p: [32, 42], a: [[41, 36, 36, 50]], l: [[50, 50, 36, 55]], g: 'M6 60H58' },
+  trot: { h: [48, 34], n: [41, 36], p: [25, 35], a: [[40, 46, 40, 54], [43, 24, 43, 13]], l: [[25, 53, 13, 55]], g: 'M4 59H60' },
+  hamst: { h: [10, 47], n: [18, 50], p: [35, 51], a: [[27, 42, 36, 35]], l: [[39, 35, 41, 20], [47, 52, 59, 53]], g: 'M4 58H62' },
+  calfst: { h: [35, 13], n: [32, 22], p: [27, 37], a: [[42, 23, 52, 21]], l: [[37, 46, 37, 57, 42, 57], [19, 47, 11, 56]], g: 'M56 4V61H4' },
+  roll: { h: [13, 40], n: [20, 44], p: [34, 47], a: [[24, 35, 15, 34]], l: [[44, 38, 47, 56, 52, 56]], g: 'M4 60H60', w: [['d', 23, 53]] },
+  tree: { v: 1, h: [32, 18], n: [32, 27], p: [32, 41], a: [[41, 18, 34, 7]], l: [[46, 45, 36, 51], [28, 51, 28, 60]] },
+  soccer: { h: [27, 10], n: [26, 19], p: [26, 35], a: [[17, 25, 10, 21], [35, 25, 42, 30]], l: [[38, 41, 48, 49], [22, 46, 17, 57, 22, 57]], g: 'M6 61H58', x: '<circle cx="56" cy="53" r="4.6" fill="#fff" stroke="#0007" stroke-width=".7"/><path d="M56 50.8l2.1 1.5-.8 2.5h-2.6l-.8-2.5z" fill="#222"/>' },
+  rugby: { h: [36, 10], n: [33, 19], p: [28, 34], a: [[29, 28, 39, 28], [41, 26, 48, 20]], l: [[41, 39, 38, 52], [21, 45, 9, 47]], g: 'M6 61H58', x: '<ellipse cx="40" cy="26" rx="5.6" ry="3.7" transform="rotate(-28 40 26)" fill="#a45a2e" stroke="#5d2f14" stroke-width=".8"/><path d="M37.6 27.2l4.6-2.5" stroke="#fff" stroke-width=".9"/>' },
+  tennis: { h: [27, 12], n: [26, 21], p: [23, 36], a: [[36, 26, 44, 21], [17, 28, 12, 22]], l: [[34, 43, 35, 56, 40, 56], [17, 46, 9, 55]], g: 'M4 61H60', x: '<path d="M44 21L51 12" fill="none" stroke="#d9d5cc" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="51" cy="12" rx="4.4" ry="6" transform="rotate(38 51 12)" fill="#ffffff30" stroke="#d9534a" stroke-width="1.5"/><circle cx="60" cy="20" r="2" fill="#d8ee3a" stroke="#0007" stroke-width=".7"/>' },
+  basket: { h: [28, 16], n: [28, 25], p: [27, 40], a: [[37, 18, 38, 8]], l: [[32, 50, 28, 60]], g: 'M60 61V6M60 14H49', x: '<circle cx="39" cy="4.8" r="4.4" fill="#e07b2c" stroke="#0007" stroke-width=".7"/><path d="M34.8 4.8H43.2M39 .6V9" fill="none" stroke="#7a3c10" stroke-width="0.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M48 14L50 21H55L57 14" fill="none" stroke="#fff" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round"/>' },
+  handball: { h: [31, 11], n: [29, 20], p: [28, 35], a: [[19, 17, 15, 8], [39, 22, 47, 18]], l: [[39, 42, 36, 55], [21, 46, 12, 54]], g: 'M6 61H58', x: '<circle cx="13" cy="5.4" r="3.8" fill="#4aa3c9" stroke="#0007" stroke-width=".7"/>' },
+  volley: { v: 1, h: [32, 21], n: [32, 30], p: [32, 44], a: [[42, 22, 36, 13]], l: [[37, 52, 37, 61]], g: 'M4 34H14M50 34H60M4 40H14M50 40H60M4 30V61M60 30V61', x: '<circle cx="32" cy="7" r="5.2" fill="#f4e04d" stroke="#0007" stroke-width=".7"/><path d="M27.5 5Q32 8 36.6 5M32 12Q30 8 27.5 9" fill="none" stroke="#2d5fa8" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round"/>' },
+  badm: { h: [25, 16], n: [25, 25], p: [22, 39], a: [[33, 18, 38, 10], [17, 31, 12, 26]], l: [[31, 47, 31, 57, 36, 57], [15, 48, 8, 56]], g: 'M4 61H60', x: '<path d="M38 10L45 5" fill="none" stroke="#d9d5cc" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="45" cy="5" rx="3.8" ry="4.8" transform="rotate(55 45 5)" fill="#ffffff30" stroke="#d9534a" stroke-width="1.5"/><path d="M55 10l5-3.4 1 5.6z" fill="#fff"/><circle cx="55.4" cy="10.3" r="1.5" fill="#d9534a"/>' },
+  squash: { h: [32, 16], n: [28, 23], p: [20, 36], a: [[36, 31, 43, 36], [22, 30, 15, 27]], l: [[33, 42, 31, 56, 36, 56], [13, 46, 5, 55]], g: 'M60 4V61H4', x: '<path d="M43 36L50 40" fill="none" stroke="#d9d5cc" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="50" cy="40" rx="4" ry="5.4" transform="rotate(115 50 40)" fill="#ffffff30" stroke="#d9534a" stroke-width="1.5"/><circle cx="55" cy="27" r="1.8" fill="#6fa8dc" stroke="#0007" stroke-width=".7"/>' },
+  padel: { h: [28, 12], n: [26, 21], p: [23, 36], a: [[36, 25, 44, 21], [17, 28, 13, 21]], l: [[34, 43, 34, 56, 39, 56], [17, 46, 9, 55]], g: 'M4 61H60', x: '<path d="M44 21L47 17" fill="none" stroke="#222" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="50" cy="12.5" rx="4.8" ry="5.8" transform="rotate(35 50 12.5)" fill="#2f8f8a" stroke="#174f4c" stroke-width="1"/><circle cx="48.6" cy="12" r=".6" fill="#0e3634"/><circle cx="51" cy="10.8" r=".6" fill="#0e3634"/><circle cx="50" cy="13.6" r=".6" fill="#0e3634"/><circle cx="52" cy="13" r=".6" fill="#0e3634"/><circle cx="59.5" cy="24" r="2" fill="#d8ee3a" stroke="#0007" stroke-width=".7"/>' },
+  pingpong: { h: [24, 14], n: [22, 23], p: [18, 38], a: [[29, 30, 37, 26], [16, 32, 22, 36]], l: [[26, 47, 24, 58, 29, 58]], g: 'M34 42H62M40 42V60M58 42V60M48 42V37', x: '<path d="M37 26L39 24" fill="none" stroke="#c98a4b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="41" cy="21.6" r="3.4" fill="#d9534a" stroke="#0007" stroke-width=".7"/><circle cx="51" cy="28" r="1.5" fill="#fff" stroke="#0007" stroke-width=".7"/>' },
+  swim: { h: [45, 30], n: [37, 34], p: [21, 38], a: [[45, 23, 55, 29], [30, 42, 24, 44]], l: [[12, 38, 3, 35]], x: '<path d="M2 45q5 -4 10 0t10 0t10 0t10 0t10 0t10 0" fill="none" stroke="#4aa3d9" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 51q5 -4 10 0t10 0t10 0t10 0t10 0t10 0" fill="none" stroke="#4aa3d9" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 57q5 -4 10 0t10 0t10 0t10 0t10 0t10 0" fill="none" stroke="#4aa3d9" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>' },
+  ride: { h: [40, 13], n: [34, 20], p: [22, 32], a: [[41, 28, 47, 33]], l: [[36, 36, 32, 49], [31, 30, 34, 41]], g: 'M23 37L32 48H15L23 37L44 36L32 48M44 33L50 48', c: 'M6 48a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M41 48a9 9 0 1 0 18 0a9 9 0 1 0 -18 0' },
+  hike: { h: [31, 10], n: [29, 19], p: [27, 34], a: [[33, 28, 42, 27]], l: [[36, 42, 36, 53], [22, 45, 13, 56]], g: 'M4 61L60 54M42 24L47 56', x: '<rect x="15.5" y="17" width="9" height="15" rx="3.4" transform="rotate(8 20 24)" fill="#2f8f5b" stroke="#15502f" stroke-width=".9"/>' },
+  climbw: { v: 1, back: 1, h: [31, 18], n: [31, 27], p: [32, 42], a: [[43, 22, 47, 10], [20, 31, 14, 22]], l: [[45, 45, 45, 56], [23, 52, 20, 61]], x0: '<path d="M4 2H60V62H4Z" fill="#8b8378" opacity=".35"/><path d="M44 7q3 -3 6 0t-1 4h-4z" fill="#f2b90f"/><path d="M11 20q3 -3 6 0t-1 4h-4z" fill="#d9534a"/><path d="M43 58q3 -3 6 0t-1 4h-4z" fill="#4aa3d9"/><path d="M17 60q3 -3 6 0t-1 4h-4z" fill="#f2b90f"/><path d="M26 6q3 -3 6 0t-1 4h-4z" fill="#2f8f5b"/><path d="M51 33q3 -3 6 0t-1 4h-4z" fill="#d9534a"/><path d="M8 42q3 -3 6 0t-1 4h-4z" fill="#2f8f5b"/>' },
+  kick2: { h: [17, 14], n: [21, 22], p: [26, 36], a: [[29, 28, 25, 19], [14, 29, 20, 22]], l: [[39, 29, 53, 20], [24, 47, 21, 58, 26, 58]], g: 'M6 61H50' },
+  dance: { v: 1, h: [32, 13], n: [32, 22], p: [31, 37], a: [[44, 17, 41, 7], [20, 28, 26, 37]], l: [[40, 45, 36, 56], [24, 47, 21, 58]], c: 'M53 12V24M53 12L58 10V21M9 14V24M9 14L14 12' },
+  ski: { h: [35, 16], n: [30, 24], p: [20, 36], a: [[33, 33, 42, 33]], l: [[34, 41, 27, 53, 32, 53]], x: '<path d="M10 55L50 59Q56 59.5 58 55" fill="none" stroke="#d9534a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M42 31L30 52" fill="none" stroke="#d9d5cc" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>' },
+  golf: { h: [33, 14], n: [29, 22], p: [24, 37], a: [[34, 32, 37, 40]], l: [[30, 47, 27, 58, 32, 58]], g: 'M6 61H60', x: '<path d="M37 38L49 58L53 58" fill="none" stroke="#d9d5cc" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="57.5" cy="58.6" r="1.6" fill="#fff" stroke="#0007" stroke-width=".7"/>' },
+  hockey: { h: [35, 15], n: [30, 22], p: [21, 35], a: [[36, 32, 40, 40]], l: [[33, 42, 29, 56, 34, 56], [14, 45, 6, 54]], g: 'M4 61H60', x: '<path d="M38 35L50 58Q54 60 57 56" fill="none" stroke="#c98a4b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="60" cy="58" r="1.9" fill="#fff" stroke="#0007" stroke-width=".7"/>' },
+  skate: { h: [35, 12], n: [30, 20], p: [22, 33], a: [[25, 29, 17, 32], [39, 27, 46, 22]], l: [[33, 41, 30, 53, 35, 53], [15, 43, 5, 48]], g: 'M4 62H60', x: '<circle cx="28" cy="58.4" r="1.4" fill="#d9534a" stroke="#0007" stroke-width=".7"/><circle cx="31.4" cy="58.4" r="1.4" fill="#d9534a" stroke="#0007" stroke-width=".7"/><circle cx="34.8" cy="58.4" r="1.4" fill="#d9534a" stroke="#0007" stroke-width=".7"/>' },
+  yoga: { v: 1, h: [30, 12], n: [30, 21], p: [30, 36], a: [[43, 21, 55, 21]], l: [[44, 44, 45, 57], [18, 47, 7, 57]], g: 'M2 61H60' },
   none: { g: 'M20 32H44M14 20V44M20 16V48M44 16V48M50 20V44' }
 };
-const GROUPS = ['Brust', 'Rücken', 'Schultern', 'Bizeps', 'Trizeps', 'Beine', 'Po', 'Waden', 'Bauch', 'Unterarme', 'Ganzkörper', 'Ausdauer'];
+const GROUPS = ['Brust', 'Rücken', 'Schultern', 'Bizeps', 'Trizeps', 'Beine', 'Po', 'Waden', 'Bauch', 'Unterarme', 'Ganzkörper & HIIT', 'Ausdauer', 'Mobilität'];
 // Muskel: Gruppe und Name
-const MUSCLE = { br: [0, 'Brust'], ru: [1, 'Oberer Rücken und Latissimus'], ls: [1, 'Unterer Rücken'], na: [1, 'Nacken'], sc: [2, 'Schultern'], bi: [3, 'Bizeps'], tr: [4, 'Trizeps'], qu: [5, 'Beine vorn'], ha: [5, 'Beine hinten'], ad: [5, 'Innenschenkel'], po: [6, 'Po'], wa: [7, 'Waden'], ba: [8, 'Bauch'], ua: [9, 'Unterarme'], gz: [10, 'Ganzkörper'], au: [11, 'Ausdauer'] };
+const MUSCLE = { br: [0, 'Brust'], ru: [1, 'Oberer Rücken und Latissimus'], ls: [1, 'Unterer Rücken'], na: [1, 'Nacken'], sc: [2, 'Schultern'], bi: [3, 'Bizeps'], tr: [4, 'Trizeps'], qu: [5, 'Beine vorn'], ha: [5, 'Beine hinten'], ad: [5, 'Innenschenkel'], po: [6, 'Po'], wa: [7, 'Waden'], ba: [8, 'Bauch'], ua: [9, 'Unterarme'], gz: [10, 'Ganzkörper'], au: [11, 'Ausdauer'], mo: [12, 'Mobilität'] };
 // Name | Muskel | Haltung | Sätze | Wiederholungen | b = Langhantel. Haltung:d zeichnet Kurzhanteln, Haltung:- kein Gewicht
 const EXERCISES = `Bankdrücken|br|flat|4|6–8|b
 Bankdrücken Kurzhantel|br|flat:d|3|8–10
@@ -285,7 +330,59 @@ Gehen mit Steigung|au|walk|1|30 min
 Fahrrad|au|bike|1|30 min
 Rudergerät|au|crow|1|15 min
 Stairmaster|au|step:-|1|20 min
-Seilspringen|au|rope|5|2 min`.split('\n').map(l => { const [n, m, p, s, r, b] = l.split('|'), [k, w] = p.split(':'); return { n, m, k, w, s: +s, r, b: !!b }; });
+Seilspringen|au|rope|5|2 min
+Hampelmann|gz|jack|3|40 s
+Kniehebelauf|gz|knees|3|30 s
+Squat Jumps|gz|sqjump|3|10–15
+Ausfallsprünge|gz|lunge:-|3|12–16
+Skater Jumps|gz|skater|3|30 s
+Plank Jacks|gz|pjack|3|30 s
+Schattenboxen|gz|box|3|60 s
+Battle Ropes|gz|ropes|4|30 s
+Sprints|gz|runo|6|20 s
+Katze-Kuh|mo|cat|2|45 s
+Kindhaltung|mo|child|2|45 s
+Kobra|mo|cobra|2|30 s
+Herabschauender Hund|mo|pike|2|45 s
+Hüftbeuger dehnen|mo|hipflex|2|45 s
+Weltbeste Dehnung|mo|world|2|45 s
+Tiefe Hocke halten|mo|deepsq|2|45 s
+Vorbeuge|mo|fold|2|45 s
+Taube|mo|pigeon|2|45 s
+Schmetterling|mo|bfly|2|45 s
+Beinrückseite dehnen|mo|hamst|2|45 s
+Waden dehnen|mo|calfst|2|45 s
+Brust dehnen|mo|door|2|45 s
+Schultern mit Stab|mo|stick|2|45 s
+Brustwirbelsäule drehen|mo|trot|2|45 s
+Faszienrolle Rücken|mo|roll|2|60 s
+Baum|mo|tree|2|30 s`.split('\n').map(l => { const [n, m, p, s, r, b] = l.split('|'), [k, w] = p.split(':'); return { n, m, k, w, s: +s, r, b: !!b }; });
+// Sportart | Haltung | MET (Energieverbrauch, Richtwert) | übliche Minuten
+const SPORTS = `Fußball|soccer|7|90
+Rugby|rugby|8|80
+Tennis|tennis|7|60
+Basketball|basket|6.5|60
+Handball|handball|8|60
+Volleyball|volley|4|60
+Badminton|badm|5.5|60
+Squash|squash|7.3|45
+Padel|padel|6|60
+Tischtennis|pingpong|4|60
+Laufen|runo|9|40
+Radfahren|ride|7.5|60
+Schwimmen|swim|6|45
+Wandern|hike|5.5|120
+Klettern|climbw|6|90
+Boxen|box|7.8|60
+Kampfsport|kick2|7.5|60
+Yoga|yoga|2.5|60
+Tanzen|dance|5|60
+Hockey|hockey|7.8|60
+Inlineskaten|skate|7|60
+Rudern|crow|7|45
+Skifahren|ski|5.3|180
+Golf|golf|4.8|180`.split('\n').map(l => { const [n, k, met, min] = l.split('|'); return { n, k, met: +met, min: +min }; });
+const SPORTBY = Object.fromEntries(SPORTS.map(e => [e.n, e]));
 const EXBY = Object.fromEntries(EXERCISES.map(e => [e.n, e]));
 
 // ---------- Figur ----------
@@ -320,10 +417,10 @@ const FIG = (() => {
 })();
 const ICONS = {};
 const exIcon = name => ICONS[name] ||= (() => {
-  const { blob, disc, ax, part, P, pts, arm, leg, face, front } = FIG, e = EXBY[name] || { k: 'none' }, o = POSE[e.k], m = e.m, v = o.v, z = o.s || 1;
+  const { blob, disc, ax, part, P, pts, arm, leg, face, front } = FIG, e = EXBY[name] || SPORTBY[name] || { k: 'none' }, o = POSE[e.k], m = e.m, v = o.v, z = o.s || 1;
   const mir = q => q.map((x, i) => i % 2 ? x : 64 - x), shift = (q, x, y) => q.map((c, i) => c + (i % 2 ? y : x));
   const W = e.w === '-' ? [] : e.w === 'B' ? [['B', 42]] : (o.w || []).map(x => e.w === 'd' && x[0] === 'p' ? ['d', x[1], x[2]] : x);
-  let out = '';
+  let out = o.x0 || '';
   // Scheiben stehen hinter der Person, damit man sie ganz sieht
   W.forEach(([t, x, y]) => { if (t === 'p') out += `<circle class="p" cx="${x}" cy="${y}" r="8.4"/><circle class="p2" cx="${x}" cy="${y}" r="5.2"/>`; if (t === 'B') out += `<path class="g" d="M3 ${x}H61"/><path class="k" d="M10 ${x - 7}V${x + 7}M54 ${x - 7}V${x + 7}M6 ${x - 4}V${x + 4}M58 ${x - 4}V${x + 4}"/>`; });
   if (o.g) out += P('g', o.g);
@@ -331,9 +428,9 @@ const exIcon = name => ICONS[name] ||= (() => {
   if (o.n) {
     const { n, p, h } = o, M = d => P('mu', d);
     if (v) {
-      const back = m === 'ru' || m === 'na', X = n[0], y = n[1], w = p[1] - y, sy = pt => blob([...pt, ...[...pt].reverse().map(([x, t]) => [-x, t])].map(([x, t]) => [X + x, y + t]));
+      const back = o.back || m === 'ru' || m === 'na', X = n[0], y = n[1], w = p[1] - y, sy = pt => blob([...pt, ...[...pt].reverse().map(([x, t]) => [-x, t])].map(([x, t]) => [X + x, y + t]));
       const A = o.a.length > 1 ? [[X + 7, y + 1.5, ...o.a[0]], [X - 7, y + 1.5, ...o.a[1]]] : [[X + 7, y + 1.5, ...o.a[0]], o.one ? [X - 7, y + 1.5, X - 10, y + 11, X - 9.5, y + 20] : mir([X + 7, y + 1.5, ...o.a[0]])];
-      const G = [[p[0] + 3.6, p[1], ...o.l[0]], mir([p[0] + 3.6, p[1], ...o.l[0]])], zs = [-1, 1], up = A.map(q => q[3] < q[1]);
+      const G = [[p[0] + 3.6, p[1], ...o.l[0]], o.l[1] ? [p[0] - 3.6, p[1], ...o.l[1]] : mir([p[0] + 3.6, p[1], ...o.l[0]])], zs = [-1, 1], up = A.map(q => q[3] < q[1]);
       const arms = A.map((q, i) => arm(q, zs[i])).join('');
       G.forEach((q, i) => out += leg(q, zs[i], 0, 1));
       if (up[0]) out += arms;
@@ -376,5 +473,6 @@ const exIcon = name => ICONS[name] ||= (() => {
     }
   }
   W.forEach(([t, x, y]) => { if (t === 'p') out += `<circle class="q" cx="${x}" cy="${y}" r="1.7"/>`; if (t === 'd') out += `<circle class="p" cx="${x}" cy="${y}" r="4.2"/><circle class="q" cx="${x}" cy="${y}" r="1.3"/>`; if (t === 'D') out += `<path class="g" d="M${x - 4} ${y}H${x + 4}"/><path class="k" d="M${x - 4.5} ${y - 3}V${y + 3}M${x + 4.5} ${y - 3}V${y + 3}"/>`; });
+  if (o.x) out += o.x;
   return `<svg class="exi" viewBox="0 0 64 64" aria-hidden="true">${out}</svg>`;
 })();
