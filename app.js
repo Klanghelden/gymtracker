@@ -9,6 +9,8 @@ const shift = (s, n) => { const d = day(s); d.setDate(d.getDate() + n); return i
 const wd = s => (day(s).getDay() + 6) % 7;
 const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) && n >= 0 ? n : 0; };
 const fmt = (n, d = 0) => Number(n || 0).toLocaleString('de-DE', { maximumFractionDigits: d });
+// Kalorien: „2.300“ und „2 300“ sind 2300, nicht 2,3
+const kcalIn = v => num(String(v ?? '').trim().replace(/^(\d{1,2})[. ](?=\d{3}(?!\d))/, '$1'));
 const inp = n => n ? String(Math.round(n * 100) / 100).replace('.', ',') : '';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -192,6 +194,8 @@ const monday = s => shift(s, -wd(s)), soll = () => Math.max(1, S.plan?.week.filt
 const extra = w => S.plan?.week.some(Boolean) && (!S.plan.week[wd(w.date)] || Object.values(S.workouts).some(o => o.date === w.date && o.start !== w.start && !o.x && (o.x === 0 || o.start < w.start))) ? 1 : 0;
 // Trainings dieser Woche aus älteren Versionen einmalig einordnen
 function sortWeek() {
+  // Früher wurde „2.300“ als 2,3 gespeichert
+  const kc = num(S.settings.kcal); if (kc && kc < 10) put('main', 'settings', { ...S.settings, kcal: Math.round(kc * 1000) });
   const l = Object.entries(S.workouts).filter(([, w]) => w.x === undefined && monday(w.date) === monday(iso())).sort((a, b) => a[1].start - b[1].start);
   l.forEach(([id, w]) => { S.workouts[id] = { ...w, x: extra(w) }; }); if (l.length) persist();
 }
@@ -347,7 +351,7 @@ ${h.length ? `<section class="sec"><h2>Trainings</h2><p class="mut">Letzte 7 Tag
 };
 function foodHead(s, extra) {
   const g = num(S.settings.kcal), k = sum(s, 'kcal'), pg = num(S.settings.protein);
-  return `<section class="sec"><div class="row"><h2>${g ? (k > g ? 'Über dem Maximum' : 'Noch übrig') : 'Kalorien'}</h2><button class="link" data-a="sheet" data-v="goals">${g ? 'Ziele' : 'Ziel festlegen'}</button></div><p><span class="num big">${fmt(g ? Math.abs(g - k) : k)}</span> kcal</p>${g ? `<div class="kb1">${bar(k, g)}</div><p class="bl"><span>${fmt(k)} von höchstens ${fmt(g)} kcal</span><b>${Math.round(k / g * 100)} %</b></p>` : ''}
+  return `<section class="sec"><div class="row"><h2>${g ? (k > g ? 'Über dem Maximum' : 'Noch übrig') : 'Kalorien'}</h2><button class="link" data-a="sheet" data-v="goals">${g ? 'Ziele' : 'Ziel festlegen'}</button></div><p><span class="num big">${fmt(g ? Math.abs(g - k) : k)}</span> kcal</p>${g ? `<div class="kb1">${bar(k, g)}</div><p class="bl"><span>${fmt(k)} von höchstens ${fmt(g)} kcal</span><b>${Math.round(k / g * 100)} %</b></p>` : `<form class="kmax" data-f="kmax"><label for="k-max">Wie viele Kalorien willst du am Tag höchstens essen?</label><div><input id="k-max" inputmode="decimal" autocomplete="off" placeholder="zum Beispiel 2300"><button class="btn">Speichern</button></div><small>Danach siehst du hier und bei jeder Mahlzeit deinen Fortschrittsbalken.</small></form>`}
 <div class="mac">${[['Eiweiß', 'p', pg], ['Kohlenhydrate', 'c', 0], ['Fett', 'f', 0]].map(([n, key, goal]) => `<div><small>${n}</small><div><span class="num">${fmt(sum(s, key))}</span> <small>${goal ? 'von ' + fmt(goal) : ''} g</small></div>${goal ? bar(Math.min(sum(s, key), goal), goal) : ''}</div>`).join('')}</div>${extra}</section>`;
 }
 // Alle 14 Tage ans Backup erinnern. Ohne Backup zählt der erste Eintrag.
@@ -884,8 +888,12 @@ const F = {
     if (f.dataset.m === 'new') { S.tab = 'plan'; switchPlan({ id: uid(), own: true, name: n, days: [], week: WD.map(() => '') }); } else { editPlan({ ...clone(S.plan), name: n }); closeSheet(); }
   },
   weight() { const kg = num(wg.v), d = $('#w-date').value; if (!wgOk()) return; if (!d || d > iso()) return toast('Das Datum passt nicht.'); const m = milestone(d, kg); put('weights', d, { date: d, kg }); closeSheet(); if (m) { openSheet('feier', m); party(m.big ? 170 : 90); } else toast('Gewicht gespeichert.'); },
-  goals() { if (!ready()) return; put('main', 'settings', { ...S.settings, name: $('#z-name').value.trim(), ...Object.fromEntries(['kcal', 'protein', 'goal', 'rest'].map(k => [k, num($('#z-' + k).value)])) }); closeSheet(); toast('Ziele gespeichert.'); },
-  food() { const v = k => num($('#f-' + k).value), n = $('#f-name').value.trim(); if (!n) return; 
+  kmax() {
+    if (!ready()) return; const k = kcalIn($('#k-max').value); if (k < 500) return toast('Trag die Kalorien für den ganzen Tag ein, zum Beispiel 2300.');
+    document.activeElement?.blur(); put('main', 'settings', { ...S.settings, kcal: Math.round(k) }); render(); toast('Tagesmaximum gespeichert.');
+  },
+  goals() { if (!ready()) return; put('main', 'settings', { ...S.settings, name: $('#z-name').value.trim(), ...Object.fromEntries(['kcal', 'protein', 'goal', 'rest'].map(k => [k, (k === 'kcal' ? kcalIn : num)($('#z-' + k).value)])) }); closeSheet(); toast('Ziele gespeichert.'); },
+  food() { const v = k => (k === 'kcal' ? kcalIn : num)($('#f-' + k).value), n = $('#f-name').value.trim(); if (!n) return; 
     if (scanned && v('g') && S.live) put('main', 'products', { list: { ...S.products?.list, [scanned]: { name: n, g: v('g'), per: foodBase || ['kcal', 'p', 'c', 'f'].map(k => v(k) / v('g') * 100) } } });
     const id = fm.id, o = id && S.food[S.day]?.items[id];
     putFood(S.day, id || uid(), { name: n, m: fm.m, g: v('g'), kcal: v('kcal'), p: v('p'), c: v('c'), f: v('f'), at: o ? o.at : Date.now() }); closeSheet(); toast(o ? 'Eintrag geändert.' : `${n} eingetragen: ${MEALS[fm.m][0]}.`); },
