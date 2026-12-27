@@ -18,8 +18,8 @@ const nice = s => s === iso() ? 'Heute' : s === shift(iso(), -1) ? 'Gestern' : d
 const view = $('#view'), gym = $('#gym'), sheet = $('#sheet');
 
 // ---------- Daten ----------
-const S = { settings: {}, plan: null, saved: null, active: null, workouts: {}, food: {}, weights: {}, live: false, mem: false, slow: false, tab: 'heute', day: iso(), lift: '' };
-let db = null, base = '', act = null, open = null, ed = null, foodBase = null;
+const S = { settings: {}, plan: null, saved: null, products: null, active: null, workouts: {}, food: {}, weights: {}, live: false, mem: false, slow: false, tab: 'heute', day: iso(), lift: '' };
+let db = null, base = '', act = null, open = null, ed = null, foodBase = null, scanned = null;
 const KEY = 'gymlog-ausgang';
 let box = {}; const busy = {}; let offline = false;
 const saveBox = () => { try { localStorage.setItem(KEY + base, JSON.stringify(box)); } catch {} };
@@ -28,7 +28,7 @@ const pathOf = (c, id) => c === 'main' ? `${base}/${id}` : `${base}/lists/${c}/$
 // Jede Änderung landet erst im Ausgang und wird dann gespeichert. Ohne Netz bleibt sie dort liegen.
 function send(op) { if (S.local) return persist(); if (!db) return; box[op.path + (op.item ? '#' + op.item : '')] = op; saveBox(); pump(op.path); }
 // Außerhalb von Claude (z. B. GitHub Pages) liegt alles im Speicher dieses Geräts.
-const LOCAL = 'gymlog-daten', PARTS = ['settings', 'plan', 'saved', 'active', 'workouts', 'food', 'weights'];
+const LOCAL = 'gymlog-daten', PARTS = ['settings', 'plan', 'saved', 'products', 'active', 'workouts', 'food', 'weights'];
 function persist() { try { localStorage.setItem(LOCAL, JSON.stringify(Object.fromEntries(PARTS.map(k => [k, S[k]])))); } catch { toast('Speichern hat nicht geklappt. Sichere deine Daten unter Verlauf als Backup.'); } }
 function bootLocal() {
   try { localStorage.setItem('gymlog-test', '1'); localStorage.removeItem('gymlog-test'); } catch { S.mem = S.live = true; return; }
@@ -96,7 +96,7 @@ async function boot(hot) {
   const list = c => db.collection(`${base}/lists/${c}`);
   db.collection(base).onSnapshot(s => {
     const m = {}; s.docs.forEach(x => m[x.id] = x.data());
-    S.settings = m.settings || {}; S.plan = m.plan || null; S.saved = m.saved || null; S.active = m.active || null;
+    S.settings = m.settings || {}; S.plan = m.plan || null; S.saved = m.saved || null; S.products = m.products || null; S.active = m.active || null;
     if (!gym.open) act = S.active && clone(S.active);
     if (!s.metadata.fromCache) { S.live = true; S.slow = false; clearTimeout(slow); }
     render();
@@ -249,7 +249,8 @@ const SH = {
   weight: () => head('Gewicht eintragen') + `<form data-f="weight"><div class="g2">${field('w-kg', 'Gewicht in kg', '', 'inputmode="decimal" required')}${field('w-date', 'Datum', iso(), `type="date" max="${iso()}" required`)}</div><button class="btn wide">Speichern</button></form>`,
   weights: () => head('Alle Werte') + `<ul class="list">${weights().reverse().map(w => `<li><span class="t">${nice(w.date)}</span><span class="num">${fmt(w.kg, 1)} kg</span><button class="ico" data-a="delweight" data-v="${esc(w.date)}" aria-label="Löschen">×</button></li>`).join('')}</ul>`,
   goals: () => head('Deine Ziele') + `<form data-f="goals"><div class="g2">${field('z-kcal', 'Kalorien pro Tag', inp(S.settings.kcal))}${field('z-protein', 'Eiweiß pro Tag in g', inp(S.settings.protein))}${field('z-goal', 'Zielgewicht in kg', inp(S.settings.goal))}${field('z-rest', 'Satzpause in Sekunden', inp(S.settings.rest || 120))}</div><button class="btn wide">Speichern</button></form>`,
-  food: () => { foodBase = null; return head('Essen eintragen') + `<form data-f="food">${field('f-name', 'Lebensmittel', '', 'placeholder="Suchen oder selbst eintippen" required')}<div id="hits"></div><div class="g2">${field('f-g', 'Menge in g')}${field('f-kcal', 'Kalorien', '', 'inputmode="decimal" required')}</div><div class="g2" style="grid-template-columns:repeat(3,minmax(0,1fr))">${field('f-p', 'Eiweiß g')}${field('f-c', 'Kohlenh. g')}${field('f-f', 'Fett g')}</div><button class="btn wide">Eintragen</button><p style="margin-top:10px"><small>Die Vorschläge sind Richtwerte. Im Zweifel zählt die Packung.</small></p></form>`; },
+  food: () => { foodBase = null; scanned = null; return head('Essen eintragen') + (window.claude ? '' : '<button class="btn two wide scanbtn" data-a="sheet" data-v="scan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4M7 8v8M10.5 8v8M14 8v8M17 8v8"/></svg>Barcode scannen</button>') + `<form data-f="food"><p id="prod" hidden></p>${field('f-name', 'Lebensmittel', '', 'placeholder="Suchen oder selbst eintippen" required')}<div id="hits"></div><div class="g2">${field('f-g', 'Menge in g')}${field('f-kcal', 'Kalorien', '', 'inputmode="decimal" required')}</div><div class="g2" style="grid-template-columns:repeat(3,minmax(0,1fr))">${field('f-p', 'Eiweiß g')}${field('f-c', 'Kohlenh. g')}${field('f-f', 'Fett g')}</div><button class="btn wide">Eintragen</button><p style="margin-top:10px"><small>Die Vorschläge sind Richtwerte. Im Zweifel zählt die Packung.</small></p></form>`; },
+  scan: () => head('Barcode scannen') + `<div class="cam"><video id="cam" playsinline muted></video><i></i></div><p id="cmsg" role="status">Kamera startet …</p><form data-f="code">${field('c-code', 'Oder Nummer unter dem Barcode eintippen', '', 'inputmode="numeric" maxlength="14"')}<button class="btn two wide">Produkt suchen</button></form><p style="margin-top:10px"><small>Die Nährwerte kommen von Open Food Facts. Dorthin wird nur die Barcode-Nummer geschickt.</small></p>`,
   cal: () => head('In den iPhone-Kalender') + `<p class="mut">Du bekommst eine Kalenderdatei mit jede Woche wiederkehrenden Terminen. Änderst du später den Plan, erstell sie neu und lösche vorher die alten Termine.</p><form data-f="cal"><div class="g2">${field('k-time', 'Uhrzeit', S.settings.time || '18:00', 'type="time" required')}${field('k-min', 'Dauer in Minuten', S.settings.min || 75)}</div><button class="btn wide">Kalenderdatei erstellen</button></form>`,
   finish: () => {
     const n = act.ex.reduce((a, e) => a + e.sets.filter(s => s.ok).length, 0), all = act.ex.reduce((a, e) => a + e.sets.length, 0);
@@ -264,13 +265,65 @@ ${ed.ex.map((e, i) => `<div class="exr"><input id="e-n${i}" value="${esc(e.n)}" 
   import: () => head('Backup einlesen') + `<p>Gefunden: ${Object.keys(imp.workouts).length} Trainings, ${Object.keys(imp.weights).length} Gewichtswerte und ${Object.keys(imp.food).length} Tage mit Essen.</p><p class="mut" style="margin-top:8px">Einträge vom selben Tag oder Training werden überschrieben, ebenso Plan und Ziele. Alles andere bleibt.</p><button class="btn wide" data-a="doimport">Einlesen</button>`
 };
 let imp = null;
-function openSheet(name, arg) { if (!SH[name]) return; open = { name, arg }; const y = 0; sheet.innerHTML = SH[name](arg); if (!sheet.open) sheet.showModal(); sheet.scrollTop = y; if (['weight', 'food', 'addex', 'planname'].includes(name)) $('input', sheet).focus(); }
+function openSheet(name, arg) { if (!SH[name]) return; stopScan(); open = { name, arg }; const y = 0; sheet.innerHTML = SH[name](arg); if (!sheet.open) sheet.showModal(); sheet.scrollTop = y; if (['weight', 'food', 'addex', 'planname'].includes(name)) $('input', sheet).focus(); if (name === 'scan') startScan(); }
 function redraw() { const y = sheet.scrollTop; sheet.innerHTML = SH[open.name](open.arg); sheet.scrollTop = y; snap(); }
 const closeSheet = () => sheet.open && sheet.close();
-sheet.addEventListener('close', () => { open = null; snap(); });
+sheet.addEventListener('close', () => { stopScan(); open = null; snap(); });
 sheet.addEventListener('click', e => { if (e.target === sheet && e.offsetY < 0) closeSheet(); });
-function snap() { window.claude?.hot?.snapshot?.(() => ({ tab: S.tab, day: S.day, gym: gym.open ? 1 : 0, open: open && !['finish', 'import'].includes(open.name) ? { ...open, ed, foodBase, vals: $$('input', sheet).filter(i => i.id && i.type !== 'checkbox').map(i => [i.id, i.value]) } : null })); }
+function snap() { window.claude?.hot?.snapshot?.(() => ({ tab: S.tab, day: S.day, gym: gym.open ? 1 : 0, open: open && !['finish', 'import', 'scan'].includes(open.name) ? { ...open, ed, foodBase, vals: $$('input', sheet).filter(i => i.id && i.type !== 'checkbox').map(i => [i.id, i.value]) } : null })); }
 function restore(o) { if (o.name === 'edit') { if (!o.ed || !S.plan) return; ed = o.ed; } if ((['weekday', 'cal'].includes(o.name) || o.arg === 'rename') && !S.plan) return; if (o.name === 'addex' && !act) return; openSheet(o.name, o.arg); foodBase = o.foodBase; o.vals.forEach(([i, v]) => { const x = document.getElementById(i); if (x) x.value = v; }); }
+
+// ---------- Barcode ----------
+const LIBSRC = 'https://cdn.jsdelivr.net/npm/barcode-detector@3.2.5/dist/iife/ponyfill.js', LIBSUM = 'sha384-8t95xhsUmHRfwPozqKyHSZVz5xUr9iHGElQJnq82cZ1yjKd2hPXuQeKFMVhtcUJd';
+let scan = 0, stream = null, lib = null;
+const say = t => { const m = $('#cmsg'); if (m) m.textContent = t; };
+function stopScan() { scan++; stream?.getTracks().forEach(t => t.stop()); stream = null; }
+const loadLib = () => lib ||= new Promise((ok, no) => {
+  const s = document.createElement('script'); s.src = LIBSRC; s.integrity = LIBSUM; s.crossOrigin = 'anonymous';
+  s.onload = () => ok(new BarcodeDetectionAPI.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] })); s.onerror = no; document.head.append(s);
+}).catch(e => { lib = null; throw e; });
+async function startScan() {
+  const me = scan;
+  if (!navigator.mediaDevices?.getUserMedia) return say('Dieser Browser gibt die Kamera nicht frei. Tipp die Nummer unten ein.');
+  let st;
+  try { st = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } }); }
+  catch (e) { return me === scan && say(e?.name === 'NotAllowedError' ? 'Die Kamera ist nicht erlaubt. Gib sie in den iPhone-Einstellungen für Safari frei oder tipp die Nummer unten ein.' : 'Die Kamera lässt sich gerade nicht öffnen. Tipp die Nummer unten ein.'); }
+  if (me !== scan) return st.getTracks().forEach(t => t.stop());
+  stream = st; const v = $('#cam'); v.srcObject = st;
+  let det; try { await v.play(); det = await loadLib(); } catch { return me === scan && say('Der Scanner konnte nicht geladen werden. Prüf deine Verbindung oder tipp die Nummer unten ein.'); }
+  let prev = '', errs = 0;
+  if (me === scan) say('Halte den Barcode in den Rahmen.');
+  while (me === scan) {
+    try {
+      const c = (await det.detect(v))[0]?.rawValue; errs = 0; if (me !== scan) return;
+      if (c && c === prev) return lookup(c); // erst nach zwei gleichen Treffern
+      prev = c || prev;
+    } catch { if (++errs === 20) { say('Der Scanner reagiert nicht. Tipp die Nummer unten ein.'); return; } }
+    await new Promise(r => setTimeout(r, 150));
+  }
+}
+async function lookup(code) {
+  stopScan(); const me = scan, own = S.products?.list[code]; if (own) return fillProduct(code, own);
+  if (/^2\d{12}$/.test(code)) return fillProduct(code, { name: '', per: null, shop: true }); // im Markt abgepackt, Nummer nicht eindeutig
+  say('Produkt wird gesucht …');
+  try {
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_de,brands,serving_quantity,nutriments`, { signal: AbortSignal.timeout(10000), credentials: 'omit' });
+    if (!r.ok && r.status !== 404) throw 0;
+    const p = (await r.json()).product; if (me !== scan) return;
+    const n = p?.nutriments || {}, val = k => Math.max(0, Number(n[k]) || 0), kcal = val('energy-kcal_100g') || val('energy_100g') / 4.184;
+    const title = String(p?.product_name_de || p?.product_name || '').trim(), brand = String(p?.brands || '').split(',')[0].trim();
+    const name = (brand && !title.toLowerCase().includes(brand.toLowerCase()) ? `${title} (${brand})` : title).slice(0, 80);
+    const known = n['energy-kcal_100g'] != null || n.energy_100g != null;
+    fillProduct(code, { name, g: Math.min(2000, num(p?.serving_quantity)), per: known ? [kcal, val('proteins_100g'), val('carbohydrates_100g'), val('fat_100g')] : null });
+  } catch { if (me === scan) { say('Die Datenbank ist gerade nicht erreichbar. Versuch es gleich nochmal.'); $('#c-code').value = code; } }
+}
+function fillProduct(code, p) {
+  openSheet('food'); scanned = p.shop ? null : code; foodBase = p.per; $('#f-name').value = p.name || '';
+  const i = $('#prod'); i.hidden = false;
+  i.textContent = p.per ? `Pro 100 g: ${fmt(p.per[0])} kcal, ${fmt(p.per[1], 1)} g Eiweiß, ${fmt(p.per[2], 1)} g Kohlenhydrate, ${fmt(p.per[3], 1)} g Fett. Wie viel Gramm isst du?` : p.shop ? 'Dieser Barcode stammt aus dem Markt selbst, zum Beispiel von der Fleischtheke, und steht in keiner Datenbank. Trag die Werte von der Packung ein.' : `${p.name ? 'Für dieses Produkt fehlen die Nährwerte.' : 'Dieses Produkt ist noch nicht in der Datenbank.'} Trag Name, Menge und Werte von der Packung ein. Beim nächsten Scan sind sie da.`;
+  if (p.per && p.g) { $('#f-g').value = inp(p.g); scale(); }
+  const f = $(p.per ? '#f-g' : p.name ? '#f-g' : '#f-name'); f.focus(); f.select();
+}
 
 // ---------- Laufendes Training ----------
 let rest = null, tick = null, saveT = null, audio = null, cur = 0;
@@ -362,7 +415,7 @@ const A = {
   day(v) { S.day = v; render(); snap(); },
   again(i) { const { id, n, ...f } = recents()[i], k = uid(), d = S.day; putFood(d, k, { ...f, at: Date.now() }); toast(`${f.name} eingetragen.`, 'Rückgängig', () => putFood(d, k, null)); },
   delfood(v) { const d = S.day, o = S.food[d].items[v]; putFood(d, v, null); toast('Eintrag gelöscht.', 'Rückgängig', () => putFood(d, v, o)); },
-  hit(i) { const f = hits[i]; $('#f-name').value = f.name; foodBase = f.per; $('#f-g').value = inp(f.g); if (f.per) scale(); else ['kcal', 'p', 'c', 'f'].forEach(k => $('#f-' + k).value = inp(f[k])); $('#hits').innerHTML = ''; $('#f-g').focus(); $('#f-g').select(); },
+  hit(i) { const f = hits[i]; if (scanned) { scanned = null; $('#prod').hidden = true; } $('#f-name').value = f.name; foodBase = f.per; $('#f-g').value = inp(f.g); if (f.per) scale(); else ['kcal', 'p', 'c', 'f'].forEach(k => $('#f-' + k).value = inp(f[k])); $('#hits').innerHTML = ''; $('#f-g').focus(); $('#f-g').select(); },
   delweight(v) { const o = S.weights[v]; put('weights', v, null); redraw(); toast('Wert gelöscht.', 'Rückgängig', () => { put('weights', v, o); if (open?.name === 'weights') redraw(); }); },
   delwork(v) { const o = S.workouts[v]; put('workouts', v, null); toast('Training gelöscht.', 'Rückgängig', () => put('workouts', v, o)); },
   async export() {
@@ -370,11 +423,11 @@ const A = {
     try { // alles holen, nicht nur die geladenen Tage
       if (db) [food, workouts, weights] = await Promise.all(['food', 'workouts', 'weights'].map(async c => { const m = { ...S[c] }; const s = await db.collection(`${base}/lists/${c}`).get(); s.docs.forEach(d => m[d.id] ||= d.data()); return m; }));
     } catch { return toast('Export gerade nicht möglich. Prüf deine Verbindung.'); }
-    save(`gym-backup-${iso()}.json`, JSON.stringify({ app: 'gym-log', version: 1, created: new Date().toISOString(), settings: S.settings, plan: S.plan, saved: S.saved, workouts, food, weights }, null, 1), 'Backup gesichert.');
+    save(`gym-backup-${iso()}.json`, JSON.stringify({ app: 'gym-log', version: 1, created: new Date().toISOString(), settings: S.settings, plan: S.plan, saved: S.saved, products: S.products, workouts, food, weights }, null, 1), 'Backup gesichert.');
   },
   import() { if (ready()) $('#file').click(); },
   doimport() {
-    const i = imp; closeSheet(); if (i.plan) put('main', 'plan', i.plan); if (Object.keys(i.saved.plans).length) put('main', 'saved', { plans: { ...S.saved?.plans, ...i.saved.plans } }); if (i.settings) put('main', 'settings', i.settings);
+    const i = imp; closeSheet(); if (i.plan) put('main', 'plan', i.plan); if (Object.keys(i.saved.plans).length) put('main', 'saved', { plans: { ...S.saved?.plans, ...i.saved.plans } }); if (Object.keys(i.products.list).length) put('main', 'products', { list: { ...S.products?.list, ...i.products.list } }); if (i.settings) put('main', 'settings', i.settings);
     ['workouts', 'food', 'weights'].forEach(c => Object.entries(i[c]).forEach(([id, d]) => { S[c][id] = d; send({ op: 'set', path: pathOf(c, id), data: d }); })); render(); toast('Backup eingelesen.');
   }
 };
@@ -399,6 +452,7 @@ function parseBackup(txt) {
     return days.length || p?.own ? { id: /^\w+$/.test(p.id) ? p.id : uid(), ...(p.own ? { own: true } : {}), name: s(p.name), days, week: WD.map((_, i) => days.some(d => d.id === p.week?.[i]) ? p.week[i] : '') } : null;
   };
   return {
+    products: { list: map(j.products?.list, (k, v) => /^\d{8,14}$/.test(k) && Array.isArray(v.per), v => ({ name: s(v.name), g: n(v.g), per: [0, 1, 2, 3].map(i => n(v.per[i])) })) },
     settings, plan: plan(j.plan), saved: { plans: Object.fromEntries(Object.values(j.saved?.plans || {}).map(plan).filter(Boolean).map(p => [p.id, p])) },
     workouts: map(j.workouts, (k, v) => /^\d+$/.test(k) && D.test(v.date) && Array.isArray(v.ex), v => ({ date: v.date, start: n(v.start), min: n(v.min), name: s(v.name), color: col(v.color), dayId: s(v.dayId), ex: v.ex.map(e => ({ n: s(e.n), sets: (e.sets || []).map(x => ({ kg: n(x.kg), r: n(x.r) })) })) })),
     weights: map(j.weights, (k, v) => D.test(k) && n(v.kg) > 0, (v, k) => ({ date: k, kg: n(v.kg) })),
@@ -407,8 +461,8 @@ function parseBackup(txt) {
 }
 let hits = [];
 function search(q) {
-  q = q.trim().toLowerCase(); const seen = {};
-  hits = !q ? [] : [...recents().map(f => ({ ...f, per: f.g ? ['kcal', 'p', 'c', 'f'].map(k => f[k] / f.g * 100) : null })), ...FOODS.map(f => ({ name: f[0], kcal: f[1] * f[5] / 100, g: f[5], per: f.slice(1, 5) }))].filter(f => f.name.toLowerCase().includes(q) && !seen[f.name] && (seen[f.name] = 1)).sort((a, b) => b.name.toLowerCase().startsWith(q) - a.name.toLowerCase().startsWith(q)).slice(0, 8);
+  q = q.trim().toLowerCase(); const seen = {}, words = q.split(/\s+/), has = n => words.every(w => n.includes(w));
+  hits = !q ? [] : [...recents().map(f => ({ ...f, per: f.g ? ['kcal', 'p', 'c', 'f'].map(k => f[k] / f.g * 100) : null })), ...Object.values(S.products?.list || {}).map(p => ({ ...p, kcal: p.per[0] * p.g / 100 })), ...FOODS.map(f => ({ name: f[0], kcal: f[1] * f[5] / 100, g: f[5], per: f.slice(1, 5) }))].filter(f => has(f.name.toLowerCase()) && !seen[f.name] && (seen[f.name] = 1)).sort((a, b) => b.name.toLowerCase().startsWith(q) - a.name.toLowerCase().startsWith(q)).slice(0, 25);
   $('#hits').innerHTML = hits.length ? `<div class="hits">${hits.map((f, i) => `<button type="button" data-a="hit" data-v="${i}">${esc(f.name)}<small>${f.g ? fmt(f.g) + ' g, ' : ''}${fmt(f.kcal)} kcal</small></button>`).join('')}</div>` : '';
 }
 const scale = () => { const g = num($('#f-g').value); ['kcal', 'p', 'c', 'f'].forEach((k, i) => $('#f-' + k).value = inp(Math.round(foodBase[i] * g / 100 * (i ? 10 : 1)) / (i ? 10 : 1)) || '0'); };
@@ -424,13 +478,16 @@ function ics(time, min) {
   return [...L, 'END:VCALENDAR', ''].map(fold).join('\r\n');
 }
 const F = {
+  code() { const c = $('#c-code').value.replace(/\D/g, ''); if (c.length < 8) return toast('Die Nummer hat 8 bis 14 Ziffern.'); lookup(c); },
   planname(f) {
     const n = $('#p-name').value.trim(); if (!n || !ready()) return;
     if (f.dataset.m === 'new') { S.tab = 'plan'; switchPlan({ id: uid(), own: true, name: n, days: [], week: WD.map(() => '') }); } else { editPlan({ ...clone(S.plan), name: n }); closeSheet(); }
   },
   weight() { const kg = num($('#w-kg').value), d = $('#w-date').value; if (kg < 20 || kg > 400) return toast('Bitte ein Gewicht in kg eintragen.'); put('weights', d, { date: d, kg }); closeSheet(); toast('Gewicht gespeichert.'); },
   goals() { if (!ready()) return; put('main', 'settings', { ...S.settings, ...Object.fromEntries(['kcal', 'protein', 'goal', 'rest'].map(k => [k, num($('#z-' + k).value)])) }); closeSheet(); toast('Ziele gespeichert.'); },
-  food() { const v = k => num($('#f-' + k).value), n = $('#f-name').value.trim(); if (!n) return; putFood(S.day, uid(), { name: n, g: v('g'), kcal: v('kcal'), p: v('p'), c: v('c'), f: v('f'), at: Date.now() }); closeSheet(); toast(`${n} eingetragen.`); },
+  food() { const v = k => num($('#f-' + k).value), n = $('#f-name').value.trim(); if (!n) return; 
+    if (scanned && v('g') && S.live) put('main', 'products', { list: { ...S.products?.list, [scanned]: { name: n, g: v('g'), per: foodBase || ['kcal', 'p', 'c', 'f'].map(k => v(k) / v('g') * 100) } } });
+    putFood(S.day, uid(), { name: n, g: v('g'), kcal: v('kcal'), p: v('p'), c: v('c'), f: v('f'), at: Date.now() }); closeSheet(); toast(`${n} eingetragen.`); },
   addex() { const n = $('#a-name').value.trim(); if (!n) return; const t = S.plan?.days.flatMap(d => d.ex).find(e => e.n === n); act.ex.push(mkEx(t || { n, s: 3 })); cur = act.ex.length - 1; closeSheet(); drawGym(); gym.scrollTop = gym.scrollHeight; saveAct(); },
   edit() { if (!ready()) return; const { isNew, wd, tpl, ...d } = ed; d.name = d.name.trim(); d.ex = d.ex.filter(e => e.n.trim()).map(e => ({ ...e, n: e.n.trim(), s: Math.min(12, Math.max(1, Math.round(num(e.s)) || 3)) })); if (!d.name) return; if (!d.ex.length) return toast('Füg mindestens eine Übung hinzu.'); const p = clone(S.plan), i = p.days.findIndex(x => x.id === d.id); if (i < 0) p.days.push(d); else p.days[i] = d; p.week = p.week.map((w, i) => wd[i] ? d.id : w === d.id ? '' : w); editPlan(p); closeSheet(); toast('Trainingstag gespeichert.'); },
   cal() { const t = $('#k-time').value, m = num($('#k-min').value) || 75; if (S.live) put('main', 'settings', { ...S.settings, time: t, min: m }); const f = ics(t, m); closeSheet(); save('trainingsplan.ics', f, 'Kalenderdatei erstellt.'); }
@@ -441,7 +498,7 @@ document.addEventListener('input', e => {
   const t = e.target, d = t.dataset;
   if (d.g) { act.ex[d.i].sets[d.j][d.g] = d.g === 'r' ? Math.round(num(t.value)) : num(t.value); cur = +d.i; drawNow(); saveAct(); }
   else if (d.k) { const v = t.type === 'checkbox' ? t.checked : t.value; if (d.i) ed.ex[d.i][d.k] = v; else ed[d.k] = v; }
-  else if (t.id === 'f-name') { foodBase = null; search(t.value); }
+  else if (t.id === 'f-name') { if (!scanned) foodBase = null; search(t.value); }
   else if (t.id === 'f-g' && foodBase) scale();
   else if (/^f-(kcal|p|c|f)$/.test(t.id)) foodBase = null;
   if (sheet.open) snap();
@@ -453,7 +510,7 @@ document.addEventListener('change', async e => {
   if (e.target.id === 'file') { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { imp = parseBackup(await f.text()); openSheet('import'); } catch { toast('Das ist keine Backup-Datei dieser App.'); } }
 });
 let today = iso();
-document.addEventListener('visibilitychange', () => { if (document.hidden) { if (act && gym.open) { clearTimeout(saveT); put('main', 'active', clone(act)); } } else { flush(); if (iso() !== today) { today = iso(); S.day = today; } render(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (open?.name === 'scan') closeSheet(); if (act && gym.open) { clearTimeout(saveT); put('main', 'active', clone(act)); } } else { flush(); if (iso() !== today) { today = iso(); S.day = today; } render(); } });
 const hot = window.claude?.hot;
 if (hot?.ready) hot.ready(d => boot(d)); else boot(hot?.data);
 }

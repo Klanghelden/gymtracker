@@ -135,3 +135,7 @@ dialog{color:var(--ink);border:0;padding:0;max-width:none;max-height:none}
 .own{margin:4px 0}.lh{margin-top:26px}.fl{font-size:14px;font-weight:500;margin-top:16px}
 .wds{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:6px 0}.wds button{padding:0;border-radius:8px;background:var(--soft);font-weight:500}.wds [aria-pressed=true]{background:var(--ink);color:var(--bg)}
 [hidden]{display:none!important}
+.scanbtn{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:12px!important}.scanbtn svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cam{position:relative;aspect-ratio:4/3;background:#111;border-radius:12px;overflow:hidden;margin:10px 0}.cam video{width:100%;height:100%;object-fit:cover;display:block}
+.cam i{position:absolute;inset:28% 10%;border:3px solid #fff;border-radius:10px;box-shadow:0 0 0 999px #0006}
+#cmsg{font-weight:500}#prod{background:var(--soft);border-radius:8px;padding:12px;margin-top:12px;font-size:15px}
