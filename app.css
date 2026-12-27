@@ -40,7 +40,7 @@ main{min-height:100%;max-width:760px;margin:auto;padding-bottom:calc(96px + var(
 .hero .acts{display:flex;gap:10px;flex-wrap:wrap}
 .hero .btn{background:#161616;color:#fff}.hero .btn.two{background:#fff;color:#161616}
 .hero.w .hfig{top:-46px}
-.chip{display:inline-block;align-self:start;font-weight:600}
+.chip{display:inline-block;margin-bottom:8px;align-self:start;font-weight:600}
 .hello+.sec{padding-top:0}.hello+.sec>h2:first-child{background:var(--bg);margin:-28px calc(var(--pad)*-1) 0;padding:24px var(--pad) 6px;border-radius:22px 22px 0 0}
 .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));position:relative;margin-top:16px}
 .week::before{content:"";position:absolute;left:0;right:0;top:17px;height:6px;border-radius:3px;background:linear-gradient(var(--steel) 50%,color-mix(in srgb,var(--steel),#000 22%) 50%)}
@@ -191,3 +191,4 @@ dialog{color:var(--ink);border:0;padding:0;max-width:none;max-height:none}
 .opl{display:grid;gap:12px;margin-top:18px}.opl button{text-align:left;background:#ffffff17;border-radius:14px;padding:14px 16px}.opl .top1{background:#b9f34a26;box-shadow:0 0 0 3px #b9f34a}.opl em{display:inline-block;font-style:normal;font-weight:600;font-size:14px;color:#c4f94a;margin-bottom:3px}.opl .mini i{background:var(--c,#ffffff2b)}
 @media(prefers-reduced-motion:no-preference){.onb>.bolt,.hi1 .bolt{animation:pump .5s ease-out}@keyframes pump{0%{transform:scale(.8)}60%{transform:scale(1.07)}100%{transform:none}}}
 .onb input::placeholder{color:#b4beb5;opacity:1}
+.two2{grid-template-columns:repeat(2,minmax(0,1fr))}.hero .hk{align-self:start;color:inherit;margin-top:8px;padding:0}

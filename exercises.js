@@ -358,7 +358,8 @@ Brustwirbelsäule drehen|mo|trot|2|45 s
 Faszienrolle Rücken|mo|roll|2|60 s
 Baum|mo|tree|2|30 s`.split('\n').map(l => { const [n, m, p, s, r, b] = l.split('|'), [k, w] = p.split(':'); return { n, m, k, w, s: +s, r, b: !!b }; });
 // Sportart | Haltung | MET (Energieverbrauch, Richtwert) | übliche Minuten
-const SPORTS = `Fußball|soccer|7|90
+const SPORTS = `HIIT-Kurs|sqjump|8|45
+Fußball|soccer|7|90
 Rugby|rugby|8|80
 Tennis|tennis|7|60
 Basketball|basket|6.5|60
