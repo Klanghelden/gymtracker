@@ -9,6 +9,8 @@ const DAYS = {
   fullA: ['Ganzkörper A', 'r', ['Kniebeuge|3|5–8|b', 'Bankdrücken|3|5–8|b', 'Langhantelrudern|3|6–8|b', 'Seitheben|3|12–15', 'SZ-Curls|2|10–12']],
   fullB: ['Ganzkörper B', 'b', ['Kreuzheben|3|4–6|b', 'Schulterdrücken Langhantel|3|6–8|b', 'Klimmzüge|3|6–10', 'Beinpresse|3|10–12', 'Trizepsdrücken am Kabel|2|10–12']],
   fullC: ['Ganzkörper C', 'y', ['Frontkniebeuge|3|6–8|b', 'Schrägbankdrücken Kurzhantel|3|8–10', 'Latzug|3|8–12', 'Beinbeuger|3|10–12', 'Face Pulls|3|12–15']],
+  chestback: ['Brust & Rücken', 'r', ['Bankdrücken|4|6–8|b', 'Klimmzüge|4|6–10', 'Schrägbankdrücken Kurzhantel|3|8–10', 'Langhantelrudern|4|6–8|b', 'Fliegende am Kabel|3|12–15', 'Überzüge am Kabel|3|10–12']],
+  shoulderarms: ['Schultern & Arme', 'b', ['Schulterdrücken Langhantel|4|6–8|b', 'Seitheben|4|12–15', 'Reverse Flys|3|12–15', 'SZ-Curls|3|8–10', 'Trizepsdrücken am Kabel|3|10–12', 'Hammercurls|3|10–12', 'Überkopf-Trizepsstrecken|3|10–12']],
   chest: ['Brust', 'r', ['Bankdrücken|4|6–8|b', 'Schrägbankdrücken Kurzhantel|4|8–10', 'Dips|3|8–12', 'Fliegende am Kabel|3|12–15']],
   back: ['Rücken', 'b', ['Kreuzheben|3|4–6|b', 'Klimmzüge|4|6–10', 'Langhantelrudern|3|8–10|b', 'Latzug eng|3|10–12', 'Face Pulls|3|12–15']],
   shoulders: ['Schultern', 'g', ['Schulterdrücken Langhantel|4|6–8|b', 'Seitheben|4|12–15', 'Reverse Flys|3|12–15', 'Shrugs|3|10–12']],
@@ -17,6 +19,7 @@ const DAYS = {
 // Woche: Montag bis Sonntag, '' = Pause
 const SPLITS = [
   ['Push Pull Beine, 6 Tage', 'Jeder Muskel zweimal pro Woche, hohes Volumen', ['push', 'pull', 'legs', 'push', 'pull', 'legs', '']],
+  ['Arnold-Split, 6 Tage', 'Brust mit Rücken, Schultern mit Armen, dann Beine. Alles zweimal pro Woche', ['chestback', 'shoulderarms', 'legs', 'chestback', 'shoulderarms', 'legs', '']],
   ['Push Pull Beine, 3 Tage', 'Kompakt, mit einem Pausentag dazwischen', ['push', '', 'pull', '', 'legs', '', '']],
   ['Oberkörper Unterkörper, 4 Tage', 'Zweimal pro Woche, gut in der Diät machbar', ['upper', 'lower', '', 'upper', 'lower', '', '']],
   ['PPL plus OK/UK, 5 Tage', 'Mischung aus Volumen und Frequenz', ['push', 'pull', 'legs', '', 'upper', 'lower', '']],

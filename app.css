@@ -32,12 +32,12 @@ main{min-height:100%;max-width:760px;margin:auto;padding-bottom:calc(96px + var(
 /* Heute */
 .hero{position:relative;overflow:hidden;background:var(--c);color:var(--on);min-height:min(54vh,470px);display:flex;flex-direction:column;padding:calc(22px + var(--top)) var(--pad) 22px}
 .hero>*{position:relative}
-.hero .disc{position:absolute;width:min(112vw,540px);right:max(-52vw,-250px);top:-34px}
-.hero h1{font-size:clamp(46px,14vw,68px);margin-top:auto;max-width:8em;overflow-wrap:anywhere;hyphens:auto}
+.hero .disc{position:absolute;width:min(112vw,540px);right:max(-52vw,-250px);top:-150px}
+.hero h1{font-size:clamp(42px,12.5vw,64px);margin-top:auto;max-width:5.6em;overflow-wrap:break-word;hyphens:auto}
 .hero .meta{margin:6px 0 18px;max-width:11em;font-weight:500}
 .hero .acts{display:flex;gap:10px;flex-wrap:wrap}
 .hero .btn{background:#161616;color:#fff}.hero .btn.two{background:#fff;color:#161616}
-.chip{display:inline-block;align-self:start;font-weight:600}
+.chip{display:inline-block;align-self:start;max-width:7.5em;line-height:1.3;font-weight:600}
 .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));position:relative;margin-top:16px}
 .week::before{content:"";position:absolute;left:0;right:0;top:17px;height:6px;border-radius:3px;background:linear-gradient(var(--steel) 50%,color-mix(in srgb,var(--steel),#000 22%) 50%)}
 .week li{display:grid;justify-items:center;gap:6px;font-size:14px;color:var(--mut);position:relative}
@@ -132,3 +132,6 @@ dialog{color:var(--ink);border:0;padding:0;max-width:none;max-height:none}
 .toast button{font-weight:600;text-decoration:underline}
 @media(min-width:640px){.hero .disc{right:-120px}}
 @media(prefers-reduced-motion:no-preference){#sheet[open]{animation:up .22s ease-out}@keyframes up{from{transform:translateY(40px);opacity:0}}.bar b{transition:width .3s}}
+.own{margin:4px 0}.lh{margin-top:26px}.fl{font-size:14px;font-weight:500;margin-top:16px}
+.wds{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:6px 0}.wds button{padding:0;border-radius:8px;background:var(--soft);font-weight:500}.wds [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+[hidden]{display:none!important}
