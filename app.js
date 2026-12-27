@@ -330,8 +330,8 @@ ${S.plan.days.length ? '' : '<section class="sec"><p class="empty">Dein Plan ist
     return `<div class="top"><h1>Essen</h1><div class="cols">${week.map(s => `<button data-a="day" data-v="${s}" aria-pressed="${s === S.day}" aria-label="${nice(s)}: ${fmt(sum(s, 'kcal'))} kcal"><i><b style="height:${sum(s, 'kcal') / max * 100}%"></b></i>${WD[wd(s)]}</button>`).join('')}</div></div>`
       + foodHead(S.day, '')
       + `<section class="sec"><h2>${nice(S.day)}</h2>${Object.entries(MEALS).map(([k, [name]]) => {
-        const e = l.filter(f => mealOf(f) === k), t = x => e.reduce((a, f) => a + (f[x] || 0), 0), z = Math.round(g * SHARE[k] / 10) * 10, kc = Math.round(t('kcal')), frei = Math.min(z - kc, Math.round(g - sum(S.day, 'kcal')));
-        return `<article class="meal"><div class="mh">${mealSvg(k)}<div><h3>${name}</h3><small>${e.length ? `${fmt(t('p'))} g Eiweiß` : 'Noch nichts eingetragen'}</small></div>${e.length ? `<span><b class="num">${fmt(t('kcal'))}</b> kcal</span>` : ''}<button class="plus" data-a="food" data-v="${k}" aria-label="${name}: Essen hinzufügen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>${z ? `<div class="kb2">${bar(kc, z)}</div><p class="bl"><span>${kc > z ? `${fmt(kc - z)} kcal über dem Richtwert` : kc === z ? 'Richtwert erreicht' : frei > 0 ? `Noch ${fmt(frei)} kcal frei` : 'Tagesmaximum erreicht'}</span><span>Richtwert ${fmt(z)}</span></p>` : ''}${e.length ? `<ul>${e.map(f => `<li><button data-a="foodedit" data-v="${esc(f.id)}"><span>${esc(f.name)}<small>${[f.at && iso(new Date(f.at)) === S.day ? new Date(f.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : '', f.g ? fmt(f.g) + ' g' : ''].filter(Boolean).join(', ')}</small></span><b class="num">${fmt(f.kcal)}</b></button><button class="ico" data-a="delfood" data-v="${esc(f.id)}" aria-label="${esc(f.name)} löschen">×</button></li>`).join('')}</ul>` : ''}</article>`;
+        const e = l.filter(f => mealOf(f) === k), t = x => e.reduce((a, f) => a + (f[x] || 0), 0), z = Math.round(g * SHARE[k] / 10) * 10, kc = Math.round(t('kcal')), mhit = !isCap() && z && kc >= z * .9 && kc <= z * 1.05, frei = Math.min(z - kc, Math.round(g - sum(S.day, 'kcal')));
+        return `<article class="meal"><div class="mh">${mealSvg(k)}<div><h3>${name}</h3><small>${e.length ? `${fmt(t('p'))} g Eiweiß` : 'Noch nichts eingetragen'}</small></div>${e.length ? `<span><b class="num">${fmt(t('kcal'))}</b> kcal</span>` : ''}<button class="plus" data-a="food" data-v="${k}" aria-label="${name}: Essen hinzufügen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>${z ? `<div class="kb2">${goalBar(kc, z, mhit, kc > z, isCap())}</div><p class="bl"><span>${mhit ? CHECK + 'Richtwert erreicht' : kc > z ? `${fmt(kc - z)} kcal über dem Richtwert` : frei > 0 ? `Noch ${fmt(frei)} kcal frei` : 'Tagesmaximum erreicht'}</span><span>Richtwert ${fmt(z)}</span></p>` : ''}${e.length ? `<ul>${e.map(f => `<li><button data-a="foodedit" data-v="${esc(f.id)}"><span>${esc(f.name)}<small>${[f.at && iso(new Date(f.at)) === S.day ? new Date(f.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : '', f.g ? fmt(f.g) + ' g' : ''].filter(Boolean).join(', ')}</small></span><b class="num">${fmt(f.kcal)}</b></button><button class="ico" data-a="delfood" data-v="${esc(f.id)}" aria-label="${esc(f.name)} löschen">×</button></li>`).join('')}</ul>` : ''}</article>`;
       }).join('')}</section>`;
   },
   verlauf() {
@@ -349,10 +349,45 @@ ${h.length ? `<section class="sec"><h2>Trainings</h2><p class="mut">Letzte 7 Tag
 <section class="sec"><h2>Backup</h2><p class="mut" style="margin:6px 0 14px">${S.local ? 'Deine Daten liegen nur auf diesem Gerät. ' : ''}Sichere alles als Datei, zum Beispiel in iCloud Drive, und lies es auf einem neuen Handy wieder ein.${S.local ? ` Alle 14 Tage erinnert dich die App daran. ${S.settings.backup ? 'Letztes Backup: ' + nice(S.settings.backup) + '.' : ''}` : ''}</p><div class="g2"><button class="btn two" data-a="export">Exportieren</button><button class="btn two" data-a="import">Importieren</button></div><input id="file" type="file" accept=".json,application/json" hidden>${VERSION ? `<p style="margin-top:22px"><small>Version ${VERSION}</small></p>` : ''}</section>`;
   }
 };
+// ---------- Eiweiß, Kohlenhydrate, Fett ----------
+// Name, Kalorien pro Gramm, automatischer Anteil in Prozent, Feld in den Einstellungen
+const MAC = { p: ['Eiweiß', 4, 30, 'protein'], c: ['Kohlenhydrate', 4, 40, 'carbs'], f: ['Fett', 9, 30, 'fat'] }, MK = Object.keys(MAC);
+const autoPct = () => Object.fromEntries(MK.map(k => [k, MAC[k][2]]));
+const gramm = (k, pct, kcal) => Math.round(pct * kcal / 100 / MAC[k][1]);
+// Anteile in Prozent: selbst eingestellt, aus einem früher eingetragenen Eiweißziel abgeleitet oder automatisch
+function macPct() {
+  const s = S.settings, k = num(s.kcal); if (!k) return { own: false, ...autoPct() };
+  if (s.macro === 1) return { own: true, ...Object.fromEntries(MK.map(m => [m, num(s[MAC[m][3]]) * MAC[m][1] / k * 100])) };
+  const p = num(s.protein) * 4 / k * 100;
+  return s.macro === undefined && p >= 5 && p <= 60 ? { own: true, p, c: 70 - p, f: 30 } : { own: false, ...autoPct() };
+}
+const macGoals = () => { const k = num(S.settings.kcal), m = macPct(); return k ? Object.fromEntries(MK.map(x => [x, gramm(x, m[x], k)])) : { p: num(S.settings.protein), c: 0, f: 0 }; };
+let zi = null;
+const ziSum = () => MK.reduce((a, k) => a + zi[k], 0), ziOk = () => Math.abs(ziSum() - 100) <= 1.5;
+const ziTxt = () => { const s = Math.round(ziSum()); return ziOk() ? 'Zusammen 100 %, passt.' : s < 100 ? `Zusammen ${s} %. Es fehlen noch ${100 - s} %.` : `Zusammen ${s} %. Das sind ${s - 100} % zu viel.`; };
+const ziBar = () => MK.map(k => `<i class="m${k}" style="width:${zi[k] / Math.max(100, ziSum()) * 100}%"></i>`).join('');
+const macBox = () => zi.kcal < 500 ? '<p class="mut">Trag deine Kalorien ein, dann rechnet die App Eiweiß, Kohlenhydrate und Fett für dich aus.</p>'
+  : `<p class="fl">Eiweiß, Kohlenhydrate und Fett</p><div class="effs two2" role="group" aria-label="Aufteilung">${[['', 'Automatisch'], ['1', 'Selbst einstellen']].map(([v, t]) => `<button type="button" data-a="macro" data-v="${v}" aria-pressed="${zi.own === !!v}">${t}</button>`).join('')}</div><div class="mbar" id="mbar" aria-hidden="true">${ziBar()}</div>`
+  + (zi.own ? `<div class="mrows">${MK.map(k => `<div class="mr"><span><i class="m${k}"></i>${MAC[k][0]}</span><label><input id="mg-${k}" data-m="${k}" data-u="g" inputmode="decimal" autocomplete="off" value="${gramm(k, zi[k], zi.kcal)}" aria-label="${MAC[k][0]} in Gramm">g</label><label><input id="mp-${k}" data-m="${k}" data-u="p" inputmode="decimal" autocomplete="off" value="${Math.round(zi[k])}" aria-label="${MAC[k][0]} in Prozent">%</label></div>`).join('')}</div><p class="msum ${ziOk() ? 'ok' : ''}" id="msum" role="status">${ziTxt()}</p><button type="button" class="btn two wide" data-a="macfill" id="mfill" ${ziOk() ? 'hidden' : ''}>Mit Kohlenhydraten ausgleichen</button>`
+    : `<div class="mrows">${MK.map(k => `<div class="mr"><span><i class="m${k}"></i>${MAC[k][0]}</span><b>${fmt(gramm(k, zi[k], zi.kcal))} g</b><b>${MAC[k][2]} %</b></div>`).join('')}</div><p><small>Aus deinen Kalorien berechnet. Ein guter Richtwert, wenn du es nicht so genau nehmen willst.</small></p>`);
+// Beim Tippen nur die abhängigen Werte erneuern, damit das Feld nicht verschwindet
+function macInput(t) {
+  if (t.id === 'z-kcal') { zi.kcal = kcalIn(t.value); $('#mbox').innerHTML = macBox(); return; }
+  const k = t.dataset.m, g = t.dataset.u === 'g', v = num(t.value); zi[k] = g ? v * MAC[k][1] / zi.kcal * 100 : v;
+  $(g ? '#mp-' + k : '#mg-' + k).value = g ? Math.round(zi[k]) : gramm(k, v, zi.kcal);
+  $('#mbar').innerHTML = ziBar(); $('#msum').textContent = ziTxt(); $('#msum').classList.toggle('ok', ziOk()); $('#mfill').hidden = ziOk();
+}
+// Kalorien sind eine Obergrenze: grün, solange man darunter bleibt, ohne Haken. Nur wer nicht abnehmen, aber Muskeln aufbauen will, soll sie auch erreichen.
+// Eiweiß ist ein Ziel zum Erreichen: dann grün mit Haken. Kohlenhydrate und Fett sind nur zur Orientierung.
+const isCap = () => { const l = S.settings.goals || [], z = num(S.settings.goal), w = weights().at(-1)?.kg; return !l.includes('mu') || l.includes('ab') || z > 0 && w > z; };
+const CHECK = '<svg class="chk" viewBox="0 0 24 24" aria-label="erreicht" role="img"><circle cx="12" cy="12" r="11"/><path d="M7 12.5l3.5 3.5L17 9"/></svg>';
+const kcalHit = (k, g) => !isCap() && g > 0 && k >= g * .95 && k <= g * 1.02;
+const macHit = (key, v, goal) => key === 'p' && goal > 0 && Math.round(v) >= goal;
+const goalBar = (v, goal, hit, over, cap) => `<div class="bar ${hit ? 'hit' : over ? 'over' : cap ? 'hit' : ''}"><b style="width:${Math.min(100, v / goal * 100)}%"></b></div>`;
 function foodHead(s, extra) {
-  const g = num(S.settings.kcal), k = sum(s, 'kcal'), pg = num(S.settings.protein);
-  return `<section class="sec"><div class="row"><h2>${g ? (k > g ? 'Über dem Maximum' : 'Noch übrig') : 'Kalorien'}</h2><button class="link" data-a="sheet" data-v="goals">${g ? 'Ziele' : 'Ziel festlegen'}</button></div><p><span class="num big">${fmt(g ? Math.abs(g - k) : k)}</span> kcal</p>${g ? `<div class="kb1">${bar(k, g)}</div><p class="bl"><span>${fmt(k)} von höchstens ${fmt(g)} kcal</span><b>${Math.round(k / g * 100)} %</b></p>` : `<form class="kmax" data-f="kmax"><label for="k-max">Wie viele Kalorien willst du am Tag höchstens essen?</label><div><input id="k-max" inputmode="decimal" autocomplete="off" placeholder="zum Beispiel 2300"><button class="btn">Speichern</button></div><small>Danach siehst du hier und bei jeder Mahlzeit deinen Fortschrittsbalken.</small></form>`}
-<div class="mac">${[['Eiweiß', 'p', pg], ['Kohlenhydrate', 'c', 0], ['Fett', 'f', 0]].map(([n, key, goal]) => `<div><small>${n}</small><div><span class="num">${fmt(sum(s, key))}</span> <small>${goal ? 'von ' + fmt(goal) : ''} g</small></div>${goal ? bar(Math.min(sum(s, key), goal), goal) : ''}</div>`).join('')}</div>${extra}</section>`;
+  const g = num(S.settings.kcal), k = sum(s, 'kcal'), mg = macGoals(), hit = kcalHit(k, g);
+  return `<section class="sec"><div class="row"><h2>${hit ? 'Kalorienziel erreicht' : g ? (k > g ? 'Über dem Maximum' : 'Noch übrig') : 'Kalorien'}</h2><button class="link" data-a="sheet" data-v="goals">${g ? 'Ziele' : 'Ziel festlegen'}</button></div><p><span class="num big">${fmt(g && !hit ? Math.abs(g - k) : k)}</span> kcal${hit ? CHECK : ''}</p>${g ? `<div class="kb1">${goalBar(k, g, hit, k > g, isCap())}</div><p class="bl"><span>${fmt(k)} von ${isCap() ? 'höchstens ' : ''}${fmt(g)} kcal</span><b>${Math.round(k / g * 100)} %</b></p>` : `<form class="kmax" data-f="kmax"><label for="k-max">Wie viele Kalorien willst du am Tag höchstens essen?</label><div><input id="k-max" inputmode="decimal" autocomplete="off" placeholder="zum Beispiel 2300"><button class="btn">Speichern</button></div><small>Danach siehst du hier und bei jeder Mahlzeit deinen Fortschrittsbalken.</small></form>`}
+<div class="mac">${MK.map(key => [MAC[key][0], key, mg[key]]).map(([n, key, goal]) => `<div class="mc-${key}"><small>${n}${macHit(key, sum(s, key), goal) ? CHECK : ''}</small><div><span class="num">${fmt(sum(s, key))}</span> <small>${goal ? 'von ' + fmt(goal) : ''} g</small></div>${goal ? goalBar(sum(s, key), goal, macHit(key, sum(s, key), goal)) : ''}</div>`).join('')}</div>${extra}</section>`;
 }
 // Alle 14 Tage ans Backup erinnern. Ohne Backup zählt der erste Eintrag.
 function backupDays() {
@@ -453,7 +488,10 @@ const SH = {
 <button class="btn wide" id="wgb" ${wgOk() ? '' : 'disabled'}>Speichern</button></form>`;
   },
   weights: () => head('Alle Werte') + `<ul class="list">${weights().reverse().map(w => `<li><span class="t">${nice(w.date)}</span><span class="num">${fmt(w.kg, 1)} kg</span><button class="ico" data-a="delweight" data-v="${esc(w.date)}" aria-label="Löschen">×</button></li>`).join('')}</ul>`,
-  goals: () => head('Deine Ziele') + `<form data-f="goals">${field('z-name', 'Dein Name', S.settings.name || '', 'maxlength="30" autocomplete="given-name"')}<div class="g2">${field('z-kcal', 'Kalorien pro Tag', inp(S.settings.kcal))}${field('z-protein', 'Eiweiß pro Tag in g', inp(S.settings.protein))}${field('z-goal', 'Zielgewicht in kg', inp(S.settings.goal))}${field('z-rest', 'Satzpause in Sekunden', inp(S.settings.rest || 120))}</div><button class="btn wide">Speichern</button></form>`,
+  goals: () => {
+    zi = { kcal: num(S.settings.kcal), ...macPct() };
+    return head('Deine Ziele') + `<form data-f="goals">${field('z-kcal', 'Kalorien pro Tag, höchstens', inp(S.settings.kcal), 'inputmode="decimal" placeholder="zum Beispiel 2300"')}<div id="mbox">${macBox()}</div><div class="g2">${field('z-goal', 'Zielgewicht in kg', inp(S.settings.goal))}${field('z-rest', 'Satzpause in Sekunden', inp(S.settings.rest || 120))}</div>${field('z-name', 'Dein Name', S.settings.name || '', 'maxlength="30" autocomplete="given-name"')}<button class="btn wide">Speichern</button></form>`;
+  },
   food: () => {
     const o = fm.id ? S.food[S.day]?.items[fm.id] : null; scanned = null; foodBase = o?.g ? ['kcal', 'p', 'c', 'f'].map(k => o[k] / o.g * 100) : null;
     return head(o ? 'Eintrag ändern' : 'Essen eintragen') + (S.day === iso() ? '' : `<p class="mut">Für ${nice(S.day).replace('Gestern', 'gestern')}</p>`)
@@ -723,6 +761,8 @@ const A = {
   tab(v) { S.tab = v; if (v === 'essen') S.day = iso(); render(); scrollTo(0, 0); snap(); },
   sheet(v, x) { openSheet(v, x); }, close: closeSheet, other() { openSheet('other'); }, food(v) { if (S.tab !== 'essen') S.day = iso(); fm = { m: v || mealAt(new Date()), id: '' }; openSheet('food'); },
   foodedit(v) { const f = S.food[S.day]?.items[v]; if (!f) return; fm = { m: mealOf(f), id: v }; openSheet('food'); },
+  macro(v) { zi.own = !!v; if (!v) Object.assign(zi, autoPct()); $('#mbox').innerHTML = macBox(); },
+  macfill() { let c = 100 - zi.p - zi.f; if (c < 0) return toast('Eiweiß und Fett sind zusammen schon über 100 %. Mach davon eins kleiner.'); zi.c = c; $('#mbox').innerHTML = macBox(); },
   meal(k) { fm.m = k; $$('.meals button', sheet).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === k)); $('#rec').innerHTML = $('#f-name').value ? '' : recBox(); },
   split(v) {
     const t = SPLITS[v], days = [...new Set(t[2].filter(Boolean))].map(k => ({ id: k, name: DAYS[k][0], color: DAYS[k][1], ex: unpack(k), ...DAYS[k][3] }));
@@ -846,7 +886,7 @@ async function save(filename, data, msg) {
 function parseBackup(txt) {
   const j = JSON.parse(txt); if (j?.app !== 'gym-log') throw 0;
   const D = /^\d{4}-\d\d-\d\d$/, n = v => typeof v === 'number' && isFinite(v) ? v : 0, s = v => String(v ?? '').slice(0, 120), map = (o, ok, f) => Object.fromEntries(Object.entries(o || {}).filter(([k, v]) => v && ok(k, v)).map(([k, v]) => [k, f(v, k)]));
-  const st = j.settings || {}, settings = { kcal: n(st.kcal), protein: n(st.protein), goal: n(st.goal), rest: n(st.rest) || 120, time: /^\d\d:\d\d$/.test(st.time) ? st.time : '18:00', min: n(st.min) || 75, ...(st.name ? { name: s(st.name).slice(0, 30) } : {}), ...(Array.isArray(st.goals) ? { goals: st.goals.filter(k => GOALS[k]) } : {}), ...(st.onb ? { onb: 1 } : {}), ...(st.weeks && typeof st.weeks === 'object' ? { weeks: Object.fromEntries(Object.entries(st.weeks).filter(([k, v]) => D.test(k) && v >= 1 && v <= 7).map(([k, v]) => [k, Math.round(+v)])) } : {}) };
+  const st = j.settings || {}, settings = { kcal: n(st.kcal), protein: n(st.protein), ...(st.macro === 0 || st.macro === 1 ? { macro: st.macro, carbs: n(st.carbs), fat: n(st.fat) } : {}), goal: n(st.goal), rest: n(st.rest) || 120, time: /^\d\d:\d\d$/.test(st.time) ? st.time : '18:00', min: n(st.min) || 75, ...(st.name ? { name: s(st.name).slice(0, 30) } : {}), ...(Array.isArray(st.goals) ? { goals: st.goals.filter(k => GOALS[k]) } : {}), ...(st.onb ? { onb: 1 } : {}), ...(st.weeks && typeof st.weeks === 'object' ? { weeks: Object.fromEntries(Object.entries(st.weeks).filter(([k, v]) => D.test(k) && v >= 1 && v <= 7).map(([k, v]) => [k, Math.round(+v)])) } : {}) };
   const lim = (v, [a, b], d) => Math.min(b, Math.max(a, Math.round(n(v)) || (v === 0 ? 0 : d)));
   const more = d => d.kind === 'sport' ? { kind: 'sport', sport: s(d.sport), min: lim(d.min, LIM.min, 60), ...(/^\d\d:\d\d$/.test(d.at) ? { at: d.at } : {}) } : timed(d) ? { kind: d.kind, work: lim(d.work, LIM.work, 40), rest: lim(d.rest, LIM.rest, 20), rounds: lim(d.rounds, LIM.rounds, 3) } : {};
   const plan = p => {
@@ -892,7 +932,13 @@ const F = {
     if (!ready()) return; const k = kcalIn($('#k-max').value); if (k < 500) return toast('Trag die Kalorien für den ganzen Tag ein, zum Beispiel 2300.');
     document.activeElement?.blur(); put('main', 'settings', { ...S.settings, kcal: Math.round(k) }); render(); toast('Tagesmaximum gespeichert.');
   },
-  goals() { if (!ready()) return; put('main', 'settings', { ...S.settings, name: $('#z-name').value.trim(), ...Object.fromEntries(['kcal', 'protein', 'goal', 'rest'].map(k => [k, (k === 'kcal' ? kcalIn : num)($('#z-' + k).value)])) }); closeSheet(); toast('Ziele gespeichert.'); },
+  goals() {
+    if (!ready()) return; const kcal = Math.round(kcalIn($('#z-kcal').value));
+    if (kcal && kcal < 500) return toast('Trag die Kalorien für den ganzen Tag ein, zum Beispiel 2300.');
+    if (kcal && zi.own && !ziOk()) { $('#msum').scrollIntoView({ block: 'center' }); return toast(`${ziTxt()} Erst mit 100 % kannst du speichern.`); }
+    put('main', 'settings', { ...S.settings, name: $('#z-name').value.trim(), kcal, goal: num($('#z-goal').value), rest: num($('#z-rest').value), ...(kcal ? { macro: zi.own ? 1 : 0, ...Object.fromEntries(MK.map(k => [MAC[k][3], zi.own ? gramm(k, zi[k], kcal) : 0])) } : {}) });
+    closeSheet(); toast('Ziele gespeichert.');
+  },
   food() { const v = k => (k === 'kcal' ? kcalIn : num)($('#f-' + k).value), n = $('#f-name').value.trim(); if (!n) return; 
     if (scanned && v('g') && S.live) put('main', 'products', { list: { ...S.products?.list, [scanned]: { name: n, g: v('g'), per: foodBase || ['kcal', 'p', 'c', 'f'].map(k => v(k) / v('g') * 100) } } });
     const id = fm.id, o = id && S.food[S.day]?.items[id];
@@ -916,6 +962,7 @@ document.addEventListener('input', e => {
   else if (t.id === 'f-name') { if (!scanned) foodBase = null; search(t.value); if (document.documentElement.classList.contains('kb')) seen(); }
   else if (t.id === 'lg-min' || t.id === 'lg-date') { lg[t.id.slice(3)] = t.value; $('#lgk').textContent = burnTxt(); }
   else if (t.id === 'pq') { pk.q = t.value; drawPick(); }
+  else if (t.id === 'z-kcal' || t.dataset.m && t.dataset.u) macInput(t);
   else if (t.id === 'f-g' && foodBase) scale();
   else if (/^f-(kcal|p|c|f)$/.test(t.id)) foodBase = null;
   if (sheet.open) snap();
