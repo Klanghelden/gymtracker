@@ -141,6 +141,16 @@ const doneTxt = w => `${w.min} Minuten${w.kcal ? `, etwa ${fmt(w.kcal)} kcal ver
 const lastFor = n => { for (const w of history()) { if (w.kind) continue; const e = w.ex.find(e => e.n === n); if (e) return e.sets; } return []; };
 const setTxt = (s, u = '') => s.kg ? `${fmt(s.kg, 2)} kg × ${s.r}${u ? ' ' + UN[u] : ''}` : `${s.r} ${UN[u]}`;
 
+// Kleine Symbole für die Wochenübersicht
+const KI = {
+  kraft: '<path d="M8 12h8M6.500 6.500v11M17.500 6.500v11M3 9.500v5M21 9.500v5"/>',
+  hiit: '<path class="f" d="M13.500 2.800L5.500 13.500h5.300l-1.500 7.700 8.700-11.200h-5.500z"/>',
+  mobil: '<circle class="f" cx="12" cy="4.800" r="2.100"/><path d="M12 9.500v4.500M12 9.800L6 14M12 9.800L18 14M4 19.500c3.500.6 6-.8 8-3 2 2.200 4.500 3.600 8 3"/>',
+  ball: '<circle cx="12" cy="12" r="8.800"/><path class="f" d="M12 8.200l3.700 2.700-1.400 4.300H9.700l-1.400-4.300z"/><path d="M12 8V3.500M15.800 11l4.600-1.500M14.300 15.300l2.800 3.800M9.700 15.300l-2.800 3.800M8.200 11L3.600 9.500"/>',
+  zeit: '<circle cx="12" cy="13.500" r="7.500"/><path d="M12 13.500V9.500M9.500 2.800h5M12 2.800V6M18.300 7.200l1.300-1.300"/>'
+};
+const BALL = ['Fußball', 'Rugby', 'Tennis', 'Basketball', 'Handball', 'Volleyball', 'Badminton', 'Squash', 'Padel', 'Tischtennis', 'Hockey', 'Golf'];
+const kIcon = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${KI[isHK(d) ? 'hiit' : d.kind === 'sport' ? (BALL.includes(d.sport) ? 'ball' : 'zeit') : d.kind || 'kraft']}</svg>`;
 const EFF = { 1: ['Locker', .8], 2: ['Mittel', 1], 3: ['Hart', 1.2] };
 
 // ---------- Ansichten ----------
@@ -209,7 +219,7 @@ const V = {
           : `<p class="meta">Heute ist kein Training geplant.</p><div class="acts"><button class="btn" data-a="other">Trotzdem trainieren</button></div>`) + '</section>';
       h += `<section class="sec"><h2>Deine Woche</h2><ul class="week">${WD.map((w, i) => {
         const s = shift(mon, i), q = byId(S.plan.week[i]), dn = history().find(x => x.date === s), c = dn || q;
-        return `<li class="${s === t ? 'now' : ''}" aria-label="${WDL[i]}: ${esc(c ? c.name : 'Pause')}${dn ? ', erledigt' : ''}"><i class="${c ? col(c.color) : 'off'} ${dn ? 'done' : ''}"></i><span>${w}</span></li>`;
+        return `<li class="${s === t ? 'now' : ''}" aria-label="${WDL[i]}: ${esc(c ? c.name : 'Pause')}${c ? `, ${c.kind ? kName(c) : 'Krafttraining'}` : ''}${dn ? ', erledigt' : ''}"><i class="${c ? col(c.color) : 'off'} ${dn ? 'done' : ''}">${c ? kIcon(c) : ''}</i><span>${w}</span></li>`;
       }).join('')}</ul></section>`;
     }
     return h + backupHint() + foodHead(t, `<button class="btn two wide" style="margin-top:18px" data-a="food">Essen eintragen</button>`) + weightRow();
