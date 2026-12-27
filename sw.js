@@ -1,5 +1,5 @@
 // Hält die App offline verfügbar. Mit Netz wird immer zuerst die neueste Version geladen.
-const V = '4', C = 'gymlog-v' + V; // bei jeder neuen Version hier und in index.html erhöhen
+const V = '5', C = 'gymlog-v' + V; // bei jeder neuen Version hier und in index.html erhöhen
 const FILES = ['./', 'index.html', ...['app.css', 'data.js', 'exercises.js', 'app.js'].map(f => f + '?v=' + V), 'manifest.webmanifest', 'icon-180.png', 'icon-192.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'no-cache' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('gymlog-') && n !== C).map(n => caches.delete(n)))).then(() => self.clients.claim())));
@@ -11,7 +11,8 @@ self.addEventListener('fetch', e => {
     const c = await caches.open(C), hit = await c.match(e.request) || (font ? undefined : await c.match(e.request, { ignoreSearch: true }));
     if (font && hit) return hit;
     try {
-      const r = await fetch(e.request, { ...(font ? {} : { cache: 'no-cache' }), ...(hit ? { signal: AbortSignal.timeout(4000) } : {}) });
+      // Eigene Dateien über die Adresse laden: immer beim Server nachfragen, nie aus dem Browser-Zwischenspeicher
+      const r = font ? await fetch(e.request) : await fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin', ...(hit ? { signal: AbortSignal.timeout(6000) } : {}) });
       if (r.ok || r.type === 'opaque') c.put(e.request, r.clone());
       return r;
     } catch (err) { if (hit) return hit; throw err; }
