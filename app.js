@@ -34,7 +34,7 @@ function bootLocal() {
   try { localStorage.setItem('gymlog-test', '1'); localStorage.removeItem('gymlog-test'); } catch { S.mem = S.live = true; return; }
   S.local = S.live = true;
   const raw = localStorage.getItem(LOCAL);
-  if (raw) try { const d = JSON.parse(raw); PARTS.forEach(k => { if (d[k]) S[k] = d[k]; }); act = S.active && clone(S.active); } catch { localStorage.setItem(LOCAL + '-defekt', raw); }
+  if (raw) try { const d = JSON.parse(raw); PARTS.forEach(k => { if (d[k]) S[k] = d[k]; }); act = S.active && clone(S.active); sortWeek(); } catch { localStorage.setItem(LOCAL + '-defekt', raw); }
   navigator.storage?.persist?.().catch(() => {});
   if ('serviceWorker' in navigator && isSecureContext) {
     const sw = navigator.serviceWorker, had = !!sw.controller; let fresh = false;
@@ -169,15 +169,24 @@ function record(e, sets, before = Infinity) {
   return val(top) > Math.max(...old.map(val)) + .01 ? top : null;
 }
 const monday = s => shift(s, -wd(s)), soll = () => Math.max(1, S.plan?.week.filter(Boolean).length || 0), wochen = n => `${n} ${n === 1 ? 'Woche' : 'Wochen'}`;
+// Zusätzlich (x: 1) ist ein Training an einem freien Tag oder das zweite an einem Trainingstag. Es zählt nicht zu den geplanten Einheiten.
+const extra = w => S.plan?.week.some(Boolean) && (!S.plan.week[wd(w.date)] || Object.values(S.workouts).some(o => o.date === w.date && o.start !== w.start && !o.x && (o.x === 0 || o.start < w.start))) ? 1 : 0;
+// Trainings dieser Woche aus älteren Versionen einmalig einordnen
+function sortWeek() {
+  const l = Object.entries(S.workouts).filter(([, w]) => w.x === undefined && monday(w.date) === monday(iso())).sort((a, b) => a[1].start - b[1].start);
+  l.forEach(([id, w]) => { S.workouts[id] = { ...w, x: extra(w) }; }); if (l.length) persist();
+}
 // Eine Woche zählt, wenn alle geplanten Einheiten geschafft sind. Das Ziel wird je Woche gemerkt, ein neuer Plan ändert alte Wochen nicht.
 function streak() {
-  const n = {}; history().forEach(w => { const m = monday(w.date); n[m] = (n[m] || 0) + 1; });
-  const now = monday(iso()), first = Object.keys(n).sort()[0], ok = m => (n[m] || 0) >= (m !== now && S.settings.weeks?.[m] || soll()), list = [];
+  const n = {}; let plus = 0; const now = monday(iso());
+  history().forEach(w => { const m = monday(w.date); if (w.x) { n[m] ||= 0; if (m === now) plus++; } else n[m] = (n[m] || 0) + 1; });
+  const first = Object.keys(n).sort()[0], ok = m => (n[m] || 0) >= (m !== now && S.settings.weeks?.[m] || soll()), list = [];
   for (let m = first; m && m <= now; m = shift(m, 7)) list.push({ m, n: n[m] || 0, ok: ok(m) });
   let max = 0, run = 0, cur = 0; list.forEach(x => { run = x.ok ? run + 1 : 0; max = Math.max(max, run); if (x.ok || x.m !== now) cur = run; });
-  return { cur, max, list, now: { n: n[now] || 0, ok: ok(now) } };
+  return { cur, max, list, now: { n: n[now] || 0, plus, ok: ok(now) } };
 }
 function saveWork(w) {
+  w.x = extra(w);
   put('workouts', String(w.start), w); const m = monday(iso());
   if (monday(w.date) === m && S.settings.weeks?.[m] !== soll()) put('main', 'settings', { ...S.settings, weeks: { ...S.settings.weeks, [m]: soll() } });
 }
@@ -216,18 +225,18 @@ let sm = null;
 function summary(w, undo) {
   const last = history().find(x => x.start < w.start && x.dayId === w.dayId && x.name === w.name && !x.kind === !w.kind), st = streak(), today = monday(w.date) === monday(iso());
   const pr = w.kind ? [] : w.ex.map(e => { const s = record(e, e.sets, w.start); return s && [e.n, setTxt(s, e.u)]; }).filter(Boolean), more = last && !w.kind ? vol(w) - vol(last) : 0;
-  sm = { w, undo, pr, more, st, today, hit: today && st.now.ok && st.now.n === soll() }; openSheet('sum'); if (pr.length || sm.hit) party(pr.length && sm.hit ? 140 : 90);
+  sm = { w, undo, pr, more, st, today, hit: today && !w.x && st.now.ok && st.now.n === soll() }; openSheet('sum'); if (pr.length || sm.hit) party(pr.length && sm.hit ? 140 : 90);
 }
 
 // ---------- Begrüßung ----------
 const GOALS = { ab: ['Abnehmen', 'Laufen'], mu: ['Muskeln aufbauen', 'Kurzhantelcurls'], fit: ['Fitter werden', 'Skater Jumps'], mob: ['Beweglicher werden', 'Weltbeste Dehnung'], ges: ['Gesund bleiben', 'Yoga'] };
 function hello(p, done) {
-  const t = iso(), mon = shift(t, -wd(t)), wk = history().filter(x => x.date >= mon).length, soll = S.plan?.week.filter(Boolean).length || 0, ws = weights(), diff = ws.length > 1 ? ws.at(-1).kg - ws[0].kg : 0;
-  const st = streak(), n = S.settings.name, any = a => a[Math.round(day(t) / 864e5) % a.length];
+  const t = iso(), soll = S.plan?.week.filter(Boolean).length || 0, ws = weights(), diff = ws.length > 1 ? ws.at(-1).kg - ws[0].kg : 0;
+  const st = streak(), wk = st.now.n, n = S.settings.name, any = a => a[Math.round(day(t) / 864e5) % a.length];
   const txt = act ? 'Dein Training läuft noch. Bring es zu Ende!' : done ? any([`${done.name} ist geschafft. Stark!`, 'Für heute erledigt. Sei stolz auf dich!', `${done.name} ist abgehakt. Gut gemacht!`])
     : !S.plan ? 'Such dir einen Plan aus, dann kann es losgehen.' : p ? any([`Heute ist ${p.name} dran. Du schaffst das!`, `${p.name} wartet auf dich. Los geht’s!`, `Bereit für ${p.name}? Der erste Schritt ist der schwerste.`, `Jede Einheit zählt. Heute: ${p.name}.`])
     : any(['Heute ist Pause. Erholung macht dich stärker.', 'Ruhetag. Den hast du dir verdient.', 'Heute darf dein Körper auftanken.']);
-  const tags = [soll || wk ? `${wk}${soll ? ' von ' + soll : ''} ${(soll || wk) === 1 ? 'Einheit' : 'Einheiten'} diese Woche` : '', st.cur ? `Serie: ${wochen(st.cur)}` : '', S.settings.goals?.includes('ab') && diff <= -.5 ? `${fmt(-diff, 1)} kg leichter als am Anfang` : ''].filter(Boolean);
+  const tags = [soll || wk ? `${wk}${soll ? ' von ' + soll : ''} ${(soll || wk) === 1 ? 'Einheit' : 'Einheiten'} diese Woche` : '', st.now.plus ? `${st.now.plus} zusätzlich` : '', st.cur ? `Serie: ${wochen(st.cur)}` : '', S.settings.goals?.includes('ab') && diff <= -.5 ? `${fmt(-diff, 1)} kg leichter als am Anfang` : ''].filter(Boolean);
   return `<section class="hello"><div class="hi1"><div><p class="hd">${day(t).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>Hallo${n ? ' ' + esc(n) : ''}!</h1></div>${BOLT}</div><p class="ht1">${esc(txt)}</p>${tags.length ? `<div class="tags">${tags.map(x => `<span>${x}</span>`).join('')}</div>` : ''}</section>`;
 }
 
@@ -307,11 +316,11 @@ ${S.plan.days.length ? '' : '<section class="sec"><p class="empty">Dein Plan ist
     const lift = lp.map(x => { const e = x.ex.find(e => e.n === S.lift); return { d: x.date, v: bw ? Math.max(...e.sets.map(s => s.r)) : best(e.sets) }; });
     const st = streak(), wks = st.list.slice(-8);
     return `<div class="top"><h1>Verlauf</h1></div>
-${h.length ? `<section class="sec"><h2>Deine Serie</h2><p><span class="num big">${st.cur}</span> ${st.cur === 1 ? 'Woche' : 'Wochen'} am Stück</p><div class="srs" role="img" aria-label="${st.now.ok ? 'Wochenziel geschafft' : 'Wochenziel noch offen'}, längste Serie ${wochen(st.max)}">${wks.map(x => `<i class="${x.ok ? 'ok' : ''} ${x.m === monday(t) ? 'now' : ''}">${x.ok ? BOLT.replaceAll('"bl"', `"bl${x.m}"`).replaceAll('#bl', `#bl${x.m}`) : x.n}</i>`).join('')}</div><p class="mut" style="font-size:14px">Eine Woche zählt, wenn du alle geplanten Einheiten schaffst. Diese Woche: ${st.now.n} von ${soll()}.${st.max > st.cur ? ` Deine längste Serie: ${wochen(st.max)}.` : ''}</p></section>` : ''}
+${h.length ? `<section class="sec"><h2>Deine Serie</h2><p><span class="num big">${st.cur}</span> ${st.cur === 1 ? 'Woche' : 'Wochen'} am Stück</p><div class="srs" role="img" aria-label="${st.now.ok ? 'Wochenziel geschafft' : 'Wochenziel noch offen'}, längste Serie ${wochen(st.max)}">${wks.map(x => `<i class="${x.ok ? 'ok' : ''} ${x.m === monday(t) ? 'now' : ''}">${x.ok ? BOLT.replaceAll('"bl"', `"bl${x.m}"`).replaceAll('#bl', `#bl${x.m}`) : x.n}</i>`).join('')}</div><p class="mut" style="font-size:14px">Eine Woche zählt, wenn du alle geplanten Einheiten schaffst. Diese Woche: ${st.now.n} von ${soll()}${st.now.plus ? `, dazu ${st.now.plus} zusätzlich` : ''}.${st.max > st.cur ? ` Deine längste Serie: ${wochen(st.max)}.` : ''}</p></section>` : ''}
 <section class="sec"><div class="row"><h2>Körpergewicht</h2>${ws.length ? `<button class="link" data-a="sheet" data-v="weights">Alle Werte</button>` : ''}</div>${ws.length > 1 ? chart('kg', ws.slice(-120).map(x => ({ d: x.date, v: x.kg })), w, { goal: num(S.settings.goal), unit: 'kg' }) + `<small>Rechts steht dein letzter Eintrag, ${nice(ws.at(-1).date).replace(/^(Heute|Gestern)$/, x => x.toLowerCase())}: ${fmt(ws.at(-1).kg, 1)} kg.</small>` : `<p class="empty">${ws.length ? 'Ab dem zweiten Eintrag siehst du hier deine Kurve.' : 'Trag dein Gewicht ein, am besten morgens nüchtern.'}</p>`}
 <button class="btn two wide" style="margin-top:14px" data-a="sheet" data-v="weight">Gewicht eintragen</button></section>
 <section class="sec"><h2>Kraft</h2>${names.length ? `<select id="lift" aria-label="Übung" style="margin-top:12px">${names.map(n => `<option ${n === S.lift ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>${lift.length > 1 ? chart('lift', lift, w, { unit: bw ? UN[lu] : 'kg' }) : `<p class="empty">Nach dem zweiten Training mit dieser Übung erscheint die Kurve. Bisher: ${fmt(lift[0].v, 1)} ${bw ? UN[lu] : 'kg'}.</p>`}<small>${lu ? 'Bester Wert in einem Satz.' : bw ? 'Meiste Wiederholungen in einem Satz.' : 'Geschätztes Maximalgewicht für eine Wiederholung, berechnet aus deinem besten Satz.'}</small>` : `<p class="empty">Nach deinem ersten Training siehst du hier, wie du stärker wirst.</p>`}</section>
-${h.length ? `<section class="sec"><h2>Trainings</h2><p class="mut">Letzte 7 Tage: ${wk.length} ${wk.length === 1 ? 'Einheit' : 'Einheiten'}, ${fmt(wk.reduce((a, x) => a + x.min, 0))} Minuten</p>${h.slice(0, 40).map(x => `<details><summary><span class="dot ${col(x.color)}"></span><span class="t">${esc(x.name)}<small>${nice(x.date)}${x.kind ? `, ${kName(x)}` : `, ${x.min} Min.`}</small></span><span class="num" style="font-size:22px">${x.kind ? x.min + ' Min.' : fmt(vol(x)) + ' kg'}</span></summary>${x.kind === 'sport' ? `<p>${esc(x.sport)}, ${EFF[x.eff]?.[0].toLowerCase() || 'mittel'}<br><small>${doneTxt(x)}</small></p>` : ''}${x.ex.map(e => `<p>${esc(e.n)}<br><small>${x.kind ? rnd(e.sets.length) + ' je ' + e.sets[0].r + ' Sekunden' : e.sets.map(s => setTxt(s, e.u)).join(', ')}</small></p>`).join('')}<button class="link" data-a="delwork" data-v="${esc(x.id)}">Training löschen</button></details>`).join('')}</section>` : ''}
+${h.length ? `<section class="sec"><h2>Trainings</h2><p class="mut">Letzte 7 Tage: ${wk.length} ${wk.length === 1 ? 'Einheit' : 'Einheiten'}, ${fmt(wk.reduce((a, x) => a + x.min, 0))} Minuten</p>${h.slice(0, 40).map(x => `<details><summary><span class="dot ${col(x.color)}"></span><span class="t">${esc(x.name)}<small>${nice(x.date)}${x.kind ? `, ${kName(x)}` : `, ${x.min} Min.`}${x.x ? ', zusätzlich' : ''}</small></span><span class="num" style="font-size:22px">${x.kind ? x.min + ' Min.' : fmt(vol(x)) + ' kg'}</span></summary>${x.kind === 'sport' ? `<p>${esc(x.sport)}, ${EFF[x.eff]?.[0].toLowerCase() || 'mittel'}<br><small>${doneTxt(x)}</small></p>` : ''}${x.ex.map(e => `<p>${esc(e.n)}<br><small>${x.kind ? rnd(e.sets.length) + ' je ' + e.sets[0].r + ' Sekunden' : e.sets.map(s => setTxt(s, e.u)).join(', ')}</small></p>`).join('')}${monday(x.date) === monday(t) && S.plan ? `<button class="link" data-a="extra" data-v="${esc(x.id)}">${x.x ? 'Als geplant zählen' : 'Als zusätzlich zählen'}</button><br>` : ''}<button class="link" data-a="delwork" data-v="${esc(x.id)}">Training löschen</button></details>`).join('')}</section>` : ''}
 <section class="sec"><h2>Backup</h2><p class="mut" style="margin:6px 0 14px">${S.local ? 'Deine Daten liegen nur auf diesem Gerät. ' : ''}Sichere alles als Datei, zum Beispiel in iCloud Drive, und lies es auf einem neuen Handy wieder ein.${S.local ? ` Alle 14 Tage erinnert dich die App daran. ${S.settings.backup ? 'Letztes Backup: ' + nice(S.settings.backup) + '.' : ''}` : ''}</p><div class="g2"><button class="btn two" data-a="export">Exportieren</button><button class="btn two" data-a="import">Importieren</button></div><input id="file" type="file" accept=".json,application/json" hidden>${VERSION ? `<p style="margin-top:22px"><small>Version ${VERSION}</small></p>` : ''}</section>`;
   }
 };
@@ -398,7 +407,9 @@ const SH = {
     return head(`Stark${n ? ', ' + esc(n) : ''}!`) + `<p class="mut">${esc(w.name)}, ${nice(w.date).replace(/^(Heute|Gestern)$/, x => x.toLowerCase())}</p><div class="sums">${f.map(([a, b]) => `<div><span class="num">${a}</span><small>${b}</small></div>`).join('')}</div>`
       + (pr.length ? `<div class="prs"><h3>${pr.length === 1 ? 'Neue Bestleistung' : 'Neue Bestleistungen'}</h3><ul>${pr.map(([a, b]) => `<li><span>${esc(a)}</span><b>${b}</b></li>`).join('')}</ul></div>` : '')
       + (more > 0 ? `<p class="suml">${fmt(more)} kg mehr bewegt als beim letzten Mal.</p>` : '')
+      + (w.x ? `<p class="suml"><b>Das war eine zusätzliche Einheit. Stark!</b></p>` : '')
       + (today ? `<p class="suml">${st.now.ok ? `<b>${hit ? 'Wochenziel geschafft!' : 'Dein Wochenziel hast du schon geschafft.'}</b> Deine Serie: ${wochen(st.cur)} am Stück.` : `Diese Woche: ${st.now.n} von ${soll()} Einheiten. ${left === 1 ? 'Noch eine' : `Noch ${left}`} bis zum Wochenziel.`}</p>` : '')
+      + (today && w.x && !st.now.ok ? '<button class="btn two wide" data-a="extra">Nachgeholt? Als geplant zählen</button>' : '')
       + `<button class="btn wide" data-a="close">Fertig</button>${undo ? '<p style="text-align:center;margin-top:8px"><button class="link" data-a="sumundo">Eintrag wieder löschen</button></p>' : ''}`;
   },
   feier: m => head(m.title) + `<div class="feier">${BOLT}<p>${m.text}</p><p><b>${m.more}</b></p></div><button class="btn wide" data-a="close">Weiter</button>`,
@@ -754,6 +765,10 @@ const A = {
     const w = { date: iso(new Date(act.start)), start: act.start, min: Math.max(1, Math.round((Date.now() - act.start) / 60000)), name: act.name, color: act.color, dayId: act.dayId, ex };
     A.end(); saveWork(w); summary(w);
   },
+  extra(v) {
+    const id = v || String(sm.w.start), w = { ...S.workouts[id], x: S.workouts[id].x ? 0 : 1 }; put('workouts', id, w);
+    if (!v) return summary(w, sm.undo); toast(w.x ? 'Zählt jetzt als zusätzlich.' : 'Zählt jetzt als geplante Einheit.');
+  },
   sumundo() { put('workouts', String(sm.w.start), null); closeSheet(); toast('Eintrag gelöscht.'); },
   end() { act = null; rest = null; clearTimeout(saveT); closeSheet(); gym.close(); put('main', 'active', null); },
   discard() { const o = act; A.end(); toast('Training verworfen.', 'Rückgängig', () => { act = o; put('main', 'active', clone(o)); openGym(); }); },
@@ -776,7 +791,7 @@ const A = {
   import() { if (ready()) $('#file').click(); },
   doimport() {
     const i = imp; closeSheet(); if (i.plan) put('main', 'plan', i.plan); if (Object.keys(i.saved.plans).length) put('main', 'saved', { plans: { ...S.saved?.plans, ...i.saved.plans } }); if (Object.keys(i.products.list).length) put('main', 'products', { list: { ...S.products?.list, ...i.products.list } }); if (i.settings) put('main', 'settings', { ...(S.settings.name ? { name: S.settings.name } : {}), ...(S.settings.goals ? { goals: S.settings.goals } : {}), ...(S.settings.onb ? { onb: 1 } : {}), ...i.settings, backup: iso() }); onb = null;
-    ['workouts', 'food', 'weights'].forEach(c => Object.entries(i[c]).forEach(([id, d]) => { S[c][id] = d; send({ op: 'set', path: pathOf(c, id), data: d }); })); render(); toast('Backup eingelesen.');
+    ['workouts', 'food', 'weights'].forEach(c => Object.entries(i[c]).forEach(([id, d]) => { S[c][id] = d; send({ op: 'set', path: pathOf(c, id), data: d }); })); sortWeek(); render(); toast('Backup eingelesen.');
   }
 };
 async function save(filename, data, msg) {
@@ -804,7 +819,7 @@ function parseBackup(txt) {
   return {
     products: { list: map(j.products?.list, (k, v) => /^\d{8,14}$/.test(k) && Array.isArray(v.per), v => ({ name: s(v.name), g: n(v.g), per: [0, 1, 2, 3].map(i => n(v.per[i])) })) },
     settings, plan: plan(j.plan), saved: { plans: Object.fromEntries(Object.values(j.saved?.plans || {}).map(plan).filter(Boolean).map(p => [p.id, p])) },
-    workouts: map(j.workouts, (k, v) => /^\d+$/.test(k) && D.test(v.date) && Array.isArray(v.ex), v => ({ date: v.date, start: n(v.start), min: n(v.min), name: s(v.name), color: col(v.color), dayId: s(v.dayId), ...(kindOf(v.kind) ? { kind: v.kind, kcal: n(v.kcal), ...(v.kind === 'sport' ? { sport: s(v.sport), eff: EFF[v.eff] ? +v.eff : 2 } : {}) } : {}), ex: v.ex.map(e => ({ n: s(e.n), ...(UN[e.u] && e.u ? { u: e.u } : {}), sets: (e.sets || []).map(x => ({ kg: n(x.kg), r: n(x.r) })) })) })),
+    workouts: map(j.workouts, (k, v) => /^\d+$/.test(k) && D.test(v.date) && Array.isArray(v.ex), v => ({ date: v.date, start: n(v.start), min: n(v.min), name: s(v.name), color: col(v.color), dayId: s(v.dayId), ...(v.x === 0 || v.x === 1 ? { x: v.x } : {}), ...(kindOf(v.kind) ? { kind: v.kind, kcal: n(v.kcal), ...(v.kind === 'sport' ? { sport: s(v.sport), eff: EFF[v.eff] ? +v.eff : 2 } : {}) } : {}), ex: v.ex.map(e => ({ n: s(e.n), ...(UN[e.u] && e.u ? { u: e.u } : {}), sets: (e.sets || []).map(x => ({ kg: n(x.kg), r: n(x.r) })) })) })),
     weights: map(j.weights, (k, v) => D.test(k) && n(v.kg) > 0, (v, k) => ({ date: k, kg: n(v.kg) })),
     food: map(j.food, k => D.test(k), (v, k) => ({ date: k, items: map(v.items, i => /^\w+$/.test(i), f => ({ name: s(f.name), g: n(f.g), kcal: n(f.kcal), p: n(f.p), c: n(f.c), f: n(f.f), at: n(f.at) })) }))
   };
