@@ -81,3 +81,12 @@ const FOODS = [
 
 // Der Blitz aus dem App-Icon
 const BOLT = `<svg class="bolt" viewBox="104 44 304 424" aria-hidden="true"><defs><linearGradient id="bl" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d6ff3f"/><stop offset="1" stop-color="#2fdc7a"/></linearGradient></defs><path d="M302 66L126 292H238L204 446L386 212H270Z" fill="url(#bl)" stroke="url(#bl)" stroke-width="22" stroke-linejoin="round"/></svg>`;
+// Kaffeetasse für den Pausentag
+const CUP = `<svg class="cup" viewBox="0 0 200 200" aria-hidden="true"><defs><linearGradient id="cu" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#2b3a30"/><stop offset=".55" stop-color="#18231c"/><stop offset="1" stop-color="#0e1511"/></linearGradient></defs>
+<g class="steam" fill="none" stroke="#8d867a" stroke-width="7" stroke-linecap="round"><path d="M66 62c-9-10 9-18 0-30"/><path d="M92 56c-10-12 10-21 0-36"/><path d="M118 62c-9-10 9-18 0-30"/></g>
+<ellipse cx="93" cy="177" rx="80" ry="11" fill="#a79f91"/><ellipse cx="93" cy="172" rx="80" ry="11" fill="#fffdf8"/><ellipse cx="93" cy="170" rx="50" ry="6" fill="#d8d1c4"/>
+<path d="M140 98c34-9 46 11 36 29-8 15-26 21-44 20" fill="none" stroke="#18231c" stroke-width="13" stroke-linecap="round"/>
+<path d="M38 82h110c0 46-8 74-28 87a8 8 0 0 1-5 1H71a8 8 0 0 1-5-1C46 156 38 128 38 82Z" fill="url(#cu)"/>
+<ellipse cx="93" cy="82" rx="55" ry="13" fill="#2f4035"/><ellipse cx="93" cy="83" rx="48" ry="9.5" fill="#6b3f22"/><path d="M58 82c10-7 36-9 52-6" fill="none" stroke="#a86d42" stroke-width="3.5" stroke-linecap="round"/>
+<path d="M50 104c2 18 6 32 13 43" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".22"/>
+<path d="M102 103l-25 31h15l-5 21 26-32H97z" fill="#b9f34a" stroke="#b9f34a" stroke-width="3" stroke-linejoin="round"/></svg>`;
