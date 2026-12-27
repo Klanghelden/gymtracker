@@ -158,3 +158,4 @@ dialog{color:var(--ink);border:0;padding:0;max-width:none;max-height:none}
 .kb #sheet{position:fixed;top:calc(var(--vt) + 6px);bottom:auto;margin:0 auto;max-height:calc(var(--vh) - 12px);border-radius:18px;padding-bottom:22px;animation:none}
 .kb .pbot{padding-bottom:12px}.kb .gw{padding-bottom:calc(130px + var(--kb))}.kb .rest{display:none}.kb .toast{bottom:auto;top:calc(var(--vt) + 16px)}
 #sheet .g3{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr)}#sheet .g3 label{position:relative}.g3 label::after{content:"g";position:absolute;right:12px;bottom:12px;color:var(--mut);font-size:16px;line-height:24px;font-weight:400}.g3 input{padding-right:26px}
+.camb{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.camb .btn{flex:1 1 auto;padding:0 12px;min-height:46px}

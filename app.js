@@ -257,7 +257,7 @@ const SH = {
   weights: () => head('Alle Werte') + `<ul class="list">${weights().reverse().map(w => `<li><span class="t">${nice(w.date)}</span><span class="num">${fmt(w.kg, 1)} kg</span><button class="ico" data-a="delweight" data-v="${esc(w.date)}" aria-label="Löschen">×</button></li>`).join('')}</ul>`,
   goals: () => head('Deine Ziele') + `<form data-f="goals"><div class="g2">${field('z-kcal', 'Kalorien pro Tag', inp(S.settings.kcal))}${field('z-protein', 'Eiweiß pro Tag in g', inp(S.settings.protein))}${field('z-goal', 'Zielgewicht in kg', inp(S.settings.goal))}${field('z-rest', 'Satzpause in Sekunden', inp(S.settings.rest || 120))}</div><button class="btn wide">Speichern</button></form>`,
   food: () => { foodBase = null; scanned = null; return head('Essen eintragen') + (window.claude ? '' : '<button class="btn two wide scanbtn" data-a="sheet" data-v="scan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4M7 8v8M10.5 8v8M14 8v8M17 8v8"/></svg>Barcode scannen</button>') + `<form data-f="food"><p id="prod" hidden></p>${field('f-name', 'Lebensmittel', '', 'placeholder="Suchen oder selbst eintippen" required')}<div id="hits"></div><div class="g2">${field('f-g', 'Menge in g')}${field('f-kcal', 'Kalorien', '', 'inputmode="decimal" required')}</div><div class="g2 g3">${field('f-p', 'Eiweiß')}${field('f-c', 'Kohlenhydrate')}${field('f-f', 'Fett')}</div><button class="btn wide">Eintragen</button><p style="margin-top:10px"><small>Die Vorschläge sind Richtwerte. Im Zweifel zählt die Packung.</small></p></form>`; },
-  scan: () => head('Barcode scannen') + `<div class="cam"><video id="cam" playsinline muted></video><i></i></div><p id="cmsg" role="status">Kamera startet …</p><form data-f="code">${field('c-code', 'Oder Nummer unter dem Barcode eintippen', '', 'inputmode="numeric" maxlength="14"')}<button class="btn two wide">Produkt suchen</button></form><p style="margin-top:10px"><small>Die Nährwerte kommen von Open Food Facts. Dorthin wird nur die Barcode-Nummer geschickt.</small></p>`,
+  scan: () => head('Barcode scannen') + `<div class="cam"><video id="cam" playsinline muted></video><i></i></div><p id="cmsg" role="status">Kamera startet …</p><div class="camb"><button class="btn two" data-a="zoom" id="czoom" hidden></button><button class="btn two" data-a="lens" id="clens" hidden>Andere Linse</button><button class="btn two" data-a="photo">Foto machen</button></div><input id="cfile" type="file" accept="image/*" capture="environment" hidden><form data-f="code">${field('c-code', 'Oder Nummer unter dem Barcode eintippen', '', 'inputmode="numeric" maxlength="14"')}<button class="btn two wide">Produkt suchen</button></form><p style="margin-top:10px"><small>Die Nährwerte kommen von Open Food Facts. Dorthin wird nur die Barcode-Nummer geschickt.</small></p>`,
   cal: () => head('In den iPhone-Kalender') + `<p class="mut">Du bekommst eine Kalenderdatei mit jede Woche wiederkehrenden Terminen. Änderst du später den Plan, erstell sie neu und lösche vorher die alten Termine.</p><form data-f="cal"><div class="g2">${field('k-time', 'Uhrzeit', S.settings.time || '18:00', 'type="time" required')}${field('k-min', 'Dauer in Minuten', S.settings.min || 75)}</div><button class="btn wide">Kalenderdatei erstellen</button></form>`,
   finish: () => {
     const n = act.ex.reduce((a, e) => a + e.sets.filter(s => s.ok).length, 0), all = act.ex.reduce((a, e) => a + e.sets.length, 0);
@@ -293,7 +293,8 @@ let imp = null;
 function openSheet(name, arg) { if (!SH[name]) return; stopScan(); open = { name, arg }; const y = 0; sheet.innerHTML = SH[name](arg); if (!sheet.open) sheet.showModal(); sheet.scrollTop = y; if (['weight', 'food', 'planname'].includes(name)) $('input', sheet).focus(); if (name === 'scan') startScan(); }
 function redraw() { const y = sheet.scrollTop; sheet.innerHTML = SH[open.name](open.arg); sheet.scrollTop = y; snap(); }
 const closeSheet = () => sheet.open && sheet.close();
-sheet.addEventListener('close', () => { stopScan(); open = null; snap(); });
+sheet.addEventListener('close', () => { if (sheet.open) return; stopScan(); // schon wieder geöffnet: das verspätete Signal ignorieren
+  open = null; snap(); });
 sheet.addEventListener('click', e => { if (e.target === sheet && e.offsetY < 0) closeSheet(); });
 function snap() { window.claude?.hot?.snapshot?.(() => ({ tab: S.tab, day: S.day, gym: gym.open ? 1 : 0, open: open && !['finish', 'import', 'scan', 'pick'].includes(open.name) ? { ...open, ed, foodBase, vals: $$('input', sheet).filter(i => i.id && i.type !== 'checkbox').map(i => [i.id, i.value]) } : null })); }
 function restore(o) { if (o.name === 'edit') { if (!o.ed || !S.plan) return; ed = o.ed; } if ((['weekday', 'cal'].includes(o.name) || o.arg === 'rename') && !S.plan) return; openSheet(o.name, o.arg); foodBase = o.foodBase; o.vals.forEach(([i, v]) => { const x = document.getElementById(i); if (x) x.value = v; }); }
@@ -307,28 +308,77 @@ const loadLib = () => lib ||= new Promise((ok, no) => {
   const s = document.createElement('script'); s.src = LIBSRC; s.integrity = LIBSUM; s.crossOrigin = 'anonymous';
   s.onload = () => ok(new BarcodeDetectionAPI.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] })); s.onerror = no; document.head.append(s);
 }).catch(e => { lib = null; throw e; });
-async function startScan() {
+// Bildausschnitt als Graustufen: senkrecht gemittelt gegen Rauschen, waagerecht geschärft gegen Unschärfe
+const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+function grab(src, sx, sy, sw, sh, W, r, k) {
+  const H = Math.max(1, Math.round(W * sh / sw)); cv.width = W; cv.height = H; cx.imageSmoothingQuality = 'high'; cx.drawImage(src, sx, sy, sw, sh, 0, 0, W, H);
+  const d = cx.getImageData(0, 0, W, H); if (!k) return d;
+  const p = d.data, n = W * H, g = new Float32Array(n), v = new Float32Array(n), V = 5;
+  for (let i = 0; i < n; i++) g[i] = p[i * 4] * .3 + p[i * 4 + 1] * .59 + p[i * 4 + 2] * .11;
+  for (let x = 0; x < W; x++) for (let y = -V, t = 0, q = 0; y < H; y++) { if (y + V < H) { t += g[(y + V) * W + x]; q++; } if (y > V) { t -= g[(y - V - 1) * W + x]; q--; } if (y >= 0) v[y * W + x] = t / q; }
+  for (let y = 0; y < H; y++) {
+    const o = y * W, a = v.subarray(o, o + W); let b = a;
+    for (let z = 0; z < 2; z++) { const e = new Float32Array(W); for (let x = -r, t = 0, q = 0; x < W; x++) { if (x + r < W) { t += b[x + r]; q++; } if (x > r) { t -= b[x - r - 1]; q--; } if (x >= 0) e[x] = t / q; } b = e; }
+    for (let x = 0; x < W; x++) { const i = (o + x) * 4; p[i] = p[i + 1] = p[i + 2] = a[x] + k * (a[x] - b[x]); }
+  }
+  return d;
+}
+// Reihum andere Aufbereitungen: Anteil des Bildes, Breite, Radius, Stärke
+const TRY = [[1, 720, 6, 8], [.55, 720, 6, 8], [1, 720, 0, 0], [1, 960, 6, 8], [.55, 480, 4, 3], [1, 720, 3, 3], [.55, 720, 0, 0], [1, 480, 4, 3]];
+let lens = '', zoomTo = 2, photoBusy = false;
+try { lens = localStorage.getItem('gymlog-linse') || ''; } catch {}
+function zoomBtn() { const t = stream?.getVideoTracks()[0], m = t?.getCapabilities?.().zoom?.max || 1, b = $('#czoom'); if (!b) return; b.hidden = m < 2; b.textContent = `Zoom ${zoomTo}×`; if (m >= 2) t.applyConstraints({ advanced: [{ zoom: Math.min(zoomTo, m) }] }).catch(() => {}); }
+async function startScan(quiet) {
   const me = scan;
-  if (!navigator.mediaDevices?.getUserMedia) return say('Dieser Browser gibt die Kamera nicht frei. Tipp die Nummer unten ein.');
+  if (!navigator.mediaDevices?.getUserMedia) return say('Dieser Browser gibt die Kamera nicht frei. Mach ein Foto oder tipp die Nummer ein.');
+  const size = { width: { ideal: 1920 }, height: { ideal: 1080 } }, ask = v => navigator.mediaDevices.getUserMedia({ audio: false, video: { ...size, ...v } });
   let st;
-  try { st = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } }); }
-  catch (e) { return me === scan && say(e?.name === 'NotAllowedError' ? 'Die Kamera ist nicht erlaubt. Gib sie in den iPhone-Einstellungen für Safari frei oder tipp die Nummer unten ein.' : 'Die Kamera lässt sich gerade nicht öffnen. Tipp die Nummer unten ein.'); }
+  try { st = await (lens ? ask({ deviceId: { exact: lens } }).catch(e => { if (e?.name === 'NotAllowedError') throw e; lens = ''; return ask({ facingMode: { ideal: 'environment' } }); }) : ask({ facingMode: { ideal: 'environment' } })); }
+  catch (e) { return me === scan && say(e?.name === 'NotAllowedError' ? 'Die Kamera ist nicht erlaubt. Gib sie in den iPhone-Einstellungen für Safari frei, mach ein Foto oder tipp die Nummer ein.' : 'Die Kamera lässt sich gerade nicht öffnen. Mach ein Foto oder tipp die Nummer ein.'); }
   if (me !== scan) return st.getTracks().forEach(t => t.stop());
-  stream = st; const v = $('#cam'); v.srcObject = st;
-  let det; try { await v.play(); det = await loadLib(); } catch { return me === scan && say('Der Scanner konnte nicht geladen werden. Prüf deine Verbindung oder tipp die Nummer unten ein.'); }
-  let prev = '', errs = 0;
-  if (me === scan) say('Halte den Barcode in den Rahmen.');
-  while (me === scan) {
+  stream = st; const v = $('#cam'); v.srcObject = st; v.play().catch(() => {}); zoomBtn();
+  navigator.mediaDevices.enumerateDevices().then(l => { const b = $('#clens'); if (b && me === scan) b.hidden = rearCams(l).length < 2; }).catch(() => {});
+  let det; try { det = await loadLib(); } catch { return me === scan && say('Der Scanner konnte nicht geladen werden. Prüf deine Verbindung oder tipp die Nummer ein.'); }
+  const seen = {}, t0 = Date.now(); let errs = 0, tip = 0;
+  if (me === scan && !quiet) say('Halte den Barcode waagerecht in den Rahmen, mit etwa 20 cm Abstand.');
+  for (let i = 0; me === scan; i++) {
     try {
-      const c = (await det.detect(v))[0]?.rawValue; errs = 0; if (me !== scan) return;
-      if (c && c === prev) return lookup(c); // erst nach zwei gleichen Treffern
-      prev = c || prev;
-    } catch { if (++errs === 20) { say('Der Scanner reagiert nicht. Tipp die Nummer unten ein.'); return; } }
-    await new Promise(r => setTimeout(r, 150));
+      const w = v.videoWidth, h = v.videoHeight;
+      if (w && v.readyState >= 2) {
+        const bw = Math.min(w, h * 4 / 3), [part, W, r, k] = TRY[i % TRY.length], sw = bw * part, sh = sw * .55;
+        const c = (await det.detect(i % 9 === 8 ? grab(v, 0, 0, w, h, Math.min(w, 900), 0, 0) : grab(v, (w - sw) / 2, (h - sh) / 2, sw, sh, W, r, k)))[0]?.rawValue;
+        errs = 0; if (me !== scan) return;
+        if (c && (seen[c] = (seen[c] || 0) + 1) === 2) return lookup(c); // erst nach zwei gleichen Treffern
+      }
+    } catch { if (++errs === 20) return me === scan && say('Der Scanner läuft auf diesem Gerät nicht. Mach ein Foto oder tipp die Nummer ein.'); }
+    const s = (Date.now() - t0) / 1000;
+    if (!tip && s > 7) { tip = 1; say('Noch nichts erkannt. Geh etwas weiter weg, bis die Striche scharf sind.'); }
+    if (tip === 1 && s > 15) { tip = 2; say('Klappt es nicht? Tippe auf „Foto machen“, damit stellt das iPhone am besten scharf.'); }
+    await new Promise(r => setTimeout(r, 60));
   }
 }
+const rearCams = l => l.filter(d => d.kind === 'videoinput' && !/front|vorder|facetime/i.test(d.label));
+async function readPhoto(file) {
+  stopScan(); const me = scan; photoBusy = true; say('Foto wird ausgewertet …');
+  const url = URL.createObjectURL(file), img = new Image();
+  try {
+    const det = await loadLib(); img.src = url; await img.decode();
+    // Foto auf handliche Größe bringen, dann ganz, als Mitte und quer versuchen
+    const f = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight)), base = [0, 1].map(q => {
+      const c = document.createElement('canvas'), w = Math.round(img.naturalWidth * f), h = Math.round(img.naturalHeight * f), x = c.getContext('2d'); c.width = q ? h : w; c.height = q ? w : h;
+      if (q) { x.translate(h, 0); x.rotate(Math.PI / 2); } x.drawImage(img, 0, 0, w, h); return c;
+    });
+    const votes = {};
+    for (const part of [1, .6, .35]) for (const c of base) for (const [W, r, k] of [[1600, 0, 0], [900, 0, 0], [1200, 6, 8], [800, 6, 8], [800, 3, 3]]) {
+      const w = c.width * part, h = c.height * part, code = (await det.detect(grab(c, (c.width - w) / 2, (c.height - h) / 2, w, h, Math.min(W, Math.round(w * 1.5)), r, k)))[0]?.rawValue;
+      if (me !== scan) return; if (code && (votes[code] = (votes[code] || 0) + 1) === 2) return lookup(code); // erst nach zwei gleichen Treffern
+    }
+    say('Auf dem Foto ist kein Barcode lesbar. Versuch es nochmal oder tipp die Nummer ein.');
+  } catch { if (me === scan) say('Das Foto ließ sich nicht auswerten. Tipp die Nummer ein.'); }
+  finally { URL.revokeObjectURL(url); photoBusy = false; if (me === scan && open?.name === 'scan' && !stream) startScan(true); }
+}
 async function lookup(code) {
-  stopScan(); const me = scan, own = S.products?.list[code]; if (own) return fillProduct(code, own);
+  stopScan(); const me = scan; const own = S.products?.list[code]; if (own) return fillProduct(code, own);
   if (/^2\d{12}$/.test(code)) return fillProduct(code, { name: '', per: null, shop: true }); // im Markt abgepackt, Nummer nicht eindeutig
   say('Produkt wird gesucht …');
   try {
@@ -423,7 +473,12 @@ const A = {
   ewd(i) { ed.wd[i] = !ed.wd[i]; redraw(); },
   setday(v, i) { if (!ready()) return; const p = clone(S.plan); p.week[i] = v; editPlan(p); closeSheet(); },
   edit(v) { const d = byId(v); ed = d ? { ...clone(d), wd: S.plan.week.map(w => w === d.id) } : { id: uid(), isNew: true, wd: WD.map(() => false), name: '', color: 'rbygw'[S.plan.days.length % 5], ex: [] }; openSheet('edit'); },
-  ecol(v) { ed.color = v; redraw(); }, eup(i) { swap(ed.ex, +i, i - 1); redraw(); }, edown(i) { swap(ed.ex, +i, +i + 1); redraw(); }, edel(i) { ed.ex.splice(i, 1); redraw(); }, eadd() { openPick('edit'); }, eswap(i) { openPick('swap', +i); }, gpick() { openPick('gym'); },
+  ecol(v) { ed.color = v; redraw(); }, eup(i) { swap(ed.ex, +i, i - 1); redraw(); }, edown(i) { swap(ed.ex, +i, +i + 1); redraw(); }, edel(i) { ed.ex.splice(i, 1); redraw(); }, eadd() { openPick('edit'); }, zoom() { zoomTo = zoomTo % 3 + 1; zoomBtn(); }, photo() { $('#cfile').click(); },
+  async lens() {
+    const l = rearCams(await navigator.mediaDevices.enumerateDevices()), id = stream?.getVideoTracks()[0]?.getSettings().deviceId, n = l[(l.findIndex(d => d.deviceId === id) + 1) % l.length]; if (!n) return;
+    lens = n.deviceId; try { localStorage.setItem('gymlog-linse', lens); } catch {} stopScan(); say('Kamera wechselt …'); startScan();
+  },
+  eswap(i) { openPick('swap', +i); }, gpick() { openPick('gym'); },
   etpl(k) { ed.tpl = k; ed.ex = unpack(k); if (!ed.name.trim() || Object.values(DAYS).some(d => d[0] === ed.name)) { ed.name = DAYS[k][0]; ed.color = DAYS[k][1]; } redraw(); },
   eset(i, d) { ed.ex[i].s = Math.min(12, Math.max(1, (Math.round(num(ed.ex[i].s)) || 3) + +d)); redraw(); },
   pg(i) { pk.g = +i; const x = $('.pf').scrollLeft; redraw(); $('.pf').scrollLeft = x; sheet.scrollTop = 0; },
@@ -558,11 +613,12 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('focusin', e => { if (e.target.dataset?.g) { cur = +e.target.dataset.i; drawNow(); e.target.select(); } });
 document.addEventListener('change', async e => {
+  if (e.target.id === 'cfile') { const f = e.target.files[0]; e.target.value = ''; if (f) readPhoto(f); return; }
   if (e.target.id === 'lift') { S.lift = e.target.value; render(); }
   if (e.target.id === 'file') { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { imp = parseBackup(await f.text()); openSheet('import'); } catch { toast('Das ist keine Backup-Datei dieser App.'); } }
 });
 let today = iso();
-document.addEventListener('visibilitychange', () => { if (document.hidden) { if (open?.name === 'scan') closeSheet(); if (act && gym.open) { clearTimeout(saveT); put('main', 'active', clone(act)); } } else { flush(); if (iso() !== today) { today = iso(); S.day = today; } render(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (open?.name === 'scan') stopScan(); if (act && gym.open) { clearTimeout(saveT); put('main', 'active', clone(act)); } } else { if (open?.name === 'scan' && !stream && !photoBusy) startScan(); flush(); if (iso() !== today) { today = iso(); S.day = today; } render(); } });
 const hot = window.claude?.hot;
 if (hot?.ready) hot.ready(d => boot(d)); else boot(hot?.data);
 }
