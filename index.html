@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Mein Gym-Log</title>
+<meta name="claude:search" content="A German gym and calorie tracker for the phone. Pick a training split, log sets, weights and reps with a rest timer and a barbell plate view, log food against calorie and protein goals, and follow body weight and strength over time. Bold colour fields in competition weight-plate colours. Also: Trainingstagebuch, workout log, Kalorienzähler, fitness app.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="app.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gym-Log">
+</head>
+<body>
+<main id="view"><p class="load">Deine Daten werden geladen …</p></main>
+<nav id="tabs" aria-label="Bereiche">
+<button data-a="tab" data-v="heute"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>Heute</button>
+<button data-a="tab" data-v="plan"><svg viewBox="0 0 24 24"><path d="M2 12h20M6 6v12M18 6v12M3.5 9v6M20.500 9v6"/></svg>Plan</button>
+<button data-a="tab" data-v="essen"><svg viewBox="0 0 24 24"><path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-3 2-4 6-3 10h3"/></svg>Essen</button>
+<button data-a="tab" data-v="verlauf"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-9M21 11V6h-5"/></svg>Verlauf</button>
+</nav>
+<dialog id="gym" aria-label="Laufendes Training"></dialog>
+<dialog id="sheet"></dialog>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
