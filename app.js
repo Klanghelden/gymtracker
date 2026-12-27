@@ -160,6 +160,8 @@ const MEALS = {
   a: ['Abendessen', '<path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/>'],
   s: ['Snacks', '<path d="M12 8c-2.200-2-7-1.400-7 4.300C5 17 8 20.500 10 20.500c.9 0 1.300-.5 2-.5s1.100.5 2 .5c2 0 5-3.500 5-8.200C19 6.600 14.200 6 12 8zM12 8c0-2 .8-3.900 2.800-5"/>']
 };
+// So verteilt sich das Tagesmaximum als Richtwert auf die Mahlzeiten
+const SHARE = { f: .25, m: .35, a: .3, s: .1 };
 const mealSvg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${MEALS[k][1]}</svg>`;
 const mealAt = d => { const h = d.getHours() + d.getMinutes() / 60; return h >= 4 && h < 11 ? 'f' : h >= 11 && h < 15 ? 'm' : h >= 17.5 && h < 22 ? 'a' : 's'; };
 // Ältere Einträge haben keine Mahlzeit, dort entscheidet die Uhrzeit des Eintragens
@@ -171,7 +173,7 @@ const recBox = () => {
 };
 
 // ---------- Ansichten ----------
-const bar = (v, goal) => `<div class="bar ${goal && v > goal * 1.03 ? 'over' : ''}"><b style="width:${goal ? Math.min(100, v / goal * 100) : 0}%"></b></div>`;
+const bar = (v, goal) => `<div class="bar ${goal && v > goal ? 'over' : ''}"><b style="width:${goal ? Math.min(100, v / goal * 100) : 0}%"></b></div>`;
 const unpack = k => DAYS[k][2].map(x => { const [n, a, r, b] = x.split('|'); return { n, s: +a, r, b: !!b }; });
 const planItem = (name, sub, week, attr) => `<button class="pick" ${attr}><h3>${esc(name)}</h3><small>${esc(sub)}</small><span class="mini">${week.map(c => `<i class="${c}"></i>`).join('')}</span></button>`;
 const ownPlans = () => Object.values(S.saved?.plans || {});
@@ -324,8 +326,8 @@ ${S.plan.days.length ? '' : '<section class="sec"><p class="empty">Dein Plan ist
     return `<div class="top"><h1>Essen</h1><div class="cols">${week.map(s => `<button data-a="day" data-v="${s}" aria-pressed="${s === S.day}" aria-label="${nice(s)}: ${fmt(sum(s, 'kcal'))} kcal"><i><b style="height:${sum(s, 'kcal') / max * 100}%"></b></i>${WD[wd(s)]}</button>`).join('')}</div></div>`
       + foodHead(S.day, '')
       + `<section class="sec"><h2>${nice(S.day)}</h2>${Object.entries(MEALS).map(([k, [name]]) => {
-        const e = l.filter(f => mealOf(f) === k), t = x => e.reduce((a, f) => a + (f[x] || 0), 0);
-        return `<article class="meal"><div class="mh">${mealSvg(k)}<div><h3>${name}</h3><small>${e.length ? `${fmt(t('p'))} g Eiweiß` : 'Noch nichts eingetragen'}</small></div>${e.length ? `<span><b class="num">${fmt(t('kcal'))}</b> kcal</span>` : ''}<button class="plus" data-a="food" data-v="${k}" aria-label="${name}: Essen hinzufügen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>${e.length ? `<ul>${e.map(f => `<li><button data-a="foodedit" data-v="${esc(f.id)}"><span>${esc(f.name)}<small>${[f.at && iso(new Date(f.at)) === S.day ? new Date(f.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : '', f.g ? fmt(f.g) + ' g' : ''].filter(Boolean).join(', ')}</small></span><b class="num">${fmt(f.kcal)}</b></button><button class="ico" data-a="delfood" data-v="${esc(f.id)}" aria-label="${esc(f.name)} löschen">×</button></li>`).join('')}</ul>` : ''}</article>`;
+        const e = l.filter(f => mealOf(f) === k), t = x => e.reduce((a, f) => a + (f[x] || 0), 0), z = Math.round(g * SHARE[k] / 10) * 10, kc = Math.round(t('kcal')), frei = Math.min(z - kc, Math.round(g - sum(S.day, 'kcal')));
+        return `<article class="meal"><div class="mh">${mealSvg(k)}<div><h3>${name}</h3><small>${e.length ? `${fmt(t('p'))} g Eiweiß` : 'Noch nichts eingetragen'}</small></div>${e.length ? `<span><b class="num">${fmt(t('kcal'))}</b> kcal</span>` : ''}<button class="plus" data-a="food" data-v="${k}" aria-label="${name}: Essen hinzufügen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>${z ? `<div class="kb2">${bar(kc, z)}</div><p class="bl"><span>${kc > z ? `${fmt(kc - z)} kcal über dem Richtwert` : kc === z ? 'Richtwert erreicht' : frei > 0 ? `Noch ${fmt(frei)} kcal frei` : 'Tagesmaximum erreicht'}</span><span>Richtwert ${fmt(z)}</span></p>` : ''}${e.length ? `<ul>${e.map(f => `<li><button data-a="foodedit" data-v="${esc(f.id)}"><span>${esc(f.name)}<small>${[f.at && iso(new Date(f.at)) === S.day ? new Date(f.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : '', f.g ? fmt(f.g) + ' g' : ''].filter(Boolean).join(', ')}</small></span><b class="num">${fmt(f.kcal)}</b></button><button class="ico" data-a="delfood" data-v="${esc(f.id)}" aria-label="${esc(f.name)} löschen">×</button></li>`).join('')}</ul>` : ''}</article>`;
       }).join('')}</section>`;
   },
   verlauf() {
@@ -345,7 +347,7 @@ ${h.length ? `<section class="sec"><h2>Trainings</h2><p class="mut">Letzte 7 Tag
 };
 function foodHead(s, extra) {
   const g = num(S.settings.kcal), k = sum(s, 'kcal'), pg = num(S.settings.protein);
-  return `<section class="sec"><div class="row"><h2>${g ? (k > g ? 'Über dem Ziel' : 'Noch übrig') : 'Kalorien'}</h2><button class="link" data-a="sheet" data-v="goals">${g ? 'Ziele' : 'Ziel festlegen'}</button></div><p><span class="num big">${fmt(g ? Math.abs(g - k) : k)}</span> kcal</p>${g ? bar(k, g) : ''}
+  return `<section class="sec"><div class="row"><h2>${g ? (k > g ? 'Über dem Maximum' : 'Noch übrig') : 'Kalorien'}</h2><button class="link" data-a="sheet" data-v="goals">${g ? 'Ziele' : 'Ziel festlegen'}</button></div><p><span class="num big">${fmt(g ? Math.abs(g - k) : k)}</span> kcal</p>${g ? `<div class="kb1">${bar(k, g)}</div><p class="bl"><span>${fmt(k)} von höchstens ${fmt(g)} kcal</span><b>${Math.round(k / g * 100)} %</b></p>` : ''}
 <div class="mac">${[['Eiweiß', 'p', pg], ['Kohlenhydrate', 'c', 0], ['Fett', 'f', 0]].map(([n, key, goal]) => `<div><small>${n}</small><div><span class="num">${fmt(sum(s, key))}</span> <small>${goal ? 'von ' + fmt(goal) : ''} g</small></div>${goal ? bar(Math.min(sum(s, key), goal), goal) : ''}</div>`).join('')}</div>${extra}</section>`;
 }
 // Alle 14 Tage ans Backup erinnern. Ohne Backup zählt der erste Eintrag.
