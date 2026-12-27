@@ -171,3 +171,5 @@ dialog{color:var(--ink);border:0;padding:0;max-width:none;max-height:none}
 .hn{margin-top:12px;min-height:1.5em}.hc{display:flex;justify-content:center;align-items:center;gap:22px;margin-top:14px}.hc button{width:60px;height:60px;border-radius:50%;padding:0;display:grid;place-items:center;background:color-mix(in srgb,currentColor,transparent 82%)}.hc .go{width:78px;height:78px;background:#161616;color:#fff}.hi:not(.work) .hc .go{background:var(--ink);color:var(--bg)}
 .hc svg{width:28px;height:28px;fill:currentColor;stroke:currentColor;stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
 .hfig{position:absolute;right:-14px;top:calc(var(--top) + 8px);width:min(53vw,250px)}.hfig .exi{width:100%;height:auto;aspect-ratio:1;background:none;--steel:color-mix(in srgb,var(--on),transparent 45%)}.hfig .far{filter:brightness(.8)}
+.bk{background:var(--soft);border-radius:12px;padding:18px}.bk p{margin:4px 0 14px}.bk .btn{padding:0 10px}.bk .btn.two{background:var(--bg)}
+.rp0{padding:14px 0;border-bottom:1px solid var(--line)}.rp0 small{display:block;font-size:13px}

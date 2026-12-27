@@ -170,7 +170,7 @@ const V = {
         return `<li class="${s === t ? 'now' : ''}" aria-label="${WDL[i]}: ${esc(c ? c.name : 'Pause')}${dn ? ', erledigt' : ''}"><i class="${c ? col(c.color) : 'off'} ${dn ? 'done' : ''}"></i><span>${w}</span></li>`;
       }).join('')}</ul></section>`;
     }
-    return h + foodHead(t, `<button class="btn two wide" style="margin-top:18px" data-a="food">Essen eintragen</button>`) + weightRow();
+    return h + backupHint() + foodHead(t, `<button class="btn two wide" style="margin-top:18px" data-a="food">Essen eintragen</button>`) + weightRow();
   },
   plan() {
     if (!S.plan) return `<div class="top"><h1>Dein Split</h1><p class="mut">Alles lässt sich später anpassen.</p></div><section class="sec">${splitList()}</section>`;
@@ -199,13 +199,22 @@ ${S.plan.days.length ? '' : '<section class="sec"><p class="empty">Dein Plan ist
 <button class="btn two wide" style="margin-top:14px" data-a="sheet" data-v="weight">Gewicht eintragen</button></section>
 <section class="sec"><h2>Kraft</h2>${names.length ? `<select id="lift" aria-label="Übung" style="margin-top:12px">${names.map(n => `<option ${n === S.lift ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>${lift.length > 1 ? chart('lift', lift, w, { unit: bw ? UN[lu] : 'kg' }) : `<p class="empty">Nach dem zweiten Training mit dieser Übung erscheint die Kurve. Bisher: ${fmt(lift[0].v, 1)} ${bw ? UN[lu] : 'kg'}.</p>`}<small>${lu ? 'Bester Wert in einem Satz.' : bw ? 'Meiste Wiederholungen in einem Satz.' : 'Geschätztes Maximalgewicht für eine Wiederholung, berechnet aus deinem besten Satz.'}</small>` : `<p class="empty">Nach deinem ersten Training siehst du hier, wie du stärker wirst.</p>`}</section>
 ${h.length ? `<section class="sec"><h2>Trainings</h2><p class="mut">Letzte 7 Tage: ${wk.length} ${wk.length === 1 ? 'Einheit' : 'Einheiten'}, ${fmt(wk.reduce((a, x) => a + x.min, 0))} Minuten</p>${h.slice(0, 40).map(x => `<details><summary><span class="dot ${col(x.color)}"></span><span class="t">${esc(x.name)}<small>${nice(x.date)}${x.kind ? `, ${KIND[x.kind]}` : `, ${x.min} Min.`}</small></span><span class="num" style="font-size:22px">${x.kind ? x.min + ' Min.' : fmt(vol(x)) + ' kg'}</span></summary>${x.kind === 'sport' ? `<p>${esc(x.sport)}, ${EFF[x.eff]?.[0].toLowerCase() || 'mittel'}<br><small>${doneTxt(x)}</small></p>` : ''}${x.ex.map(e => `<p>${esc(e.n)}<br><small>${x.kind ? rnd(e.sets.length) + ' je ' + e.sets[0].r + ' Sekunden' : e.sets.map(s => setTxt(s, e.u)).join(', ')}</small></p>`).join('')}<button class="link" data-a="delwork" data-v="${esc(x.id)}">Training löschen</button></details>`).join('')}</section>` : ''}
-<section class="sec"><h2>Backup</h2><p class="mut" style="margin:6px 0 14px">${S.local ? 'Deine Daten liegen nur auf diesem Gerät. ' : ''}Sichere alles als Datei, zum Beispiel in iCloud Drive, und lies es auf einem neuen Handy wieder ein.</p><div class="g2"><button class="btn two" data-a="export">Exportieren</button><button class="btn two" data-a="import">Importieren</button></div><input id="file" type="file" accept=".json,application/json" hidden>${VERSION ? `<p style="margin-top:22px"><small>Version ${VERSION}</small></p>` : ''}</section>`;
+<section class="sec"><h2>Backup</h2><p class="mut" style="margin:6px 0 14px">${S.local ? 'Deine Daten liegen nur auf diesem Gerät. ' : ''}Sichere alles als Datei, zum Beispiel in iCloud Drive, und lies es auf einem neuen Handy wieder ein.${S.local ? ` Alle 14 Tage erinnert dich die App daran. ${S.settings.backup ? 'Letztes Backup: ' + nice(S.settings.backup) + '.' : ''}` : ''}</p><div class="g2"><button class="btn two" data-a="export">Exportieren</button><button class="btn two" data-a="import">Importieren</button></div><input id="file" type="file" accept=".json,application/json" hidden>${VERSION ? `<p style="margin-top:22px"><small>Version ${VERSION}</small></p>` : ''}</section>`;
   }
 };
 function foodHead(s, extra) {
   const g = num(S.settings.kcal), k = sum(s, 'kcal'), pg = num(S.settings.protein);
   return `<section class="sec"><div class="row"><h2>${g ? (k > g ? 'Über dem Ziel' : 'Noch übrig') : 'Kalorien'}</h2><button class="link" data-a="sheet" data-v="goals">${g ? 'Ziele' : 'Ziel festlegen'}</button></div><p><span class="num big">${fmt(g ? Math.abs(g - k) : k)}</span> kcal</p>${g ? bar(k, g) : ''}
 <div class="mac">${[['Eiweiß', 'p', pg], ['Kohlenhydrate', 'c', 0], ['Fett', 'f', 0]].map(([n, key, goal]) => `<div><small>${n}</small><div><span class="num">${fmt(sum(s, key))}</span> <small>${goal ? 'von ' + fmt(goal) : ''} g</small></div>${goal ? bar(Math.min(sum(s, key), goal), goal) : ''}</div>`).join('')}</div>${extra}</section>`;
+}
+// Alle 14 Tage ans Backup erinnern. Ohne Backup zählt der erste Eintrag.
+function backupDays() {
+  const from = S.settings.backup || [...Object.values(S.workouts).map(w => w.date), ...Object.keys(S.weights), ...Object.keys(S.food).filter(d => items(d).length)].sort()[0];
+  return from ? Math.round((day(iso()) - day(from)) / 864e5) : 0;
+}
+function backupHint() {
+  const n = backupDays(); if (!S.local || act || n < 14 || S.settings.bkLater > iso()) return '';
+  return `<section class="sec"><div class="bk"><h3>Zeit für ein Backup</h3><p>${S.settings.backup ? `Dein letztes Backup ist ${n} Tage her.` : 'Du hast noch kein Backup.'} Deine Daten liegen nur auf diesem Gerät.</p><div class="g2"><button class="btn" data-a="export">Jetzt sichern</button><button class="btn two" data-a="bkLater">In 3 Tagen</button></div></div></section>`;
 }
 function weightRow() {
   const w = weights(), l = w.at(-1), g = num(S.settings.goal);
@@ -430,9 +439,10 @@ function saveAct() { clearTimeout(saveT); saveT = setTimeout(() => { if (act) pu
 function openGym() { if (!act) return; keepOn(); if (act.kind) return openHi(); gym.className = col(act.color); const i = act.ex.findIndex(e => e.sets.some(s => !s.ok)); cur = Math.max(0, i); drawGym(); if (!gym.open) gym.showModal(); clearInterval(tick); tick = setInterval(clock, 500); snap(); }
 gym.addEventListener('close', () => { if (act?.kind) hiPause(); wake?.release().catch(() => {}); wake = null; clearInterval(tick); clearTimeout(saveT); if (act) put('main', 'active', clone(act)); else render(); snap(); });
 gym.addEventListener('cancel', e => { if (sheet.open) e.preventDefault(); });
+const mmss = n => Math.floor(n / 60) + ':' + pad(n % 60);
 function drawGym() {
   const y = gym.scrollTop;
-  gym.innerHTML = `<div class="gh"><div class="row"><button data-a="min">Minimieren</button><span class="num" id="clock" style="font-size:22px"></span><button class="btn" data-a="sheet" data-v="finish">Beenden</button></div><div id="now"></div></div><div class="gw">${act.ex.map((e, i) => {
+  gym.innerHTML = `<div class="gh"><div class="row"><button data-a="min">Minimieren</button><span class="num" id="clock" style="font-size:22px"></span><button class="btn" data-a="sheet" data-v="finish">Beenden</button></div><div id="now"></div></div><div class="gw"><div class="row rp0"><span>Satzpause<small>Startet, sobald du einen Satz abhakst</small></span><div class="stp" role="group" aria-label="Satzpause"><button data-a="rstep" data-v="-15" aria-label="15 Sekunden kürzer">−</button><b id="rlen">${mmss(num(S.settings.rest) || 120)}</b><button data-a="rstep" data-v="15" aria-label="15 Sekunden länger">+</button></div></div>${act.ex.map((e, i) => {
     const l = lastFor(e.n);
     return `<section class="ex"><div class="row">${exIcon(e.n)}<h3 style="flex:1">${esc(e.n)}</h3><button class="ico" data-a="gdel" data-v="${i}" aria-label="${esc(e.n)} entfernen">×</button></div><small>${e.r ? 'Ziel ' + esc(e.r) + (e.u ? ' ' : ' Wdh. ') : ''}${l.length ? 'Letztes Mal: ' + l.map(s => setTxt(s, e.u)).join(', ') : ''}</small><div class="set sh" aria-hidden="true"><span></span><span>${e.u === 'min' ? '' : 'kg'}</span><span>${UN[e.u || '']}</span><span></span></div>${e.sets.map((s, j) => `<div class="set ${s.ok ? 'ok' : ''} ${e.u === 'min' ? 'nokg' : ''}"><span class="num" style="font-size:20px">${j + 1}</span><input id="kg-${i}-${j}" data-i="${i}" data-j="${j}" data-g="kg" inputmode="decimal" value="${inp(s.kg)}" autocomplete="off" aria-label="Satz ${j + 1} Gewicht in kg"><input id="r-${i}-${j}" data-i="${i}" data-j="${j}" data-g="r" inputmode="numeric" value="${s.r || ''}" autocomplete="off" aria-label="Satz ${j + 1} ${UN[e.u || '']}"><button data-a="ok" data-v="${i}" data-x="${j}" aria-pressed="${!!s.ok}" aria-label="Satz ${j + 1} geschafft"><svg viewBox="0 0 24 24"><path d="M4 13l5 5L20 6"/></svg></button></div>`).join('')}<div class="row"><button class="link" data-a="gadd" data-v="${i}">Satz dazu</button>${e.sets.length > 1 ? `<button class="link" data-a="gsub" data-v="${i}">Letzten Satz weg</button>` : ''}</div></section>`;
   }).join('')}<button class="btn two wide" style="margin-top:20px" data-a="gpick">Übungen hinzufügen</button></div><div class="rest" id="rest" hidden><span class="num" id="rt"></span><button data-a="more">+30 s</button><button data-a="skip">Weiter</button></div>`;
@@ -599,16 +609,19 @@ const A = {
   hit(i) { const f = hits[i]; if (scanned) { scanned = null; $('#prod').hidden = true; } $('#f-name').value = f.name; foodBase = f.per; $('#f-g').value = inp(f.g); if (f.per) scale(); else ['kcal', 'p', 'c', 'f'].forEach(k => $('#f-' + k).value = inp(f[k])); $('#hits').innerHTML = ''; $('#f-g').focus(); $('#f-g').select(); },
   delweight(v) { const o = S.weights[v]; put('weights', v, null); redraw(); toast('Wert gelöscht.', 'Rückgängig', () => { put('weights', v, o); if (open?.name === 'weights') redraw(); }); },
   delwork(v) { const o = S.workouts[v]; put('workouts', v, null); toast('Training gelöscht.', 'Rückgängig', () => put('workouts', v, o)); },
+  bkLater() { put('main', 'settings', { ...S.settings, bkLater: shift(iso(), 3) }); },
+  rstep(by) { const n = Math.min(600, Math.max(15, (num(S.settings.rest) || 120) + +by)); put('main', 'settings', { ...S.settings, rest: n }); $('#rlen').textContent = mmss(n); },
   async export() {
     if (!ready()) return; let food = S.food, workouts = S.workouts, weights = S.weights;
     try { // alles holen, nicht nur die geladenen Tage
       if (db) [food, workouts, weights] = await Promise.all(['food', 'workouts', 'weights'].map(async c => { const m = { ...S[c] }; const s = await db.collection(`${base}/lists/${c}`).get(); s.docs.forEach(d => m[d.id] ||= d.data()); return m; }));
     } catch { return toast('Export gerade nicht möglich. Prüf deine Verbindung.'); }
-    save(`gym-backup-${iso()}.json`, JSON.stringify({ app: 'gym-log', version: 1, created: new Date().toISOString(), settings: S.settings, plan: S.plan, saved: S.saved, products: S.products, workouts, food, weights }, null, 1), 'Backup gesichert.');
+    const ok = await save(`gym-backup-${iso()}.json`, JSON.stringify({ app: 'gym-log', version: 1, created: new Date().toISOString(), settings: S.settings, plan: S.plan, saved: S.saved, products: S.products, workouts, food, weights }, null, 1), 'Backup gesichert.');
+    if (ok) put('main', 'settings', { ...S.settings, backup: iso(), bkLater: '' });
   },
   import() { if (ready()) $('#file').click(); },
   doimport() {
-    const i = imp; closeSheet(); if (i.plan) put('main', 'plan', i.plan); if (Object.keys(i.saved.plans).length) put('main', 'saved', { plans: { ...S.saved?.plans, ...i.saved.plans } }); if (Object.keys(i.products.list).length) put('main', 'products', { list: { ...S.products?.list, ...i.products.list } }); if (i.settings) put('main', 'settings', i.settings);
+    const i = imp; closeSheet(); if (i.plan) put('main', 'plan', i.plan); if (Object.keys(i.saved.plans).length) put('main', 'saved', { plans: { ...S.saved?.plans, ...i.saved.plans } }); if (Object.keys(i.products.list).length) put('main', 'products', { list: { ...S.products?.list, ...i.products.list } }); if (i.settings) put('main', 'settings', { ...i.settings, backup: iso() });
     ['workouts', 'food', 'weights'].forEach(c => Object.entries(i[c]).forEach(([id, d]) => { S[c][id] = d; send({ op: 'set', path: pathOf(c, id), data: d }); })); render(); toast('Backup eingelesen.');
   }
 };
@@ -616,12 +629,12 @@ async function save(filename, data, msg) {
   if (!window.claude) {
     const type = filename.endsWith('.ics') ? 'text/calendar' : 'application/json', file = new File([data], filename, { type });
     if (/iPhone|iPad/.test(navigator.userAgent) && navigator.canShare?.({ files: [file] })) {
-      try { await navigator.share({ files: [file] }); return toast(msg); } catch (e) { if (e?.name === 'AbortError') return; }
+      try { await navigator.share({ files: [file] }); toast(msg); return true; } catch (e) { if (e?.name === 'AbortError') return; }
     }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = filename; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); return toast(msg);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = filename; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); toast(msg); return true;
   }
   const d = window.claude?.use ? await claude.use('downloads') : null; if (!d) return toast('Dateien sichern geht in dieser Ansicht nicht.');
-  try { await d.save({ filename, data }); toast(msg); } catch (e) { if (e?.code !== 'declined') toast('Die Datei konnte nicht gesichert werden. Öffne die App im Browser und versuch es dort.'); }
+  try { await d.save({ filename, data }); toast(msg); return true; } catch (e) { if (e?.code !== 'declined') toast('Die Datei konnte nicht gesichert werden. Öffne die App im Browser und versuch es dort.'); }
 }
 // Backup streng prüfen, damit eine falsche Datei nichts kaputt macht
 function parseBackup(txt) {
