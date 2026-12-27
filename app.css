@@ -195,3 +195,13 @@ dialog{color:var(--ink);border:0;padding:0;max-width:none;max-height:none}
 @media(prefers-reduced-motion:no-preference){.onb>.bolt,.hi1 .bolt{animation:pump .5s ease-out}@keyframes pump{0%{transform:scale(.8)}60%{transform:scale(1.07)}100%{transform:none}}}
 .onb input::placeholder{color:#b4beb5;opacity:1}
 .two2{grid-template-columns:repeat(2,minmax(0,1fr))}.hero .hk{align-self:start;color:inherit;margin-top:8px;padding:0}
+
+/* Feiern, Serie, Zusammenfassung */
+.conf{position:fixed;inset:0;width:100vw;height:100dvh;pointer-events:none;z-index:9}
+.prb{pointer-events:none;position:fixed;z-index:8;left:50%;translate:-50%;top:calc(14px + var(--top));width:max-content;max-width:calc(100% - 28px);display:flex;align-items:center;gap:14px;background:#0f1a12;color:#fff;border:2px solid #b9f34a;border-radius:16px;padding:12px 18px;box-shadow:0 10px 30px #0008}.prb svg{width:26px;flex:none}.prb b{display:block;font:700 23px/1.1 var(--head);color:#c4f94a}.prb span{font-size:15px}
+.sums{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}.sums div{flex:1 1 88px;background:var(--soft);border-radius:12px;padding:12px 14px}.sums .num{display:block;font-size:32px}.sums small{display:block}
+.prs{background:#0f1a12;color:#fff;border-radius:14px;padding:14px 16px;margin-top:14px}.prs h3{color:#c4f94a}.prs li{display:flex;justify-content:space-between;gap:14px;padding:6px 0}.prs li b{white-space:nowrap}.prs ul{margin-top:6px}
+.suml{margin-top:14px}
+.feier{text-align:center;background:radial-gradient(120% 90% at 50% 0,#245c33 0,#13251a 55%,#0d120f 100%);color:#f4f7f2;border-radius:16px;padding:24px 18px;margin-top:14px;font-size:18px}.feier svg{width:92px;margin-bottom:12px}.feier b{color:#c4f94a}.feier p+p{margin-top:6px}
+.srs{display:flex;gap:8px;margin:14px 0 12px}.srs i{flex:0 1 42px;aspect-ratio:1;border-radius:50%;background:var(--soft);color:var(--mut);display:grid;place-items:center;font:600 16px var(--head)}.srs .ok{background:#13251a}.srs svg{height:58%}.srs .now{outline:2px solid var(--ink);outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){.prb,.feier svg{animation:pump .5s ease-out}}

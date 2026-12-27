@@ -160,15 +160,74 @@ const planItem = (name, sub, week, attr) => `<button class="pick" ${attr}><h3>${
 const ownPlans = () => Object.values(S.saved?.plans || {});
 const splitList = () => `<button class="btn wide own" data-a="sheet" data-v="planname" data-x="new">Eigenen Plan erstellen</button>${ownPlans().length ? `<h2 class="lh">Deine Pläne</h2><ul class="splits">${ownPlans().map(p => `<li class="row"><div style="flex:1">${planItem(p.name, p.days.map(d => d.name).join(', ') || 'Noch ohne Trainingstage', p.week.map(w => { const d = p.days.find(d => d.id === w); return d ? col(d.color) : ''; }), `data-a="load" data-v="${esc(p.id)}"`)}</div><button class="ico" data-a="delplan" data-v="${esc(p.id)}" aria-label="${esc(p.name)} löschen">×</button></li>`).join('')}</ul>` : ''}<h2 class="lh">Vorlagen</h2><ul class="splits">${SPLITS.map((s, i) => `<li>${planItem(s[0], s[1], s[2].map(k => k ? DAYS[k][1] : ''), `data-a="split" data-v="${i}"`)}</li>`).join('')}</ul>`;
 
+// ---------- Bestleistungen, Serie, Meilensteine ----------
+// Vergleicht eine Übung mit allen früheren Trainings: gehaltene Zeit oder Strecke, geschätztes Maximalgewicht oder, ganz ohne Gewicht, Wiederholungen
+function record(e, sets, before = Infinity) {
+  const old = history().filter(w => !w.kind && w.start < before).flatMap(w => w.ex.filter(x => x.n === e.n && (x.u || '') === (e.u || '')).flatMap(x => x.sets));
+  if (!old.length || !sets.length) return null;
+  const val = !e.u && [...old, ...sets].some(s => s.kg) ? e1 : s => s.r, top = sets.reduce((a, s) => val(s) > val(a) ? s : a);
+  return val(top) > Math.max(...old.map(val)) + .01 ? top : null;
+}
+const monday = s => shift(s, -wd(s)), soll = () => Math.max(1, S.plan?.week.filter(Boolean).length || 0), wochen = n => `${n} ${n === 1 ? 'Woche' : 'Wochen'}`;
+// Eine Woche zählt, wenn alle geplanten Einheiten geschafft sind. Das Ziel wird je Woche gemerkt, ein neuer Plan ändert alte Wochen nicht.
+function streak() {
+  const n = {}; history().forEach(w => { const m = monday(w.date); n[m] = (n[m] || 0) + 1; });
+  const now = monday(iso()), first = Object.keys(n).sort()[0], ok = m => (n[m] || 0) >= (m !== now && S.settings.weeks?.[m] || soll()), list = [];
+  for (let m = first; m && m <= now; m = shift(m, 7)) list.push({ m, n: n[m] || 0, ok: ok(m) });
+  let max = 0, run = 0, cur = 0; list.forEach(x => { run = x.ok ? run + 1 : 0; max = Math.max(max, run); if (x.ok || x.m !== now) cur = run; });
+  return { cur, max, list, now: { n: n[now] || 0, ok: ok(now) } };
+}
+function saveWork(w) {
+  put('workouts', String(w.start), w); const m = monday(iso());
+  if (monday(w.date) === m && S.settings.weeks?.[m] !== soll()) put('main', 'settings', { ...S.settings, weeks: { ...S.settings.weeks, [m]: soll() } });
+}
+// Jedes ganze Kilo in Richtung Ziel zählt einmal. Nach dem Zielgewicht ist Schluss.
+function milestone(date, kg) {
+  const g = num(S.settings.goal), all = weights(), rest = all.filter(w => w.date !== date), first = rest[0];
+  if (!first || rest.at(-1).date > date) return null;
+  const dir = g ? Math.sign(g - first.kg) : S.settings.goals?.includes('ab') ? -1 : 0; if (!dir) return null;
+  const way = x => Math.max(0, Math.floor(dir * (x - first.kg) + 1e-6)), there = x => !!g && dir * (x - g) >= 0, old = all.map(w => w.kg);
+  if (old.some(there)) return null;
+  const n = way(kg), goal = there(kg); if (!goal && n <= Math.max(0, ...old.map(way))) return null;
+  const diff = Math.abs(kg - first.kg);
+  return { goal, big: goal || Math.floor(n / 5) > Math.floor(Math.max(0, ...old.map(way)) / 5), title: goal ? 'Ziel erreicht!' : `${n} kg geschafft!`, text: `Du wiegst jetzt ${fmt(kg, 1)} kg. Das sind ${fmt(diff, 1)} kg ${dir < 0 ? 'weniger' : 'mehr'} als am Anfang.`, more: goal ? 'Das hast du dir hart erarbeitet. Sei richtig stolz auf dich!' : g ? `Noch ${fmt(Math.abs(kg - g), 1)} kg bis zu deinem Ziel.` : 'Weiter so!' };
+}
+function confetti(n = 90) {
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  $('.conf')?.remove(); const c = document.createElement('canvas'), W = c.width = innerWidth, H = c.height = innerHeight, x = c.getContext('2d'); c.className = 'conf'; c.setAttribute('aria-hidden', 'true');
+  (sheet.open ? sheet : gym.open ? gym : document.body).append(c);
+  const P = [...Array(n)].map((_, i) => ({ x: W / 2 + (Math.random() - .5) * W * .3, y: H * .42, vx: (Math.random() - .5) * W * .032, vy: -Math.random() * H * .021 - H * .006, a: Math.random() * 6, s: 5 + Math.random() * 6, c: ['#b9f34a', '#2fdc7a', '#ffd84a', '#ff4f5e', '#4aa3ff', '#ffffff'][i % 6] }));
+  let t0 = 0, last = 0;
+  requestAnimationFrame(function draw(t) {
+    t0 ||= last = t; const d = Math.min(3, (t - last) / 16.7), age = (t - t0) / 2600; last = t; if (age >= 1 || !c.isConnected) return c.remove();
+    x.clearRect(0, 0, W, H); x.globalAlpha = Math.min(1, (1 - age) * 3);
+    P.forEach(p => { p.vy += H * .00042 * d; p.vx *= .985 ** d; p.x += p.vx * d; p.y += p.vy * d; p.a += .13 * d; x.save(); x.translate(p.x, p.y); x.rotate(p.a); x.scale(1, Math.cos(p.a * 1.7)); x.fillStyle = p.c; x.fillRect(-p.s / 2, -p.s / 3, p.s, p.s * .66); x.restore(); });
+    requestAnimationFrame(draw);
+  });
+}
+// Erst nach dem Einblenden des Blattes, sonst sitzt das Konfetti schief
+const party = n => setTimeout(() => sheet.open && confetti(n), 280);
+function prBanner(e, s) {
+  $('.prb')?.remove(); const b = document.createElement('div'); b.className = 'prb'; b.setAttribute('role', 'status');
+  b.innerHTML = `${BOLT}<div><b>Neue Bestleistung!</b><span>${esc(e.n)}, ${setTxt(s, e.u)}</span></div>`; gym.append(b); setTimeout(() => b.remove(), 4200); confetti(70);
+}
+// Zusammenfassung nach dem Training
+let sm = null;
+function summary(w, undo) {
+  const last = history().find(x => x.start < w.start && x.dayId === w.dayId && x.name === w.name && !x.kind === !w.kind), st = streak(), today = monday(w.date) === monday(iso());
+  const pr = w.kind ? [] : w.ex.map(e => { const s = record(e, e.sets, w.start); return s && [e.n, setTxt(s, e.u)]; }).filter(Boolean), more = last && !w.kind ? vol(w) - vol(last) : 0;
+  sm = { w, undo, pr, more, st, today, hit: today && st.now.ok && st.now.n === soll() }; openSheet('sum'); if (pr.length || sm.hit) party(pr.length && sm.hit ? 140 : 90);
+}
+
 // ---------- Begrüßung ----------
 const GOALS = { ab: ['Abnehmen', 'Laufen'], mu: ['Muskeln aufbauen', 'Kurzhantelcurls'], fit: ['Fitter werden', 'Skater Jumps'], mob: ['Beweglicher werden', 'Weltbeste Dehnung'], ges: ['Gesund bleiben', 'Yoga'] };
 function hello(p, done) {
   const t = iso(), mon = shift(t, -wd(t)), wk = history().filter(x => x.date >= mon).length, soll = S.plan?.week.filter(Boolean).length || 0, ws = weights(), diff = ws.length > 1 ? ws.at(-1).kg - ws[0].kg : 0;
-  const n = S.settings.name, any = a => a[Math.round(day(t) / 864e5) % a.length];
+  const st = streak(), n = S.settings.name, any = a => a[Math.round(day(t) / 864e5) % a.length];
   const txt = act ? 'Dein Training läuft noch. Bring es zu Ende!' : done ? any([`${done.name} ist geschafft. Stark!`, 'Für heute erledigt. Sei stolz auf dich!', `${done.name} ist abgehakt. Gut gemacht!`])
     : !S.plan ? 'Such dir einen Plan aus, dann kann es losgehen.' : p ? any([`Heute ist ${p.name} dran. Du schaffst das!`, `${p.name} wartet auf dich. Los geht’s!`, `Bereit für ${p.name}? Der erste Schritt ist der schwerste.`, `Jede Einheit zählt. Heute: ${p.name}.`])
     : any(['Heute ist Pause. Erholung macht dich stärker.', 'Ruhetag. Den hast du dir verdient.', 'Heute darf dein Körper auftanken.']);
-  const tags = [soll || wk ? `${wk}${soll ? ' von ' + soll : ''} ${(soll || wk) === 1 ? 'Einheit' : 'Einheiten'} diese Woche` : '', S.settings.goals?.includes('ab') && diff <= -.5 ? `${fmt(-diff, 1)} kg leichter als am Anfang` : ''].filter(Boolean);
+  const tags = [soll || wk ? `${wk}${soll ? ' von ' + soll : ''} ${(soll || wk) === 1 ? 'Einheit' : 'Einheiten'} diese Woche` : '', st.cur ? `Serie: ${wochen(st.cur)}` : '', S.settings.goals?.includes('ab') && diff <= -.5 ? `${fmt(-diff, 1)} kg leichter als am Anfang` : ''].filter(Boolean);
   return `<section class="hello"><div class="hi1"><div><p class="hd">${day(t).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>Hallo${n ? ' ' + esc(n) : ''}!</h1></div>${BOLT}</div><p class="ht1">${esc(txt)}</p>${tags.length ? `<div class="tags">${tags.map(x => `<span>${x}</span>`).join('')}</div>` : ''}</section>`;
 }
 
@@ -242,11 +301,13 @@ ${S.plan.days.length ? '' : '<section class="sec"><p class="empty">Dein Plan ist
       + `<section class="sec"><h2>${nice(S.day)} gegessen</h2>${l.length ? `<ul class="list">${l.map(f => `<li><span class="t">${esc(f.name)}<small>${f.g ? fmt(f.g) + ' g, ' : ''}${fmt(f.p)} g Eiweiß</small></span><span class="num">${fmt(f.kcal)}</span><button class="ico" data-a="delfood" data-v="${esc(f.id)}" aria-label="${esc(f.name)} löschen">×</button></li>`).join('')}</ul>` : `<p class="empty">Noch nichts eingetragen.</p>`}</section>`;
   },
   verlauf() {
-    const ws = weights(), h = history(), wk = h.filter(x => x.date > shift(iso(), -7)), names = [...new Set(h.filter(x => !x.kind).flatMap(w => w.ex.map(e => e.n)))];
+    const t = iso(), ws = weights(), h = history(), wk = h.filter(x => x.date > shift(iso(), -7)), names = [...new Set(h.filter(x => !x.kind).flatMap(w => w.ex.map(e => e.n)))];
     if (!names.includes(S.lift)) S.lift = names[0] || '';
     const w = view.clientWidth - 36, lp = h.filter(x => !x.kind && x.ex.some(e => e.n === S.lift)).reverse(), lu = lp.flatMap(x => x.ex).find(e => e.n === S.lift && e.u)?.u || '', bw = !!lu || !lp.some(x => x.ex.some(e => e.n === S.lift && best(e.sets)));
     const lift = lp.map(x => { const e = x.ex.find(e => e.n === S.lift); return { d: x.date, v: bw ? Math.max(...e.sets.map(s => s.r)) : best(e.sets) }; });
+    const st = streak(), wks = st.list.slice(-8);
     return `<div class="top"><h1>Verlauf</h1></div>
+${h.length ? `<section class="sec"><h2>Deine Serie</h2><p><span class="num big">${st.cur}</span> ${st.cur === 1 ? 'Woche' : 'Wochen'} am Stück</p><div class="srs" role="img" aria-label="${st.now.ok ? 'Wochenziel geschafft' : 'Wochenziel noch offen'}, längste Serie ${wochen(st.max)}">${wks.map(x => `<i class="${x.ok ? 'ok' : ''} ${x.m === monday(t) ? 'now' : ''}">${x.ok ? BOLT.replaceAll('"bl"', `"bl${x.m}"`).replaceAll('#bl', `#bl${x.m}`) : x.n}</i>`).join('')}</div><p class="mut" style="font-size:14px">Eine Woche zählt, wenn du alle geplanten Einheiten schaffst. Diese Woche: ${st.now.n} von ${soll()}.${st.max > st.cur ? ` Deine längste Serie: ${wochen(st.max)}.` : ''}</p></section>` : ''}
 <section class="sec"><div class="row"><h2>Körpergewicht</h2>${ws.length ? `<button class="link" data-a="sheet" data-v="weights">Alle Werte</button>` : ''}</div>${ws.length > 1 ? chart('kg', ws.slice(-120).map(x => ({ d: x.date, v: x.kg })), w, { goal: num(S.settings.goal), avg: true, unit: 'kg' }) + '<small>Punkte sind Einzelwerte, die Linie ist der Schnitt über 7 Tage.</small>' : `<p class="empty">${ws.length ? 'Ab dem zweiten Eintrag siehst du hier deine Kurve.' : 'Trag dein Gewicht ein, am besten morgens nüchtern.'}</p>`}
 <button class="btn two wide" style="margin-top:14px" data-a="sheet" data-v="weight">Gewicht eintragen</button></section>
 <section class="sec"><h2>Kraft</h2>${names.length ? `<select id="lift" aria-label="Übung" style="margin-top:12px">${names.map(n => `<option ${n === S.lift ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>${lift.length > 1 ? chart('lift', lift, w, { unit: bw ? UN[lu] : 'kg' }) : `<p class="empty">Nach dem zweiten Training mit dieser Übung erscheint die Kurve. Bisher: ${fmt(lift[0].v, 1)} ${bw ? UN[lu] : 'kg'}.</p>`}<small>${lu ? 'Bester Wert in einem Satz.' : bw ? 'Meiste Wiederholungen in einem Satz.' : 'Geschätztes Maximalgewicht für eine Wiederholung, berechnet aus deinem besten Satz.'}</small>` : `<p class="empty">Nach deinem ersten Training siehst du hier, wie du stärker wirst.</p>`}</section>
@@ -328,6 +389,16 @@ const ownSports = () => [...new Set([...(S.plan?.days || []), ...Object.values(S
 const burnTxt = () => { const k = burn((SPORTBY[lg.sport]?.met || 6) * EFF[lg.eff][1], num(lg.min)); return k ? `Verbrauch: etwa ${fmt(k)} kcal. Das ist ein grober Richtwert, dein Kalorienziel ändert sich dadurch nicht.` : 'Trag dein Körpergewicht ein, dann schätzt die App auch den Verbrauch.'; };
 const logSport = (sport, d) => { lg = { sport, name: d?.name || sport, color: d?.color || 'g', dayId: d?.id || '', min: d?.min || SPORTBY[sport]?.min || 60, eff: 2, date: iso() }; openSheet('log'); };
 const SH = {
+  sum: () => {
+    const { w, pr, more, st, today, hit, undo } = sm, sets = w.ex.reduce((a, e) => a + e.sets.length, 0), kg = vol(w), n = S.settings.name, left = soll() - st.now.n;
+    const f = [[fmt(w.min), w.min === 1 ? 'Minute' : 'Minuten'], ...(w.kind === 'sport' ? [] : [[fmt(sets), w.kind ? (sets === 1 ? 'Intervall' : 'Intervalle') : sets === 1 ? 'Satz' : 'Sätze']]), ...(kg ? [[fmt(kg), 'kg bewegt']] : []), ...(w.kcal ? [[fmt(w.kcal), 'kcal, etwa']] : [])];
+    return head(`Stark${n ? ', ' + esc(n) : ''}!`) + `<p class="mut">${esc(w.name)}, ${nice(w.date).replace(/^(Heute|Gestern)$/, x => x.toLowerCase())}</p><div class="sums">${f.map(([a, b]) => `<div><span class="num">${a}</span><small>${b}</small></div>`).join('')}</div>`
+      + (pr.length ? `<div class="prs"><h3>${pr.length === 1 ? 'Neue Bestleistung' : 'Neue Bestleistungen'}</h3><ul>${pr.map(([a, b]) => `<li><span>${esc(a)}</span><b>${b}</b></li>`).join('')}</ul></div>` : '')
+      + (more > 0 ? `<p class="suml">${fmt(more)} kg mehr bewegt als beim letzten Mal.</p>` : '')
+      + (today ? `<p class="suml">${st.now.ok ? `<b>${hit ? 'Wochenziel geschafft!' : 'Dein Wochenziel hast du schon geschafft.'}</b> Deine Serie: ${wochen(st.cur)} am Stück.` : `Diese Woche: ${st.now.n} von ${soll()} Einheiten. ${left === 1 ? 'Noch eine' : `Noch ${left}`} bis zum Wochenziel.`}</p>` : '')
+      + `<button class="btn wide" data-a="close">Fertig</button>${undo ? '<p style="text-align:center;margin-top:8px"><button class="link" data-a="sumundo">Eintrag wieder löschen</button></p>' : ''}`;
+  },
+  feier: m => head(m.title) + `<div class="feier">${BOLT}<p>${m.text}</p><p><b>${m.more}</b></p></div><button class="btn wide" data-a="close">Weiter</button>`,
   splits: () => head('Plan wechseln') + `<p class="mut" style="margin-bottom:14px">${S.plan?.own ? 'Dein jetziger Plan bleibt unter „Deine Pläne“ gespeichert.' : 'Deine bisherigen Trainings bleiben erhalten.'}</p>` + splitList(),
   planname: m => head(m === 'new' ? 'Eigener Plan' : 'Plan umbenennen') + `<form data-f="planname" data-m="${esc(m)}">${field('p-name', 'Name', m === 'new' ? '' : S.plan.name, 'maxlength="60" placeholder="Zum Beispiel: Mein Plan 2027" required')}<button class="btn wide">${m === 'new' ? 'Plan anlegen' : 'Speichern'}</button></form>`,
   weekday: i => head(WDL[i]) + `<ul class="list">${[...S.plan.days, { id: '', name: 'Pause' }].map(d => `<li><button class="pick" data-a="setday" data-v="${esc(d.id)}" data-x="${i}" style="display:flex;gap:12px;align-items:center"><span class="dot ${d.id ? col(d.color) : ''}" ${d.id ? '' : 'style="visibility:hidden"'}></span>${esc(d.name)}${S.plan.week[i] === d.id ? '<small style="margin-left:auto">Aktuell</small>' : ''}</button></li>`).join('')}</ul>`,
@@ -649,7 +720,8 @@ const A = {
       const n = num(S.settings.rest) || 120; rest = { end: Date.now() + n * 1000, len: n };
       try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch {}
       if (e.sets.every(x => x.ok)) { const k = act.ex.findIndex(x => x.sets.some(y => !y.ok)); if (k >= 0) cur = k; }
-    } else rest = null;
+      if (!e.pr && record(e, [s], act.start)) { e.pr = 1; prBanner(e, s); }
+    } else { rest = null; delete e.pr; }
     drawNow(); clock(); saveAct();
   },
   gadd(i) { const s = act.ex[i].sets, l = s.at(-1); s.push({ kg: l?.kg || 0, r: l?.r || 0, ok: false }); cur = +i; drawGym(); saveAct(); },
@@ -661,13 +733,13 @@ const A = {
       const st = steps(act), ok = Object.keys(act.hi.ok).map(i => st[i]), min = Math.max(1, Math.round(ok.length * (act.work + act.rest) / 60));
       if (!ok.length) { A.end(); return toast('Kein Intervall geschafft, nichts gespeichert.'); }
       const w = { date: iso(new Date(act.start)), start: act.start, min, name: act.name, color: act.color, dayId: act.dayId, kind: act.kind, kcal: burn(act.kind === 'hiit' ? 8 : 2.5, min), ex: act.ex.map((e, x) => ({ n: e.n, u: 's', sets: ok.filter(s => s.x === x).map(() => ({ kg: 0, r: act.work })) })).filter(e => e.sets.length) };
-      A.end(); beep(988, [0, .2, .4]); put('workouts', String(w.start), w); return toast(`${w.name} gespeichert, ${w.min} Minuten.`);
+      A.end(); beep(988, [0, .2, .4]); saveWork(w); return summary(w);
     }
-    const ex = act.ex.map(e => ({ n: e.n, ...(e.u ? { u: e.u } : {}), sets: e.sets.filter(s => s.ok).map(s => ({ kg: s.kg, r: s.r })) })).filter(e => e.sets.length), h = history();
-    const top = x => x.u ? Math.max(...x.sets.map(s => s.r)) : best(x.sets), pr = ex.filter(e => { const o = h.filter(w => !w.kind).flatMap(w => w.ex.filter(x => x.n === e.n)).map(top); return o.length && top(e) > Math.max(...o) + .01; }).map(e => e.n);
+    const ex = act.ex.map(e => ({ n: e.n, ...(e.u ? { u: e.u } : {}), sets: e.sets.filter(s => s.ok).map(s => ({ kg: s.kg, r: s.r })) })).filter(e => e.sets.length);
     const w = { date: iso(new Date(act.start)), start: act.start, min: Math.max(1, Math.round((Date.now() - act.start) / 60000)), name: act.name, color: act.color, dayId: act.dayId, ex };
-    A.end(); put('workouts', String(w.start), w); toast(pr.length ? `Neue Bestleistung: ${pr.join(', ')}` : 'Training gespeichert.');
+    A.end(); saveWork(w); summary(w);
   },
+  sumundo() { put('workouts', String(sm.w.start), null); closeSheet(); toast('Eintrag gelöscht.'); },
   end() { act = null; rest = null; clearTimeout(saveT); closeSheet(); gym.close(); put('main', 'active', null); },
   discard() { const o = act; A.end(); toast('Training verworfen.', 'Rückgängig', () => { act = o; put('main', 'active', clone(o)); openGym(); }); },
   day(v) { S.day = v; render(); snap(); },
@@ -707,7 +779,7 @@ async function save(filename, data, msg) {
 function parseBackup(txt) {
   const j = JSON.parse(txt); if (j?.app !== 'gym-log') throw 0;
   const D = /^\d{4}-\d\d-\d\d$/, n = v => typeof v === 'number' && isFinite(v) ? v : 0, s = v => String(v ?? '').slice(0, 120), map = (o, ok, f) => Object.fromEntries(Object.entries(o || {}).filter(([k, v]) => v && ok(k, v)).map(([k, v]) => [k, f(v, k)]));
-  const st = j.settings || {}, settings = { kcal: n(st.kcal), protein: n(st.protein), goal: n(st.goal), rest: n(st.rest) || 120, time: /^\d\d:\d\d$/.test(st.time) ? st.time : '18:00', min: n(st.min) || 75, ...(st.name ? { name: s(st.name).slice(0, 30) } : {}), ...(Array.isArray(st.goals) ? { goals: st.goals.filter(k => GOALS[k]) } : {}), ...(st.onb ? { onb: 1 } : {}) };
+  const st = j.settings || {}, settings = { kcal: n(st.kcal), protein: n(st.protein), goal: n(st.goal), rest: n(st.rest) || 120, time: /^\d\d:\d\d$/.test(st.time) ? st.time : '18:00', min: n(st.min) || 75, ...(st.name ? { name: s(st.name).slice(0, 30) } : {}), ...(Array.isArray(st.goals) ? { goals: st.goals.filter(k => GOALS[k]) } : {}), ...(st.onb ? { onb: 1 } : {}), ...(st.weeks && typeof st.weeks === 'object' ? { weeks: Object.fromEntries(Object.entries(st.weeks).filter(([k, v]) => D.test(k) && v >= 1 && v <= 7).map(([k, v]) => [k, Math.round(+v)])) } : {}) };
   const lim = (v, [a, b], d) => Math.min(b, Math.max(a, Math.round(n(v)) || (v === 0 ? 0 : d)));
   const more = d => d.kind === 'sport' ? { kind: 'sport', sport: s(d.sport), min: lim(d.min, LIM.min, 60), ...(/^\d\d:\d\d$/.test(d.at) ? { at: d.at } : {}) } : timed(d) ? { kind: d.kind, work: lim(d.work, LIM.work, 40), rest: lim(d.rest, LIM.rest, 20), rounds: lim(d.rounds, LIM.rounds, 3) } : {};
   const plan = p => {
@@ -747,7 +819,7 @@ const F = {
     const n = $('#p-name').value.trim(); if (!n || !ready()) return;
     if (f.dataset.m === 'new') { S.tab = 'plan'; switchPlan({ id: uid(), own: true, name: n, days: [], week: WD.map(() => '') }); } else { editPlan({ ...clone(S.plan), name: n }); closeSheet(); }
   },
-  weight() { const kg = num($('#w-kg').value), d = $('#w-date').value; if (kg < 20 || kg > 400) return toast('Bitte ein Gewicht in kg eintragen.'); put('weights', d, { date: d, kg }); closeSheet(); toast('Gewicht gespeichert.'); },
+  weight() { const kg = num($('#w-kg').value), d = $('#w-date').value; if (kg < 20 || kg > 400) return toast('Bitte ein Gewicht in kg eintragen.'); const m = milestone(d, kg); put('weights', d, { date: d, kg }); closeSheet(); if (m) { openSheet('feier', m); party(m.big ? 170 : 90); } else toast('Gewicht gespeichert.'); },
   goals() { if (!ready()) return; put('main', 'settings', { ...S.settings, name: $('#z-name').value.trim(), ...Object.fromEntries(['kcal', 'protein', 'goal', 'rest'].map(k => [k, num($('#z-' + k).value)])) }); closeSheet(); toast('Ziele gespeichert.'); },
   food() { const v = k => num($('#f-' + k).value), n = $('#f-name').value.trim(); if (!n) return; 
     if (scanned && v('g') && S.live) put('main', 'products', { list: { ...S.products?.list, [scanned]: { name: n, g: v('g'), per: foodBase || ['kcal', 'p', 'c', 'f'].map(k => v(k) / v('g') * 100) } } });
@@ -756,8 +828,8 @@ const F = {
   log() {
     if (!ready()) return; const min = Math.min(1440, Math.round(num(lg.min))), date = $('#lg-date').value; if (!min) return toast('Trag die Dauer in Minuten ein.'); if (!date || date > iso()) return toast('Das Datum passt nicht.');
     const start = date === iso() ? Date.now() : day(date).getTime() + 432e5 + Date.now() % 36e5;
-    put('workouts', String(start), { date, start, min, name: lg.name, color: lg.color, dayId: lg.dayId, kind: 'sport', sport: lg.sport, eff: lg.eff, kcal: burn((SPORTBY[lg.sport]?.met || 6) * EFF[lg.eff][1], min), ex: [] });
-    closeSheet(); render(); toast(`${lg.name} eingetragen.`, 'Rückgängig', () => put('workouts', String(start), null));
+    const w = { date, start, min, name: lg.name, color: lg.color, dayId: lg.dayId, kind: 'sport', sport: lg.sport, eff: lg.eff, kcal: burn((SPORTBY[lg.sport]?.met || 6) * EFF[lg.eff][1], min), ex: [] };
+    closeSheet(); saveWork(w); render(); summary(w, true);
   },
   edit() { if (!ready()) return; const { isNew, wd, tpl, ...d } = ed; d.name = d.name.trim(); d.ex = d.ex.filter(e => e.n.trim()).map(e => ({ ...e, n: e.n.trim(), s: Math.min(12, Math.max(1, Math.round(num(e.s)) || 3)) })); if (!d.name) return; if (d.kind === 'sport') { d.ex = []; d.min = Math.round(num(d.min)); if (!(d.min >= LIM.min[0] && d.min <= LIM.min[1])) return toast('Trag die Dauer in Minuten ein, zum Beispiel 45.'); if (!d.at) delete d.at; ['work', 'rest', 'rounds'].forEach(k => delete d[k]); } else ['sport', 'min', 'at'].forEach(k => delete d[k]); if (!d.ex.length && d.kind !== 'sport') return toast('Füg mindestens eine Übung hinzu.'); const p = clone(S.plan), i = p.days.findIndex(x => x.id === d.id); if (i < 0) p.days.push(d); else p.days[i] = d; p.week = p.week.map((w, i) => wd[i] ? d.id : w === d.id ? '' : w); editPlan(p); closeSheet(); toast('Trainingstag gespeichert.'); },
   cal() { const t = $('#k-time').value, m = num($('#k-min').value) || 75; if (S.live) put('main', 'settings', { ...S.settings, time: t, min: m }); const f = ics(t, m); closeSheet(); save('trainingsplan.ics', f, 'Kalenderdatei erstellt.'); }
