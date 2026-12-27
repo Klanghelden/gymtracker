@@ -466,7 +466,7 @@ function openPick(mode, i) { pk = { mode, i, q: '', g: mode === 'gym' ? -1 : ed.
 const drawPick = () => { $('#pgrid').innerHTML = pickGrid(); const b = $('.pbot .btn'); b.textContent = pickLabel(); b.disabled = !pk.sel.length; };
 const newEx = n => { const e = EXBY[n]; return { n, s: e?.s || 3, r: e?.r || '8–12', b: !!e?.b }; };
 let imp = null;
-function openSheet(name, arg) { if (!SH[name]) return; if (name === 'weight') wg = { v: '', d: iso() }; stopScan(); open = { name, arg }; const y = 0; sheet.innerHTML = SH[name](arg); if (!sheet.open) sheet.showModal(); sheet.scrollTop = y; if (['food', 'planname'].includes(name)) $('input', sheet).focus(); if (name === 'scan') startScan(); }
+function openSheet(name, arg) { if (!SH[name]) return; if (name === 'weight') wg = { v: '', d: iso() }; stopScan(); open = { name, arg }; const y = 0; sheet.innerHTML = SH[name](arg); if (!sheet.open) sheet.showModal(); sheet.scrollTop = y; if (name === 'planname') $('input', sheet).focus(); if (name === 'scan') startScan(); }
 function redraw() { const y = sheet.scrollTop; sheet.innerHTML = SH[open.name](open.arg); sheet.scrollTop = y; snap(); }
 const closeSheet = () => sheet.open && sheet.close();
 sheet.addEventListener('close', () => { if (sheet.open) return; stopScan(); // schon wieder geöffnet: das verspätete Signal ignorieren
@@ -573,7 +573,7 @@ function fillProduct(code, p) {
   const i = $('#prod'); i.hidden = false;
   i.textContent = p.per ? `Pro 100 g: ${fmt(p.per[0])} kcal, ${fmt(p.per[1], 1)} g Eiweiß, ${fmt(p.per[2], 1)} g Kohlenhydrate, ${fmt(p.per[3], 1)} g Fett. Wie viel Gramm isst du?` : p.shop ? 'Dieser Barcode stammt aus dem Markt selbst, zum Beispiel von der Fleischtheke, und steht in keiner Datenbank. Trag die Werte von der Packung ein.' : `${p.name ? 'Für dieses Produkt fehlen die Nährwerte.' : 'Dieses Produkt ist noch nicht in der Datenbank.'} Trag Name, Menge und Werte von der Packung ein. Beim nächsten Scan sind sie da.`;
   if (p.per && p.g) { $('#f-g').value = inp(p.g); scale(); }
-  const f = $(p.per ? '#f-g' : p.name ? '#f-g' : '#f-name'); f.focus(); f.select();
+  
 }
 
 // ---------- Laufendes Training ----------
@@ -877,7 +877,7 @@ document.addEventListener('input', e => {
   else if (/^f-(kcal|p|c|f)$/.test(t.id)) foodBase = null;
   if (sheet.open) snap();
 });
-document.addEventListener('focusin', e => { if (e.target.dataset?.g) { cur = +e.target.dataset.i; drawNow(); e.target.select(); } });
+document.addEventListener('focusin', e => { if (e.target.dataset?.g) { cur = +e.target.dataset.i; drawNow(); e.target.select(); } else if (e.target.id === 'f-g') e.target.select(); });
 document.addEventListener('change', async e => {
   if (e.target.id === 'w-date') { if (!e.target.value || e.target.value > iso()) e.target.value = iso(); wg.d = e.target.value; $('#wgdt').textContent = nice(wg.d); return; }
   if (e.target.id === 'cfile') { const f = e.target.files[0]; e.target.value = ''; if (f) readPhoto(f); return; }
