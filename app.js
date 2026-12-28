@@ -854,9 +854,9 @@ const SH = {
     return head(o ? 'Eintrag ändern' : 'Essen eintragen') + (S.day === iso() ? '' : `<p class="mut">Für ${nice(S.day).replace('Gestern', 'gestern')}</p>`)
       + `<div class="meals" role="group" aria-label="Mahlzeit">${Object.entries(MEALS).map(([k, [n]]) => `<button type="button" data-a="meal" data-v="${k}" aria-pressed="${fm.m === k}">${mealSvg(k)}${n}</button>`).join('')}</div>`
       + (window.claude || o ? '' : '<button class="btn two wide scanbtn" data-a="sheet" data-v="scan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4M7 8v8M10.5 8v8M14 8v8M17 8v8"/></svg>Barcode scannen</button>')
-      + `<form data-f="food"><p id="prod" hidden></p>${field('f-name', 'Lebensmittel', o?.name || '', 'placeholder="Suchen oder selbst eintippen" required')}<div id="hits"></div><div id="rec">${recBox()}</div><div class="g2">${field('f-g', 'Menge in g', inp(o?.g))}${field('f-kcal', 'Kalorien', o ? inp(Math.round(o.kcal)) || '0' : '', 'inputmode="decimal" required')}</div><div class="g2 g3">${[['p', 'Eiweiß'], ['c', 'Kohlenhydrate'], ['f', 'Fett']].map(([k, n]) => field('f-' + k, n, o ? inp(Math.round(o[k] * 10) / 10) || '0' : '')).join('')}</div><button class="btn wide">${o ? 'Speichern' : 'Eintragen'}</button>${o ? '' : '<p style="margin-top:10px"><small>Die Vorschläge sind Richtwerte. Im Zweifel zählt die Packung.</small></p>'}</form>`;
+      + `<form data-f="food"><div id="prod" role="status" hidden></div>${field('f-name', 'Lebensmittel', o?.name || '', 'placeholder="Suchen oder selbst eintippen" required')}<div id="hits"></div><div id="rec">${recBox()}</div><div class="g2">${field('f-g', 'Menge in g', inp(o?.g))}${field('f-kcal', 'Kalorien', o ? inp(Math.round(o.kcal)) || '0' : '', 'inputmode="decimal" required')}</div><div class="g2 g3">${[['p', 'Eiweiß'], ['c', 'Kohlenhydrate'], ['f', 'Fett']].map(([k, n]) => field('f-' + k, n, o ? inp(Math.round(o[k] * 10) / 10) || '0' : '')).join('')}</div><button class="btn wide">${o ? 'Speichern' : 'Eintragen'}</button>${o ? '' : '<p style="margin-top:10px"><small>Die Vorschläge sind Richtwerte. Im Zweifel zählt die Packung.</small></p>'}</form>`;
   },
-  scan: () => head('Barcode scannen') + `<div class="cam"><video id="cam" playsinline muted></video><i></i></div><p id="cmsg" role="status">Kamera startet …</p><div class="camb"><button class="btn two" data-a="zoom" id="czoom" hidden></button><button class="btn two" data-a="lens" id="clens" hidden>Andere Linse</button><button class="btn two" data-a="photo">Foto machen</button></div><input id="cfile" type="file" accept="image/*" capture="environment" hidden><form data-f="code">${field('c-code', 'Oder Nummer unter dem Barcode eintippen', '', 'inputmode="numeric" maxlength="14"')}<button class="btn two wide">Produkt suchen</button></form><p style="margin-top:10px"><small>Die Nährwerte kommen von Open Food Facts. Dorthin wird nur die Barcode-Nummer geschickt.</small></p>`,
+  scan: () => head('Barcode scannen') + `<div class="cam"><video id="cam" playsinline muted></video><i></i><b class="hk">${HAKEN}</b></div><p id="cmsg" role="status">Kamera startet …</p><div class="camb"><button class="btn two" data-a="zoom" id="czoom" hidden></button><button class="btn two" data-a="lens" id="clens" hidden>Andere Linse</button><button class="btn two" data-a="photo">Foto machen</button></div><input id="cfile" type="file" accept="image/*" capture="environment" hidden><form data-f="code">${field('c-code', 'Oder Nummer unter dem Barcode eintippen', '', 'inputmode="numeric" maxlength="14"')}<button class="btn two wide">Produkt suchen</button></form><p style="margin-top:10px"><small>Die Nährwerte kommen von Open Food Facts. Dorthin wird nur die Barcode-Nummer geschickt.</small></p>`,
   cal: () => head('In den iPhone-Kalender') + `<p class="mut">Du bekommst eine Kalenderdatei mit jede Woche wiederkehrenden Terminen. Änderst du später den Plan, erstell sie neu und lösche vorher die alten Termine.</p><form data-f="cal"><div class="g2">${field('k-time', 'Uhrzeit', S.settings.time || '18:00', 'type="time" required')}${field('k-min', 'Dauer in Minuten', S.settings.min || 75)}</div><button class="btn wide">Kalenderdatei erstellen</button></form>`,
   finish: () => {
     if (act.kind) { const k = Object.keys(act.hi.ok).length; return head(act.home ? 'Training abschließen' : `${KIND[act.kind]} abschließen`) + (k ? `<p>${k} von ${steps(act).filter(s => s.t === 'work').length} ${act.home ? 'Übungen' : 'Intervallen'} geschafft.</p><button class="btn wide" data-a="finish">Speichern und abschließen</button>` : `<p>Du hast noch ${act.home ? 'keine Übung' : 'kein Intervall'} geschafft.</p>`) + '<button class="btn two wide" data-a="discard" style="margin-top:10px">Training verwerfen</button>'; }
@@ -904,7 +904,7 @@ const heimTag = () => ({ id: '', name: 'Zuhause', color: DAYS.home[1], kind: 'hi
 const heimTxt = () => hm.sel.length ? `${hm.sel.length} ${hm.sel.length === 1 ? 'Übung' : 'Übungen'} ausgewählt` : 'Such dir aus, worauf du heute Lust hast.';
 const drawHeim = () => { $('#pgrid').innerHTML = heimGrid(); $('#hgo').disabled = !hm.sel.length; $('.hmt').textContent = heimTxt(); };
 let imp = null;
-function openSheet(name, arg) { if (!SH[name]) return; if (name === 'weight') wg = { v: '', d: iso() }; if (name === 'mass') ms = { k: arg in MASS ? arg : 'br', t: {}, d: iso(), neu: true }; stopScan(); pullOff(); open = { name, arg }; const y = 0; sheet.innerHTML = SH[name](arg); if (!sheet.open) { sheet.style.animation = ''; sheet.showModal(); sheet.focus(); } sheet.scrollTop = y; if (name === 'planname' || name === 'note') $('input', sheet).focus(); if (name === 'scan') startScan(); }
+function openSheet(name, arg) { if (!SH[name]) return; if (name === 'weight') wg = { v: '', d: iso() }; if (name === 'mass') ms = { k: arg in MASS ? arg : 'br', t: {}, d: iso(), neu: true }; stopScan(); pullOff(); open = { name, arg }; const y = 0; sheet.innerHTML = SH[name](arg); if (!sheet.open) { sheet.style.animation = ''; sheet.showModal(); sheet.focus(); } sheet.scrollTop = y; if (name === 'planname' || name === 'note') $('input', sheet).focus(); if (name === 'scan') { if (hiTon()) sound(); startScan(); } }
 function redraw() { if (pull) pullOff(); const y = sheet.scrollTop; sheet.innerHTML = SH[open.name](open.arg); sheet.scrollTop = y; snap(); }
 const closeSheet = () => sheet.open && sheet.close();
 sheet.addEventListener('close', () => { if (sheet.open) return; stopScan(); // schon wieder geöffnet: das verspätete Signal ignorieren
@@ -969,7 +969,7 @@ let lens = '', zoomTo = 2, photoBusy = false;
 try { lens = localStorage.getItem('gymlog-linse') || ''; } catch {}
 function zoomBtn() { const t = stream?.getVideoTracks()[0], m = t?.getCapabilities?.().zoom?.max || 1, b = $('#czoom'); if (!b) return; b.hidden = m < 2; b.textContent = `Zoom ${zoomTo}×`; if (m >= 2) t.applyConstraints({ advanced: [{ zoom: Math.min(zoomTo, m) }] }).catch(() => {}); }
 async function startScan(quiet) {
-  const me = scan;
+  const me = scan; $('.cam')?.classList.remove('ok'); $('.frz')?.remove();
   if (!navigator.mediaDevices?.getUserMedia) return say('Dieser Browser gibt die Kamera nicht frei. Mach ein Foto oder tipp die Nummer ein.');
   const size = { width: { ideal: 1920 }, height: { ideal: 1080 } }, ask = v => navigator.mediaDevices.getUserMedia({ audio: false, video: { ...size, ...v } });
   let st;
@@ -1017,10 +1017,18 @@ async function readPhoto(file) {
   } catch { if (me === scan) say('Das Foto ließ sich nicht auswerten. Tipp die Nummer ein.'); }
   finally { URL.revokeObjectURL(url); photoBusy = false; if (me === scan && open?.name === 'scan' && !stream) startScan(true); }
 }
+// Barcode gelesen: Bild einfrieren, Rahmen grün mit Haken und ein kurzer Ton, wie an der Kasse
+function gotCode() {
+  const box = $('.cam'), v = $('#cam'); if (!box) return;
+  if (stream && v.videoWidth) { const c = document.createElement('canvas'); c.className = 'frz'; c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0); v.after(c); }
+  box.classList.add('ok'); if (hiTon()) { sound(); tone(1760, [0], .14); } say('Barcode erkannt');
+}
+const HAKEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg>';
 async function lookup(code) {
-  stopScan(); const me = scan; const own = S.products?.list[code]; if (own) return fillProduct(code, own);
+  gotCode(); stopScan(); const me = scan; await new Promise(r => setTimeout(r, 550)); if (me !== scan) return;
+  const own = S.products?.list[code]; if (own) return fillProduct(code, own);
   if (/^2\d{12}$/.test(code)) return fillProduct(code, { name: '', per: null, shop: true }); // im Markt abgepackt, Nummer nicht eindeutig
-  say('Produkt wird gesucht …');
+  say('Barcode erkannt, Produkt wird gesucht …');
   try {
     const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_de,brands,serving_quantity,nutriments`, { signal: AbortSignal.timeout(10000), credentials: 'omit' });
     if (!r.ok && r.status !== 404) throw 0;
@@ -1030,14 +1038,16 @@ async function lookup(code) {
     const name = (brand && !title.toLowerCase().includes(brand.toLowerCase()) ? `${title} (${brand})` : title).slice(0, 80);
     const known = n['energy-kcal_100g'] != null || n.energy_100g != null;
     fillProduct(code, { name, g: Math.min(2000, num(p?.serving_quantity)), per: known ? [kcal, val('proteins_100g'), val('carbohydrates_100g'), val('fat_100g')] : null });
-  } catch { if (me === scan) { say('Die Datenbank ist gerade nicht erreichbar. Versuch es gleich nochmal.'); $('#c-code').value = code; } }
+  } catch { if (me === scan) { $('.cam').classList.remove('ok'); say('Die Datenbank ist gerade nicht erreichbar. Versuch es gleich nochmal.'); $('#c-code').value = code; } }
 }
 function fillProduct(code, p) {
   openSheet('food'); $('#rec').innerHTML = ''; scanned = p.shop ? null : code; foodBase = p.per; $('#f-name').value = p.name || '';
-  const i = $('#prod'); i.hidden = false;
-  i.textContent = p.per ? `Pro 100 g: ${fmt(p.per[0])} kcal, ${fmt(p.per[1], 1)} g Eiweiß, ${fmt(p.per[2], 1)} g Kohlenhydrate, ${fmt(p.per[3], 1)} g Fett. Wie viel Gramm isst du?` : p.shop ? 'Dieser Barcode stammt aus dem Markt selbst, zum Beispiel von der Fleischtheke, und steht in keiner Datenbank. Trag die Werte von der Packung ein.' : `${p.name ? 'Für dieses Produkt fehlen die Nährwerte.' : 'Dieses Produkt ist noch nicht in der Datenbank.'} Trag Name, Menge und Werte von der Packung ein. Beim nächsten Scan sind sie da.`;
+  const i = $('#prod'), b = $('.scanbtn', sheet), nein = !p.per; i.hidden = false; i.className = nein ? 'nix' : ''; if (b) b.hidden = true;
+  i.innerHTML = `<div class="tref"><b class="hk">${nein ? '!' : HAKEN}</b><span><small>${nein ? (p.shop ? 'Barcode aus dem Markt' : p.name ? 'Nährwerte fehlen' : 'Nicht in der Datenbank') : 'Produkt erkannt'}</small><strong>${esc(p.name || 'Unbekanntes Produkt')}</strong></span></div>`
+    + (p.per ? `<div class="per">${[[fmt(p.per[0]), 'Kalorien'], [fmt(p.per[1], 1) + ' g', 'Eiweiß'], [fmt(p.per[2], 1) + ' g', 'Kohlenhydrate'], [fmt(p.per[3], 1) + ' g', 'Fett']].map(([a, t]) => `<div><b>${a}</b><small>${t}</small></div>`).join('')}</div>` : `<p>${p.shop ? 'Er stammt zum Beispiel von der Fleischtheke und steht in keiner Datenbank. Trag die Werte von der Packung ein.' : 'Trag die Angaben von der Packung ein. Beim nächsten Scan sind sie da.'}</p>`)
+    + `<div class="row"><small>${p.per ? (p.g ? 'Werte pro 100 g' : 'Werte pro 100 g. Trag noch die Menge ein.') : ''}</small><button type="button" class="link" data-a="sheet" data-v="scan">Neu scannen</button></div>`;
   if (p.per && p.g) { $('#f-g').value = inp(p.g); scale(); }
-  
+  if (p.per) (p.g ? ['name', 'g', 'kcal', 'p', 'c', 'f'] : ['name']).forEach(k => $('#f-' + k).classList.add('gef'));
 }
 
 // ---------- Laufendes Training ----------
@@ -1296,7 +1306,7 @@ const A = {
   favdel(i) { if (fv.items.length < 2) return toast('Ein Lebensmittel muss mindestens drin bleiben.'); fv.name = $('#v-name').value; fv.items.splice(i, 1); redraw(); },
   favkill() { const l = { ...S.meals.list }, id = fv.id, o = l[id]; delete l[id]; put('main', 'meals', { list: l }); closeSheet(); toast(`${o.name} gelöscht.`, 'Rückgängig', () => put('main', 'meals', { list: { ...S.meals?.list, [id]: o } })); },
   delfood(v) { const d = S.day, o = S.food[d].items[v]; putFood(d, v, null); toast('Eintrag gelöscht.', 'Rückgängig', () => putFood(d, v, o)); },
-  hit(i) { const f = hits[i]; if (scanned) { scanned = null; $('#prod').hidden = true; } $('#f-name').value = f.name; foodBase = f.per; $('#f-g').value = inp(f.g); if (f.per) scale(); else ['kcal', 'p', 'c', 'f'].forEach(k => $('#f-' + k).value = inp(f[k])); $('#hits').innerHTML = ''; $('#f-g').focus(); $('#f-g').select(); },
+  hit(i) { const f = hits[i]; if (!$('#prod').hidden) { scanned = null; $('#prod').hidden = true; const b = $('.scanbtn', sheet); if (b) b.hidden = false; } $('#f-name').value = f.name; foodBase = f.per; $('#f-g').value = inp(f.g); if (f.per) scale(); else ['kcal', 'p', 'c', 'f'].forEach(k => $('#f-' + k).value = inp(f[k])); $('#hits').innerHTML = ''; $('#f-g').focus(); $('#f-g').select(); },
   delweight(v) { const o = S.weights[v]; put('weights', v, null); redraw(); toast('Wert gelöscht.', 'Rückgängig', () => { put('weights', v, o); if (open?.name === 'weights') redraw(); }); },
   delwork(v) { const o = S.workouts[v]; put('workouts', v, null); toast('Training gelöscht.', 'Rückgängig', () => put('workouts', v, o)); },
   bkLater() { put('main', 'settings', { ...S.settings, bkLater: shift(iso(), 3) }); },
