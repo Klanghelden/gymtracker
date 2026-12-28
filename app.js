@@ -79,12 +79,15 @@ function put(c, id, data) {
   if (c === 'main' && id === 'plan') notePlan();
   render();
 }
-// Zeigt nach dem Eintragen die neue Zeile: hinscrollen und kurz grün aufleuchten
+// Zeigt nach dem Eintragen die neue Zeile: hinscrollen, hinter dem Namen erscheint kurz ein Häkchen
 function showFood(...ids) {
   setTimeout(() => {
     const l = $$('.meal li').filter(li => ids.includes($('[data-a=foodedit]', li)?.dataset.v)); if (!l.length) return;
     const ruhig = matchMedia('(prefers-reduced-motion:reduce)').matches; l[0].scrollIntoView({ block: 'center', behavior: ruhig ? 'auto' : 'smooth' });
-    l.forEach(li => li.animate([{ opacity: 1 }, { opacity: 1, offset: .4 }, { opacity: 0 }], { duration: 900, pseudoElement: '::after' }));
+    l.forEach(li => {
+      const h = document.createElement('i'); h.className = 'fertigok'; h.setAttribute('aria-hidden', 'true'); h.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6.5 12.5l3.7 3.7 7.3-8"/></svg>';
+      $('[data-a=foodedit] small', li).before(h); setTimeout(() => h.remove(), 1900);
+    });
   }, 80);
 }
 function putFood(date, id, item) {

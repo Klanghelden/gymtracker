@@ -331,4 +331,6 @@ i.mp,.mc-p .bar b{background:var(--mp)}i.mc,.mc-c .bar b{background:var(--mk)}i.
 #sheet{overscroll-behavior:contain}#sheet::before,#sheet .ptop::before{content:"";position:absolute;top:8px;left:50%;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:var(--mut);opacity:.5}
 #sheet::backdrop{opacity:var(--bd,1)}#sheet.zieh,#sheet.los{animation:none;will-change:transform}#sheet.los{transition:transform .2s ease-out;pointer-events:none}#sheet.los::backdrop{transition:opacity .2s}
 .meal li .kz{flex:none;white-space:nowrap;font-size:14px;color:var(--mut)}.meal li .kz .num{color:var(--ink)}
-.meal li{position:relative;isolation:isolate}.meal li::after{content:"";position:absolute;z-index:-1;inset:7px 34px 7px -6px;border-radius:8px;background:#2fdc7a59;opacity:0;pointer-events:none}
+.fertigok{display:inline-block;width:20px;height:20px;margin:-3px -27px -4px 7px;vertical-align:middle;border-radius:50%;background:#1fa85a;animation:fertigok 1.9s both}.fertigok svg{display:block;width:20px;height:20px;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+@keyframes fertigok{0%,10%{transform:scale(0);opacity:0}22%{transform:scale(1.25);opacity:1}30%,82%{transform:none;opacity:1}100%{transform:none;opacity:0}}
+@media(prefers-reduced-motion:reduce){.fertigok{animation:none}}
