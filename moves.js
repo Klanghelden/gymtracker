@@ -104,7 +104,7 @@ const MV = (() => {
   return { draw, run, len: n => MOVES[n].len };
 })();
 // Bewegtes Bild, wenn es eines gibt, sonst das Standbild
-const exMove = name => { if (!MOVES[name]) return exIcon(name); setTimeout(MV.run); return `<svg class="exi mv ${FEM.on ? 'frau' : ''}" data-mv="${name}" viewBox="${MOVES[name].vb || '-7 -15 78 78'}" role="img" aria-label="${name} in Bewegung">${MV.draw(name, 0)}</svg>`; };
+const exMove = name => { if (!MOVES[name]) return exIcon(name); setTimeout(MV.run); return `<svg class="exi mv ${FEM.cls}" data-mv="${name}" viewBox="${MOVES[name].vb || '-7 -15 78 78'}" role="img" aria-label="${name} in Bewegung">${MV.draw(name, 0)}</svg>`; };
 
 // ---------- Kurze Anleitungen ----------
 // Übung | Kurzfassung für den Kurs | Schritte, getrennt mit ; | leichtere Variante oder Tipp

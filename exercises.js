@@ -390,9 +390,9 @@ const EXBY = Object.fromEntries(EXERCISES.map(e => [e.n, e]));
 
 // ---------- Figur ----------
 // Zeichnet aus den Gelenkpunkten einen Menschen: Kopf mit Haaren, Trägershirt, Shorts, Schuhe. Der Zielmuskel ist farbig.
-// FEM.on schaltet auf den weiblichen Körper um: schmalere Schultern und Taille, breitere Hüfte, Pferdeschwanz, Top und Leggings.
-const FEM = { on: false };
-const alsFigur = (w, fn) => { const o = FEM.on; FEM.on = w; try { return fn(); } finally { FEM.on = o; } };
+// Figur: m männlich, w weiblich (schmalere Schultern und Taille, breitere Hüfte, Pferdeschwanz, Top und Leggings), d divers (Körper dazwischen, halblanges Haar)
+const FEM = { k: 'm', get on() { return this.k === 'w'; }, get d() { return this.k === 'd'; }, get cls() { return { w: 'frau', d: 'divers' }[this.k] || ''; } };
+const alsFigur = (k, fn) => { const o = FEM.k; FEM.k = k; try { return fn(); } finally { FEM.k = o; } };
 const FIG = (() => {
   const f = v => Math.round(v * 10) / 10, len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) || 1;
   // Weiche geschlossene Linie durch alle Punkte
@@ -404,12 +404,12 @@ const FIG = (() => {
   // Breite des weiblichen Körpers im Vergleich zum männlichen, je nach Höhe: [Anteil vom Hals zur Hüfte, Faktor]
   const lin = (K, t) => { if (t <= K[0][0]) return K[0][1]; for (let i = 1; i < K.length; i++) if (t <= K[i][0]) { const [a, x] = K[i - 1], [b, y] = K[i]; return x + (y - x) * (t - a) / (b - a); } return K.at(-1)[1]; };
   const KV = [[0, .9], [.14, .84], [.34, .88], [.55, .8], [.72, .88], [.95, 1.1], [1.15, 1.08]], KF = [[0, .85], [.12, .95], [.3, 1.12], [.44, 1], [.6, .74], [.8, .84], [1, .95]], KB = [[0, .85], [.3, .84], [.6, .82], [.8, 1], [1, 1.14], [1.16, 1.08]];
-  const kv = t => FEM.on ? lin(KV, t) : 1, ks = (t, x) => FEM.on ? lin(x < 0 ? KB : KF, t) : 1, kA = () => FEM.on ? .82 : 1, kS = () => FEM.on ? .88 : 1;
+  const fx = (w, d = (1 + w) / 2) => FEM.on ? w : FEM.d ? d : 1, kv = t => fx(lin(KV, t)), ks = (t, x) => fx(lin(x < 0 ? KB : KF, t)), kA = () => fx(.82), kS = () => fx(.88);
   const zopf = (a, d, l) => { const n = [-d[1], d[0]], q = (t, w) => [a[0] + d[0] * l * t + n[0] * w, a[1] + d[1] * l * t + n[1] * w]; return P('ha', blob([q(-.05, .8), q(.3, 1.7), q(.7, 1.5), q(1, .2), q(.75, -1.2), q(.3, -1.5), q(-.05, -.8)])); };
   const UA = [[-.06, 2, 2], [.12, 3.1, 3.1], [.42, 3.1, 3], [.8, 2.2, 2.5], [1, 1.9, 2]], FA = [[0, 1.9, 1.9], [.28, 2.4, 2.3], [.7, 1.7, 1.6], [1, 1.3, 1.3]];
   const TH = [[-.06, 3.2, 3.4], [.1, 4.2, 4.6], [.4, 4.1, 4.2], [.8, 2.9, 3], [1, 2.6, 2.6]], SH = [[0, 2.5, 2.4], [.3, 2.4, 3.5], [.7, 1.8, 2.2], [1, 1.5, 1.6]];
   const P = (c, d) => `<path class="${c}" d="${d}"/>`, pts = q => q.reduce((a, v, i) => (i % 2 ? a[a.length - 1].push(v) : a.push([v]), a), []);
-  const arm = (q, z, far) => { const [a, b, c] = pts(q), L = len(b, c), k = kA(); return P(far ? 'sk far' : 'sk', part(a, b, z, UA, k) + disc(...b, 1.9 * k, z) + part(b, c, z, FA, k) + disc(c[0] + (c[0] - b[0]) / L * .9, c[1] + (c[1] - b[1]) / L * .9, FEM.on ? 1.65 : 1.9, z)); };
+  const arm = (q, z, far) => { const [a, b, c] = pts(q), L = len(b, c), k = kA(); return P(far ? 'sk far' : 'sk', part(a, b, z, UA, k) + disc(...b, 1.9 * k, z) + part(b, c, z, FA, k) + disc(c[0] + (c[0] - b[0]) / L * .9, c[1] + (c[1] - b[1]) / L * .9, 1.9 * fx(.87), z)); };
   const leg = (q, z, far, v, hip = '') => {
     const [a, b, c, d] = pts(q); let shoe;
     if (v) shoe = blob([[c[0] - 1.7, c[1] - .8], [c[0] + 1.7, c[1] - .8], [c[0] + 2.1 + z * .8, c[1] + 2.4], [c[0] - 2.1 + z * .8, c[1] + 2.4]]);
@@ -427,16 +427,19 @@ const FIG = (() => {
     const L = len(h, n), U = [(h[0] - n[0]) / L, (h[1] - n[1]) / L], F = [-U[1] * z, U[0] * z], m = ([x, y]) => [h[0] + F[0] * x + U[0] * y, h[1] + F[1] * x + U[1] * y];
     let tail = '';
     if (FEM.on) { const back = [-F[0], -F[1]], lie = Math.max(0, back[1]), d = [0, 1].map(i => back[i] * .55 + U[i] * .95 * (2 * lie - 1) + (i ? .35 * (1 - lie) : 0)), l = Math.hypot(...d) || 1; tail = zopf(m([-3.9, 2.4]), d.map(v => v / l), 9.5); }
+    if (FEM.d) tail = P('ha', blob([[1.5, 5], [-2.4, 5.4], [-5, 2.8], [-5.6, -.6], [-5.4, -4], [-3.8, -5], [-2, -3.2], [-1, 0]].map(m)));
     return tail + P('sk', blob([[-2.4, -3], [-4, -.3], [-3.8, 2.4], [-1.5, 4.4], [1.5, 4.4], [3.4, 2.9], [3.7, .9], [4.8, -.7], [3.7, -1.4], [3.7, -2.9], [2.4, -4.3], [0, -3.7]].map(m))) + P('ha', blob([[-2.8, -2.5], [-4.6, 0], [-4.4, 3], [-1.8, 5.4], [1.9, 5.5], [4.1, 3.6], [2.6, 3], [.4, 2.6], [-.2, .9], [-1.3, .5], [-1.6, -1.5]].map(m))) + P('ha', disc(...m([2.6, .5]), .55)) + P('ln', `M${m([-.4, .2]).map(f).join(' ')}L${m([-.7, -1.2]).map(f).join(' ')}`);
   };
-  const front = (h, back) => { const w = FEM.on, m = ([x, y]) => [h[0] + x, h[1] + y], S = a => blob([...a, ...[...a].reverse().map(([x, y]) => [-x, y])].map(m)); return (w && !back ? P('ha', blob([[2.4, -3], [4.6, -1], [5.1, 3], [5.4, 6.5], [4.2, 9.6], [3.1, 6.5], [2.6, 3]].map(m))) : '') + P('sk', disc(h[0] - 3.9, h[1] + .4, 1) + disc(h[0] + 3.9, h[1] + .4, 1) + S([[1.6, -4.6], [3.7, -2.2], [3.7, 1], [2.7, 3.6], [1, 4.7]])) + (back ? P('ha', S([[1.8, -5.3], [4.2, -2.4], [3.9, .8], [2.6, 2.7]])) + (w ? zopf([h[0], h[1] - .5], [0, 1], 10.5) : '') : P('ha', S(w ? [[1.9, -5.5], [4.3, -2.8], [4.2, 1], [3.3, -.6], [1.6, -2.9]] : [[1.9, -5.4], [4.2, -2.8], [3.9, -.5], [3.1, -2], [1.2, -2.6]])) + P('ha', disc(h[0] - 1.5, h[1] + .1, .55) + disc(h[0] + 1.5, h[1] + .1, .55)) + P('ln', `M${h[0] - 1.1} ${h[1] + 2.4}Q${h[0]} ${h[1] + 3.1} ${h[0] + 1.1} ${h[1] + 2.4}`)); };
-  return { f, blob, disc, ax, part, P, pts, arm, leg, face, front, UA, len, kv, ks, kA, kS };
+  const front = (h, back) => { const w = FEM.on, m = ([x, y]) => [h[0] + x, h[1] + y], S = a => blob([...a, ...[...a].reverse().map(([x, y]) => [-x, y])].map(m)); return (FEM.d && !back ? P('ha', S([[2, -5.2], [4.8, -2.4], [5.4, 1.4], [5.2, 4.4], [3.4, 5]])) : '') + (w && !back ? P('ha', blob([[2.4, -3], [4.6, -1], [5.1, 3], [5.4, 6.5], [4.2, 9.6], [3.1, 6.5], [2.6, 3]].map(m))) : '') + P('sk', disc(h[0] - 3.9, h[1] + .4, 1) + disc(h[0] + 3.9, h[1] + .4, 1) + S([[1.6, -4.6], [3.7, -2.2], [3.7, 1], [2.7, 3.6], [1, 4.7]])) + (back ? P('ha', S(FEM.d ? [[1.9, -5.4], [4.7, -2.4], [5.2, 1.4], [4.9, 4.4], [2.6, 5]] : [[1.8, -5.3], [4.2, -2.4], [3.9, .8], [2.6, 2.7]])) + (w ? zopf([h[0], h[1] - .5], [0, 1], 10.5) : '') : P('ha', S(w ? [[1.9, -5.5], [4.3, -2.8], [4.2, 1], [3.3, -.6], [1.6, -2.9]] : FEM.d ? [[1.9, -5.5], [4.4, -2.8], [4.5, .6], [3.4, -1.2], [1.2, -2.2]] : [[1.9, -5.4], [4.2, -2.8], [3.9, -.5], [3.1, -2], [1.2, -2.6]])) + P('ha', disc(h[0] - 1.5, h[1] + .1, .55) + disc(h[0] + 1.5, h[1] + .1, .55)) + P('ln', `M${h[0] - 1.1} ${h[1] + 2.4}Q${h[0]} ${h[1] + 3.1} ${h[0] + 1.1} ${h[1] + 2.4}`)); };
+  return { f, blob, disc, ax, part, P, pts, arm, leg, face, front, UA, len, kv, ks, kA, kS, fx };
 })();
 const ICONS = {};
-const exIcon = name => ICONS[(FEM.on ? 'w:' : '') + name] ||= (e => `<svg class="exi ${FEM.on ? 'frau' : ''}" viewBox="0 0 64 64" aria-hidden="true">${figure(POSE[e.k], e)}</svg>`)(EXBY[name] || SPORTBY[name] || { k: 'none' });
+const exIcon = name => ICONS[FEM.k + name] ||= (e => `<svg class="exi ${FEM.cls}" viewBox="0 0 64 64" aria-hidden="true">${figure(POSE[e.k], e)}</svg>`)(EXBY[name] || SPORTBY[name] || { k: 'none' });
+// Steht einfach da, für die Auswahl der Figur
+const standBild = () => `<svg class="exi ${FEM.cls}" viewBox="16 3 32 60" aria-hidden="true">${figure({ v: 1, h: [32, 12], n: [32, 21], p: [32, 37], a: [[41, 31, 42.5, 40.5]], l: [[36.8, 48, 37.4, 58.5]] }, {})}</svg>`;
 // Zeichnet eine Haltung, für die Standbilder hier und für die Bewegungen in moves.js
 function figure(o, e) {
-  const { blob, disc, ax, part, P, pts, arm, leg, face, front, kv, ks, kA, kS } = FIG, sw = FEM.on ? 6 : 7, ka = kA(), kt = FEM.on ? .95 : 1, kw = kS(), m = e.m, v = o.v, z = o.s || 1;
+  const { blob, disc, ax, part, P, pts, arm, leg, face, front, kv, ks, kA, kS, fx } = FIG, sw = FEM.on ? 6 : FEM.d ? 6.5 : 7, sk = fx(.8), ka = kA(), kt = fx(.95), kw = kS(), m = e.m, v = o.v, z = o.s || 1;
   const mir = q => q.map((x, i) => i % 2 ? x : 64 - x), shift = (q, x, y) => q.map((c, i) => c + (i % 2 ? y : x));
   const W = e.w === '-' ? [] : e.w === 'B' ? [['B', 42]] : (o.w || []).map(x => e.w === 'd' && x[0] === 'p' ? ['d', x[1], x[2]] : x);
   let out = o.x0 || '';
@@ -453,7 +456,7 @@ function figure(o, e) {
       const arms = A.map((q, i) => arm(q, zs[i])).join('');
       G.forEach((q, i) => out += leg(q, zs[i], 0, 1));
       if (up[0]) out += arms;
-      out += P('sk', part([X, y + 3], [h[0], h[1]], 1, [[0, 2.6, 2.6], [.3, 2.2, 2.2], [1, 2, 2]], FEM.on ? .8 : 1) + sy([[2.4, -1.6], [5.6, -.2], [7.6, 1.2], [6, 5]]));
+      out += P('sk', part([X, y + 3], [h[0], h[1]], 1, [[0, 2.6, 2.6], [.3, 2.2, 2.2], [1, 2, 2]], sk) + sy([[2.4, -1.6], [5.6, -.2], [7.6, 1.2], [6, 5]]));
       out += P('sr hip', sy([[4.7, w * .72], [5.6, w * .9], [7, w + 1.6], [4, w + 3.6], [.6, w + 3]])) + P('ts', sy([[2.6, .6], [4.6, -.4], [5.4, 2.6], [6.7, 5.4], [5.6, w * .5], [4.8, w * .72], [5.3, w * .9]].concat([[2, w * .93]])));
       const duo = pt => M(blob(pt.map(([x, t]) => [X + x * kv(t / w), y + t]))) + M(blob(pt.map(([x, t]) => [X - x * kv(t / w), y + t])));
       if (m === 'br') out += duo([[.5, 2.4], [3.4, 1.8], [6, 3], [5.8, 5.6], [3.2, 7], [.6, 6]]);
@@ -469,7 +472,7 @@ function figure(o, e) {
     } else {
       const A = o.a.map(q => [...n, ...q]), G = o.l.map(q => [...p, ...q]), sp = ax(n, p, z), at = (t, x) => sp(t, x - (o.q || 0) * Math.max(0, 4 * t * (1 - t))), T = a => blob(a.map(([t, x]) => at(t, x * ks(t, x))));
       out += arm(A[1] ? [n[0] + 1, n[1], ...A[1].slice(2)] : shift(A[0], 2, -.8), z, 1) + leg(G[1] || shift(G[0], 2.4, -.8), z, 1);
-      out += P('sk', part(at(.06, -.3), h, z, [[0, 3, 3], [.35, 2.2, 2.2], [1, 2, 2]], FEM.on ? .8 : 1));
+      out += P('sk', part(at(.06, -.3), h, z, [[0, 3, 3], [.35, 2.2, 2.2], [1, 2, 2]], sk));
       out += face(h, n, z) + P('ts', T([[-.09, 1], [.04, 3.2], [.25, 4.7], [.48, 3.9], [.75, 3.4], [1, 3.4], [1.06, 0], [1, -4], [.8, -3.6], [.6, -2.9], [.36, -3.9], [.12, -3.9], [-.06, -2.2]]));
       out += leg(G[0], z, 0, 0, T([[.84, 3.5], [1.05, 3.8], [1.16, 0], [1.1, -4.4], [.96, -5], [.82, -3.8]]));
       if (m === 'br' || e.k === 'push' && m === 'gz') out += M(T([[.06, 2.4], [.12, 4], [.27, 4.8], [.44, 4], [.42, 1.2], [.2, .4]]));
