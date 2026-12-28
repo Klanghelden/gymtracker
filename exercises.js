@@ -419,15 +419,24 @@ const FIG = (() => {
   // Achsen eines Körperteils von a nach b: Punkt bei Anteil t mit Abstand o nach vorn
   const ax = (a, b, z) => { const L = len(a, b), F = [-(a[1] - b[1]) / L * z, (a[0] - b[0]) / L * z]; return (t, o) => [a[0] + (b[0] - a[0]) * t + F[0] * o, a[1] + (b[1] - a[1]) * t + F[1] * o]; };
   const part = (a, b, z, rows, k = 1) => { const at = ax(a, b, z); return blob([...rows.map(r => at(r[0], r[1] * k)), ...[...rows].reverse().map(r => at(r[0], -r[2] * k))]); };
+  // Arm- oder Beinstück: am Gelenk laufen die Kanten gerade aus, damit es keinen Knick gibt. ga/ge: Gelenk am Anfang/Ende
+  const glied = (a, b, z, rows, k = 1, ga = 1, ge = 1) => {
+    const at = ax(a, b, z), n = rows.length, Q = [...rows.map(r => at(r[0], r[1] * k)), ...[...rows].reverse().map(r => at(r[0], -r[2] * k))], N = 2 * n, q = i => Q[(i + N) % N];
+    const E = i => (i === 0 || i === N - 1) ? ga : (i === n - 1 || i === n) ? ge : 0, vor = i => i === 0 || i === n;
+    const tan = i => E(i) ? (vor(i) ? [q(i + 1)[0] - q(i)[0], q(i + 1)[1] - q(i)[1]] : [q(i)[0] - q(i - 1)[0], q(i)[1] - q(i - 1)[1]]).map(v => v / 3) : [(q(i + 1)[0] - q(i - 1)[0]) / 6, (q(i + 1)[1] - q(i - 1)[1]) / 6];
+    return `M${f(Q[0][0])} ${f(Q[0][1])}` + Q.map((p, i) => { const c = q(i + 1), j = (i + 1) % N; if (i === n - 1 && ge || i === N - 1 && ga) return `L${f(c[0])} ${f(c[1])}`; const u = tan(i), v = tan(j); return `C${f(p[0] + u[0])} ${f(p[1] + u[1])} ${f(c[0] - v[0])} ${f(c[1] - v[1])} ${f(c[0])} ${f(c[1])}`; }).join('') + 'Z';
+  };
   // Breite des weiblichen Körpers im Vergleich zum männlichen, je nach Höhe: [Anteil vom Hals zur Hüfte, Faktor]
   const lin = (K, t) => { if (t <= K[0][0]) return K[0][1]; for (let i = 1; i < K.length; i++) if (t <= K[i][0]) { const [a, x] = K[i - 1], [b, y] = K[i]; return x + (y - x) * (t - a) / (b - a); } return K.at(-1)[1]; };
   const KV = [[0, .9], [.14, .84], [.34, .88], [.55, .8], [.72, .88], [.95, 1.1], [1.15, 1.08]], KF = [[0, .85], [.12, .95], [.3, 1.12], [.44, 1], [.6, .74], [.8, .84], [1, .95]], KB = [[0, .85], [.3, .84], [.6, .82], [.8, 1], [1, 1.14], [1.16, 1.08]];
-  const fx = (w, d = (1 + w) / 2) => FEM.on ? w : FEM.d ? d : 1, kv = t => fx(lin(KV, t)), ks = (t, x) => fx(lin(x < 0 ? KB : KF, t)), kA = () => fx(.82), kS = () => fx(.88);
+  const fx = (w, d = (1 + w) / 2) => FEM.on ? w : FEM.d ? d : 1, kv = t => fx(lin(KV, t)), ks = (t, x) => fx(lin(x < 0 ? KB : KF, t)), kA = () => FEM.on ? .8 : FEM.d ? .87 : .94, kS = () => fx(.88);
   const zopf = (a, d, l) => { const n = [-d[1], d[0]], q = (t, w) => [a[0] + d[0] * l * t + n[0] * w, a[1] + d[1] * l * t + n[1] * w]; return P('ha', blob([q(-.05, .8), q(.3, 1.7), q(.7, 1.5), q(1, .2), q(.75, -1.2), q(.3, -1.5), q(-.05, -.8)])); };
-  const UA = [[-.06, 2, 2], [.12, 3.1, 3.1], [.42, 3.1, 3], [.8, 2.2, 2.5], [1, 1.9, 2]], FA = [[0, 1.9, 1.9], [.28, 2.4, 2.3], [.7, 1.7, 1.6], [1, 1.3, 1.3]];
-  const TH = [[-.06, 3.2, 3.4], [.1, 4.2, 4.6], [.4, 4.1, 4.2], [.8, 2.9, 3], [1, 2.6, 2.6]], SH = [[0, 2.5, 2.4], [.3, 2.4, 3.5], [.7, 1.8, 2.2], [1, 1.5, 1.6]];
+  const UA = [[-.06, 2, 2], [.12, 3.1, 3.1], [.42, 3.1, 3], [.8, 2.2, 2.3], [1, 1.95, 1.95]], FA = [[0, 1.95, 1.95], [.28, 2.4, 2.3], [.7, 1.7, 1.6], [1, 1.3, 1.3]];
+  const TH = [[-.06, 3.2, 3.4], [.1, 4.2, 4.6], [.4, 4.1, 4.2], [.8, 2.9, 2.9], [1, 2.5, 2.5]], SH = [[0, 2.5, 2.5], [.3, 2.3, 3.3], [.7, 1.7, 2.1], [1, 1.5, 1.6]];
+  // Von vorn sind die Beine schmaler und auf beiden Seiten ähnlich
+  const THv = [[-.06, 3, 3], [.12, 3.8, 3.6], [.42, 3.5, 3.2], [.8, 2.6, 2.4], [1, 2.25, 2.25]], SHv = [[0, 2.25, 2.25], [.3, 2.55, 2.35], [.7, 1.75, 1.7], [1, 1.4, 1.4]];
   const P = (c, d) => `<path class="${c}" d="${d}"/>`, pts = q => q.reduce((a, v, i) => (i % 2 ? a[a.length - 1].push(v) : a.push([v]), a), []);
-  const arm = (q, z, far) => { const [a, b, c] = pts(q), L = len(b, c), k = kA(); return P(far ? 'sk far' : 'sk', part(a, b, z, UA, k) + disc(...b, 1.9 * k, z) + part(b, c, z, FA, k) + disc(c[0] + (c[0] - b[0]) / L * .9, c[1] + (c[1] - b[1]) / L * .9, 1.9 * fx(.87), z)); };
+  const arm = (q, z, far) => { const [a, b, c] = pts(q), L = len(b, c), k = kA(); return P(far ? 'sk far' : 'sk', glied(a, b, z, UA, k, 0) + disc(...b, 1.95 * k, z) + glied(b, c, z, FA, k) + disc(c[0] + (c[0] - b[0]) / L * .9, c[1] + (c[1] - b[1]) / L * .9, 1.9 * fx(.87), z)); };
   const leg = (q, z, far, v, hip = '') => {
     const [a, b, c, d] = pts(q); let shoe;
     if (v) shoe = blob([[c[0] - 1.7, c[1] - .8], [c[0] + 1.7, c[1] - .8], [c[0] + 2.1 + z * .8, c[1] + 2.4], [c[0] - 2.1 + z * .8, c[1] + 2.4]]);
@@ -436,10 +445,10 @@ const FIG = (() => {
       shoe = blob([[-1.9, -1.6], [1.5, -1.7], [3.3, -.4], [5.6, .5], [5.7, 2], [1.5, 2.1], [-2.3, 2.1], [-2.5, .3]].map(([x, y]) => [c[0] + X[0] * x + Y[0] * y, c[1] + X[1] * x + Y[1] * y]));
     }
     if (FEM.on) { // Leggings bis über die Wade
-      const TW = v ? [[-.06, 3, 3], [.12, 3.7, 3.5], [.4, 3.3, 3], [.8, 2.2, 2.1], [1, 1.9, 1.9]] : [[-.06, 3.3, 3.7], [.1, 4.2, 4.7], [.4, 3.7, 3.9], [.8, 2.4, 2.5], [1, 2.1, 2.1]], kn = v ? 1.85 : 2.05;
-      return P(far ? 'sk far' : 'sk', part(b, c, z, [[.7, 1.2, 1.3], [.85, 1.3, 1.4], [1, 1.25, 1.35]])) + P(far ? 'so far' : 'so', shoe) + P(far ? 'sr far' : 'sr', hip + part(a, b, z, TW) + disc(...b, kn, z) + part(b, c, z, v ? [[0, 1.9, 1.8], [.3, 2.2, 2.2], [.6, 1.7, 1.7], [.82, 1.35, 1.35]] : [[0, 2.1, 2], [.3, 2, 3], [.6, 1.65, 2.1], [.82, 1.45, 1.55]]));
+      const TW = v ? [[-.06, 3, 3], [.12, 3.7, 3.5], [.4, 3.3, 3], [.8, 2.15, 2.05], [1, 1.85, 1.85]] : [[-.06, 3.3, 3.7], [.1, 4.2, 4.7], [.4, 3.7, 3.9], [.8, 2.4, 2.45], [1, 2.05, 2.05]], kn = v ? 1.85 : 2.05;
+      return P(far ? 'sk far' : 'sk', part(b, c, z, [[.7, 1.2, 1.3], [.85, 1.3, 1.4], [1, 1.25, 1.35]])) + P(far ? 'so far' : 'so', shoe) + P(far ? 'sr far' : 'sr', hip + glied(a, b, z, TW, 1, 0) + disc(...b, kn, z) + glied(b, c, z, v ? [[0, 1.85, 1.85], [.3, 2.15, 2.1], [.6, 1.7, 1.7], [.82, 1.35, 1.35]] : [[0, 2.05, 2.05], [.3, 1.95, 2.85], [.6, 1.65, 2.1], [.82, 1.45, 1.55]]));
     }
-    return P(far ? 'sk far' : 'sk', part(a, b, z, TH) + disc(...b, 2.5, z) + part(b, c, z, SH)) + P(far ? 'so far' : 'so', shoe) + P(far ? 'sr far' : 'sr', hip + part(a, b, z, [[-.08, 3.4, 3.8], [.1, 4.6, 4.9], [.35, 4.6, 4.7], [.6, 4.1, 4.2]]));
+    return P(far ? 'sk far' : 'sk', glied(a, b, z, v ? THv : TH, 1, 0) + disc(...b, v ? 2.25 : 2.5, z) + glied(b, c, z, v ? SHv : SH)) + P(far ? 'so far' : 'so', shoe) + P(far ? 'sr far' : 'sr', hip + glied(a, b, z, v ? [[-.08, 3.2, 3.2], [.12, 4.1, 3.9], [.35, 4.1, 3.8], [.6, 3.9, 3.6]] : [[-.08, 3.4, 3.8], [.1, 4.6, 4.9], [.35, 4.6, 4.7], [.6, 4.1, 4.2]], 1, 0));
   };
   const face = (h, n, z) => {
     const L = len(h, n), U = [(h[0] - n[0]) / L, (h[1] - n[1]) / L], F = [-U[1] * z, U[0] * z], m = ([x, y]) => [h[0] + F[0] * x + U[0] * y, h[1] + F[1] * x + U[1] * y];
