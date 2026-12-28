@@ -508,15 +508,15 @@ function toast(msg, label, fn) {
 const field = (id, label, v = '', more = 'inputmode="decimal"') => `<label for="${id}">${label}<input id="${id}" value="${esc(v)}" autocomplete="off" ${more}></label>`;
 const head = t => `<div class="row"><h2>${t}</h2><button class="ico" data-a="close" aria-label="Schließen">×</button></div>`;
 const row = (a, v, ic, t, sub) => `<button class="pick rw" data-a="${a}" data-v="${esc(v)}">${ic}<span>${esc(t)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`;
-// Große Kachel mit Figur: c = Farbe, voll = ganz eingefärbt (eigener Plan), sonst nur getönt
-const big = (a, v, c, pic, t, sub = '', full = 0, x = '') => `<button class="big ${c} ${full ? 'full' : ''}" data-a="${a}" data-v="${esc(v)}" ${x ? `data-x="${x}"` : ''}><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}${pic}</button>`;
+// Große Kachel mit Figur, c = Farbe
+const big = (a, v, c, pic, t, sub = '', x = '') => `<button class="big ${c}" data-a="${a}" data-v="${esc(v)}" ${x ? `data-x="${x}"` : ''}><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}${pic}</button>`;
 const OTAB = { hiit: 'HIIT', kraft: 'Kraft', mobil: 'Mobilität', sport: 'Sport' };
 let otab = 'hiit', lookY = 0;
 const short = n => { const t = n.replace(/^(HIIT|Mobilität) /, ''); return t[0].toUpperCase() + t.slice(1); };
 const dayPic = d => d.kind === 'sport' ? sIcon(d.sport) : exIcon(d.ex[0]?.n || 'Hampelmann');
 const daySub = d => d.kind === 'sport' ? `${d.min} Minuten` : timed(d) ? (m => `${m} ${m === 1 ? 'Minute' : 'Minuten'}`)(mins(d)) : `${d.ex.length} ${d.ex.length === 1 ? 'Übung' : 'Übungen'}`;
 function quickTiles() {
-  if (otab === 'sport') { const l = [...new Set([...history().filter(w => w.kind === 'sport' && !isHK(w)).map(w => w.sport), 'Laufen', 'Radfahren', 'Schwimmen', 'Fußball', 'Tennis', 'Wandern', 'Yoga'])].filter(Boolean).slice(0, 7); return l.map(n => big('sport', n, 'g', sIcon(n), n, '', 0, 'log')).join('') + big('sports', 'log', 'w', sIcon('Basketball'), 'Mehr Sportarten'); }
+  if (otab === 'sport') { const l = [...new Set([...history().filter(w => w.kind === 'sport' && !isHK(w)).map(w => w.sport), 'Laufen', 'Radfahren', 'Schwimmen', 'Fußball', 'Tennis', 'Wandern', 'Yoga'])].filter(Boolean).slice(0, 7); return l.map((n, i) => big('sport', n, 'rbygrbg'[i], sIcon(n), n, '', 'log')).join('') + big('sports', 'log', 'w', sIcon('Basketball'), 'Mehr Sportarten'); }
   return QUICK[otab].map(([k, n]) => { const d = tDay(k); return big('look', k, col(d.color), exIcon(n), short(d.name), daySub(d)); }).join('') + (otab === 'hiit' ? big('course', '', 'w', sIcon(HK), 'Kurs im Gym', 'Nur Zeit eintragen') : '');
 }
 let lg = null;
@@ -544,7 +544,7 @@ const SH = {
   tpl: ({ i, back }) => { const s = SPLITS[i]; return head(tName(s)) + `<p class="mut">${s[1]}</p>${strip(tWeek(s))}<div class="tdl">${[...new Set(s[2].filter(Boolean))].map(tDay).map(d => `<details><summary><i class="kd ${col(d.color)}">${kIcon(d)}</i><b class="t">${esc(d.name)}</b><small>${d.ex.length} Übungen</small></summary><ul>${d.ex.map(e => `<li>${exIcon(e.n)}<span>${esc(e.n)}</span></li>`).join('')}</ul></details>`).join('')}</div><div class="pbot"><button class="btn wide" data-a="tuse" data-v="${i}">Diesen Plan nehmen</button>${back ? '<button class="btn two wide" data-a="sheet" data-v="splits">Zurück</button>' : ''}</div>`; },
   planname: m => head(m === 'new' ? 'Eigener Plan' : 'Plan umbenennen') + `<form data-f="planname" data-m="${esc(m)}">${field('p-name', 'Name', m === 'new' ? '' : S.plan.name, 'maxlength="60" placeholder="Zum Beispiel: Mein Plan 2027" required')}<button class="btn wide">${m === 'new' ? 'Plan anlegen' : 'Speichern'}</button></form>`,
   weekday: i => head(WDL[i]) + `<ul class="list">${[...S.plan.days, { id: '', name: 'Pause' }].map(d => `<li><button class="pick" data-a="setday" data-v="${esc(d.id)}" data-x="${i}" style="display:flex;gap:12px;align-items:center"><span class="dot ${d.id ? col(d.color) : ''}" ${d.id ? '' : 'style="visibility:hidden"'}></span>${esc(d.name)}${S.plan.week[i] === d.id ? '<small style="margin-left:auto">Aktuell</small>' : ''}</button></li>`).join('')}</ul>`,
-  other: () => { const now = planned(iso()); return head('Was trainierst du?') + `${S.plan?.days.length ? '<h3 class="lh1">Dein Plan</h3>' : ''}<div class="bigs">${(S.plan?.days || []).map(d => big('start', d.id, col(d.color), dayPic(d), d.name, now?.id === d.id ? 'Heute dran' : daySub(d), 1)).join('')}${big('start', '', 'w', exIcon('Kurzhantelcurls'), 'Freies Training', '', 1)}</div>
+  other: () => { const now = planned(iso()); return head('Was trainierst du?') + `${S.plan?.days.length ? '<h3 class="lh1">Dein Plan</h3>' : ''}<div class="bigs">${(S.plan?.days || []).map(d => big('start', d.id, col(d.color), dayPic(d), d.name, now?.id === d.id ? 'Heute dran' : daySub(d))).join('')}${big('start', '', 'w', exIcon('Kurzhantelcurls'), 'Freies Training')}</div>
 <h3 class="lh">Ohne Plan loslegen</h3><div class="otabs" role="group" aria-label="Art des Trainings">${Object.entries(OTAB).map(([k, t]) => `<button data-a="otab" data-v="${k}" aria-pressed="${k === otab}">${t}</button>`).join('')}</div><div class="bigs">${quickTiles()}</div>`; },
   look: k => { const d = tDay(k); return head(esc(d.name)) + `<p class="mut">${timed(d) ? `${daySub(d)}, ${rnd(d.rounds)}, ${d.work} Sekunden ${d.kind === 'mobil' ? 'halten' : 'Belastung'}` : daySub(d)}</p><ul class="lk">${d.ex.map(e => `<li>${exIcon(e.n)}<span>${esc(e.n)}</span>${timed(d) ? '' : `<small>${e.s} × ${esc(e.r)}</small>`}</li>`).join('')}</ul><div class="pbot"><button class="btn wide" data-a="quick" data-v="${k}">Training starten</button><button class="btn two wide" data-a="lookback">Zurück</button></div>`; },
   kind: () => head('Was für ein Tag?') + `<div class="bigs">${[['', 'r', 'Bankdrücken', 'Krafttraining', 'Mit Gewichten'], ['hiit', 'y', 'Skater Jumps', 'HIIT', 'Mit Timer'], ['mobil', 'g', 'Weltbeste Dehnung', 'Mobilität', 'Mit Timer'], ['kurs', 'b', HK, 'HIIT-Kurs', 'Im Gym'], ['sport', 'w', 'Fußball', 'Sport', '']].map(([k, c, i, t, x]) => big('newday', k, c, exIcon(i), t, x)).join('')}</div>`,
@@ -753,6 +753,14 @@ function clock() {
   if (l < -8) { rest = null; r.hidden = true; return; }
   $('#rt').textContent = l > 0 ? Math.floor(l / 60) + ':' + pad(l % 60) : 'Nächster Satz'; r.style.setProperty('--p', Math.max(0, l / rest.len * 100) + '%');
 }
+// Ton im Kurs: dreimal kurz vor jeder Übung, lang und hoch beim Start, zweimal tief bei der Pause. iOS erlaubt Ton erst nach einem Tippen
+const hiTon = () => S.settings.ton !== 0;
+function sound() { try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); if (audio.state !== 'running') audio.resume(); } catch {} }
+function tone(f, at = [0], len = .13) {
+  if (!hiTon()) return; sound();
+  try { at.forEach(t => { const o = audio.createOscillator(), g = audio.createGain(), a = audio.currentTime + t; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(.8, a + .01); g.gain.setValueAtTime(.8, a + len - .03); g.gain.linearRampToValueAtTime(0, a + len); o.connect(g).connect(audio.destination); o.start(a); o.stop(a + len + .01); }); } catch {}
+}
+const toneGo = () => tone(1320, [0], .55), tonePause = () => tone(440, [0, .26], .2), toneTick = () => tone(880);
 function beep(f = 880, at = [0, .25]) { try { at.forEach(t => { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = f; g.gain.value = .15; o.connect(g).connect(audio.destination); o.start(audio.currentTime + t); o.stop(audio.currentTime + t + .14); }); } catch {} }
 const mkEx = e => { const l = lastFor(e.n); const u = unit(e.r); return { n: e.n, r: e.r || '', b: !!e.b, ...(u ? { u } : {}), sets: [...Array(Math.max(1, Math.min(12, e.s || 3)))].map((_, j) => { const p = l[j] || l.at(-1); return { kg: p?.kg || 0, r: p?.r || (u ? parseInt(e.r) || 0 : 0), ok: false }; }) }; };
 
@@ -762,8 +770,10 @@ async function keepOn() { try { wake ||= await navigator.wakeLock.request('scree
 
 // ---------- Geführter Timer für HIIT und Mobilität ----------
 // act.hi: i = Schritt, end = Ende des Schritts als Uhrzeit (0 = angehalten), left = Rest in ms, ok = geschaffte Schritte
-const LBL = { prep: 'Mach dich bereit', work: { hiit: 'Los', mobil: 'Halten' }, rest: { hiit: 'Pause', mobil: 'Wechsel' } };
+const LBL = { prep: 'Mach dich bereit', work: { hiit: 'Übung', mobil: 'Dehnen' }, rest: 'Pause' };
 let hiBeep = 0;
+// Nach einer Unterbrechung den Ton beim nächsten Tippen wieder freigeben
+gym.addEventListener('click', () => { if (act?.hi && hiTon()) sound(); });
 function openHi() { gym.className = col(act.color); drawHi(); if (!gym.open) { gym.showModal(); gym.focus(); } clearInterval(tick); tick = setInterval(hiTick, 200); snap(); }
 function hiPause() { const h = act.hi; if (h.end) { h.left = Math.max(0, h.end - Date.now()); h.end = 0; } }
 function hiGo(i, from) { const st = steps(act), h = act.hi; h.i = Math.max(0, i); hiBeep = 0; if (h.i >= st.length) { h.end = 0; h.left = 0; saveAct(); A.finish(); return false; } h.left = st[h.i].len * 1000; if (h.end) h.end = (from || Date.now()) + h.left; return true; }
@@ -773,17 +783,20 @@ function hiTick() {
     if (st[h.i].t === 'work') h.ok[h.i] = 1;
     if (Date.now() - h.end > 60000) { hiGo(h.i + 1, 0); if (!act) return; hiPause(); h.left = st[h.i].len * 1000; break; } // Handy war lange gesperrt: anhalten
     if (!hiGo(h.i + 1, h.end)) return;
-    if (st[h.i].t === 'work') beep(988, [0, .16]); else beep(523, [0]);
+    if (st[h.i].t === 'work') toneGo(); else tonePause();
   }
-  if (h.i !== i) { saveAct(); return drawHi(); }
+  if (h.i !== i) { saveAct(); return drawHi(1); }
   const l = Math.ceil((h.end ? h.end - Date.now() : h.left) / 1000), t = $('#ht'); if (!t) return;
-  if (h.end && l <= 3 && l > 0 && hiBeep !== l) { hiBeep = l; beep(700, [0]); }
+  if (h.end && l <= 3 && l > 0 && st[h.i].t !== 'work') { // Letzte drei Sekunden vor der Übung: gelb und Piep, Piep, Piep
+    if (hiBeep !== l) { hiBeep = l; toneTick(); }
+    const b = $('.hi', gym), p = $('.hs', gym); if (!b.classList.contains('soon')) { b.classList.add('soon'); p.className = 'hs lg'; p.textContent = 'Gleich geht’s los'; }
+  }
   t.textContent = l >= 60 ? Math.floor(l / 60) + ':' + pad(l % 60) : l; $('#hb').style.width = (1 - l / st[h.i].len) * 100 + '%';
 }
-function drawHi() {
-  const h = act.hi, st = steps(act), s = st[h.i], e = act.ex[s.x], nx = st.slice(h.i + 1).find(x => x.t === 'work'), l = LBL[s.t];
-  gym.innerHTML = `<div class="hi ${s.t === 'work' ? 'work' : ''}">${gymTop(`<small>${esc(act.name)}</small><span>Runde ${s.r + 1} von ${act.rounds}</span>`, 'data-a="hiend"')}
-<p class="hs" role="status">${h.end ? l[act.kind] || l : 'Angehalten'}</p><div class="hp"><button data-a="how" data-v="${esc(e.n)}" aria-label="${esc(e.n)}: So geht’s">${exMove(e.n)}<span>So geht’s</span></button></div><h2>${s.t === 'work' ? '' : 'Gleich: '}${esc(e.n)}</h2>${HOW[e.n] ? `<p class="cue">${HOW[e.n].cue}</p>` : ''}<div class="num ht" id="ht"></div><div class="hbar"><b id="hb"></b></div><p class="hn">${s.t === 'work' ? (nx ? `Danach: ${esc(act.ex[nx.x].n)}` : 'Letztes Intervall') : `${act.work} Sekunden`}</p>
+function drawHi(neu) {
+  const h = act.hi, st = steps(act), s = st[h.i], e = act.ex[s.x], nx = st.slice(h.i + 1).find(x => x.t === 'work'), l = LBL[s.t], txt = h.end ? l[act.kind] || l : 'Angehalten', on = hiTon();
+  gym.innerHTML = `<div class="hi ${!h.end ? 'stop' : s.t === 'rest' ? 'pau' : s.t} ${neu ? 'neu' : ''} ${act.kind === 'mobil' ? 'sanft' : ''}">${gymTop(`<small>${esc(act.name)}</small><span>Runde ${s.r + 1} von ${act.rounds}</span>`, 'data-a="hiend"')}
+<p class="hs ${txt.length > 8 ? 'lg' : ''}" role="status">${txt}</p><div class="hp"><button data-a="how" data-v="${esc(e.n)}" aria-label="${esc(e.n)}: So geht’s">${exMove(e.n)}<span>So geht’s</span></button><button class="ton" data-a="ton" aria-pressed="${on}" aria-label="Ton"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path d="${on ? 'M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11' : 'M15.500 9.500l5 5M20.500 9.500l-5 5'}"/></svg></button></div><h2>${s.t === 'work' ? '' : 'Gleich: '}${esc(e.n)}</h2>${HOW[e.n] ? `<p class="cue">${HOW[e.n].cue}</p>` : ''}<div class="num ht" id="ht"></div><div class="hbar"><b id="hb"></b></div><p class="hn">${s.t === 'work' ? (nx ? `Danach: ${esc(act.ex[nx.x].n)}` : 'Letztes Intervall') : `Dann ${act.work} Sekunden ${act.kind === 'mobil' ? 'dehnen' : 'Übung'}`}</p>
 <div class="hc"><button data-a="hiback" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M18 5L9 12L18 19ZM6 5V19"/></svg></button><button class="go" data-a="hiplay" aria-label="${h.end ? 'Anhalten' : 'Weiter'}"><svg viewBox="0 0 24 24"><path d="${h.end ? 'M8 5V19M16 5V19' : 'M7 4L20 12L7 20Z'}"/></svg></button><button data-a="hinext" aria-label="Überspringen"><svg viewBox="0 0 24 24"><path d="M6 5L15 12L6 19ZM18 5V19"/></svg></button></div></div>`;
   hiTick();
 }
@@ -861,7 +874,8 @@ const A = {
   eff(k) { lg.eff = +k; redraw(); },
   estep(k, by) { ed[k] = Math.min(LIM[k][1], Math.max(LIM[k][0], ed[k] + +by)); redraw(); },
   quick(k) { A.start(k, { id: '', name: DAYS[k][0], color: DAYS[k][1], ex: unpack(k), ...DAYS[k][3] }); },
-  hiplay() { const h = act.hi; try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch {} keepOn(); if (h.end) hiPause(); else h.end = Date.now() + h.left; saveAct(); drawHi(); },
+  ton() { put('main', 'settings', { ...S.settings, ton: hiTon() ? 0 : 1 }); drawHi(); toast(hiTon() ? 'Ton ist an.' : 'Ton ist aus.'); if (hiTon()) toneTick(); },
+  hiplay() { const h = act.hi; sound(); keepOn(); if (h.end) hiPause(); else h.end = Date.now() + h.left; saveAct(); drawHi(); },
   hinext() { if (hiGo(act.hi.i + 1)) { saveAct(); drawHi(); } },
   hiback() { const h = act.hi, st = steps(act), gone = st[h.i].len * 1000 - (h.end ? h.end - Date.now() : h.left); let i = h.i; if (gone < 2000 || st[i].t !== 'work') { i--; while (i > 0 && st[i].t !== 'work') i--; } delete h.ok[i]; hiGo(i); saveAct(); drawHi(); },
   hiend() { hiPause(); drawHi(); openSheet('finish'); },
@@ -975,7 +989,7 @@ async function save(filename, data, msg) {
 function parseBackup(txt) {
   const j = JSON.parse(txt); if (j?.app !== 'gym-log') throw 0;
   const D = /^\d{4}-\d\d-\d\d$/, n = v => typeof v === 'number' && isFinite(v) ? v : 0, s = v => String(v ?? '').slice(0, 120), map = (o, ok, f) => Object.fromEntries(Object.entries(o || {}).filter(([k, v]) => v && ok(k, v)).map(([k, v]) => [k, f(v, k)]));
-  const st = j.settings || {}, settings = { kcal: n(st.kcal), protein: n(st.protein), ...(st.macro === 0 || st.macro === 1 ? { macro: st.macro, carbs: n(st.carbs), fat: n(st.fat) } : {}), goal: n(st.goal), rest: n(st.rest) || 120, time: /^\d\d:\d\d$/.test(st.time) ? st.time : '18:00', min: n(st.min) || 75, ...(st.name ? { name: s(st.name).slice(0, 30) } : {}), ...(Array.isArray(st.goals) ? { goals: st.goals.filter(k => GOALS[k]) } : {}), ...(st.onb ? { onb: 1 } : {}), ...(st.tage && typeof st.tage === 'object' ? { tage: Object.fromEntries(Object.entries(st.tage).filter(([k, v]) => D.test(k) && /^[01]{7}$/.test(v))) } : {}), ...(st.weeks && typeof st.weeks === 'object' ? { weeks: Object.fromEntries(Object.entries(st.weeks).filter(([k, v]) => D.test(k) && v >= 1 && v <= 7).map(([k, v]) => [k, Math.round(+v)])) } : {}) };
+  const st = j.settings || {}, settings = { kcal: n(st.kcal), protein: n(st.protein), ...(st.macro === 0 || st.macro === 1 ? { macro: st.macro, carbs: n(st.carbs), fat: n(st.fat) } : {}), goal: n(st.goal), rest: n(st.rest) || 120, ...(st.ton === 0 ? { ton: 0 } : {}), time: /^\d\d:\d\d$/.test(st.time) ? st.time : '18:00', min: n(st.min) || 75, ...(st.name ? { name: s(st.name).slice(0, 30) } : {}), ...(Array.isArray(st.goals) ? { goals: st.goals.filter(k => GOALS[k]) } : {}), ...(st.onb ? { onb: 1 } : {}), ...(st.tage && typeof st.tage === 'object' ? { tage: Object.fromEntries(Object.entries(st.tage).filter(([k, v]) => D.test(k) && /^[01]{7}$/.test(v))) } : {}), ...(st.weeks && typeof st.weeks === 'object' ? { weeks: Object.fromEntries(Object.entries(st.weeks).filter(([k, v]) => D.test(k) && v >= 1 && v <= 7).map(([k, v]) => [k, Math.round(+v)])) } : {}) };
   const lim = (v, [a, b], d) => Math.min(b, Math.max(a, Math.round(n(v)) || (v === 0 ? 0 : d)));
   const more = d => d.kind === 'sport' ? { kind: 'sport', sport: s(d.sport), min: lim(d.min, LIM.min, 60), ...(/^\d\d:\d\d$/.test(d.at) ? { at: d.at } : {}) } : timed(d) ? { kind: d.kind, work: lim(d.work, LIM.work, 40), rest: lim(d.rest, LIM.rest, 20), rounds: lim(d.rounds, LIM.rounds, 3) } : {};
   const plan = p => {
