@@ -221,24 +221,20 @@ const TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4L1
 function calendar() {
   const t = iso(), now = monday(t), month = cal.m || t.slice(0, 7), first = month + '-01', next = shift(first, 32).slice(0, 8) + '01', st = streak(), wk = Object.fromEntries(st.list.map(x => [x.m, x]));
   const used = [...Object.values(S.workouts).map(w => w.date), ...Object.keys(S.food), ...Object.keys(S.weights)].sort()[0] || t, by = {}; history().forEach(w => (by[w.date] ||= []).push(w));
-  // geplant laut heutigem Plan, für frühere Wochen laut damaligem Plan
-  const plan = d => monday(d) >= now ? !!S.plan?.week[wd(d)] : planBits(monday(d))[wd(d)] === '1';
-  const state = d => by[d] ? 'done' : !plan(d) ? 'off' : d >= t ? 'todo' : d < used || wk[monday(d)]?.ok ? 'off' : 'miss';
-  const TXT = { done: 'Training geschafft', off: 'Pause', todo: 'Training geplant', miss: 'Training nicht gemacht' };
-  let h = '', nd = 0, nf = 0;
-  for (let m = monday(first); m < next; m = shift(m, 7)) {
-    for (let i = 0; i < 7; i++) {
-      const d = shift(m, i); if (d < first || d >= next) { h += '<i></i>'; continue; }
-      const s = state(d), f = items(d).length > 0; if (s === 'done') nd++; if (f) nf++;
-      h += `<button class="cd ${s} ${d === t ? 'now' : ''}" data-a="calday" data-v="${d}" aria-pressed="${cal.d === d}" aria-label="${day(d).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}: ${d > t && s === 'off' ? 'frei' : TXT[s]}${f ? ', Essen eingetragen' : ''}"><small>${+d.slice(8)}</small><b>${s === 'done' ? TICK : ''}</b><u class="${f ? 'f' : ''}"></u></button>`;
-    }
-    const x = wk[m]; h += `<span class="cw">${x?.ok ? BOLT.replaceAll('"bl"', `"bl${m}"`).replaceAll('#bl', `#bl${m}`) : ''}</span>`;
+  // geplant laut heutigem Plan, für frühere Wochen laut damaligem Plan. '' = unbekannt, dann wird der Tag nicht bewertet
+  const bit = d => monday(d) >= now ? (S.plan ? (S.plan.week[wd(d)] ? '1' : '0') : '') : planBits(monday(d))[wd(d)] || '';
+  // Nur zwei Ergebnisse: geschafft (trainiert, geplante Pause oder in derselben Woche nachgeholt) oder nicht geschafft
+  const state = d => by[d] ? 'train' : d > t || d < used || !bit(d) ? '' : bit(d) === '0' ? 'pause' : d === t ? '' : wk[monday(d)]?.ok ? 'later' : 'miss';
+  const good = s => s === 'train' || s === 'pause' || s === 'later', TXT = { pause: 'Geplante Pause, zählt als geschafft', later: 'Training in dieser Woche nachgeholt', miss: 'Training nicht gemacht' };
+  let h = '<i></i>'.repeat(wd(first)), nd = 0, nt = 0;
+  for (let d = first; d < next; d = shift(d, 1)) {
+    const s = state(d), g = good(s); if (g) nd++; if (s === 'train') nt++;
+    h += `<button class="cd ${g ? 'good' : s} ${d === t ? 'now' : ''}" data-a="calday" data-v="${d}" aria-pressed="${cal.d === d}" aria-label="${day(d).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}${g ? ': geschafft' : s === 'miss' ? ': nicht geschafft' : ''}"><b>${g ? TICK : +d.slice(8)}</b></button>`;
   }
-  const d = cal.d && cal.d.startsWith(month) ? cal.d : '', kc = d ? sum(d, 'kcal') : 0, s = d && state(d);
+  const d = cal.d && cal.d.startsWith(month) ? cal.d : '', kc = d ? sum(d, 'kcal') : 0, plan = d && d >= t && S.plan && byId(S.plan.week[wd(d)]);
   const oldest = used.slice(0, 7), nav = (v, off, l, p) => `<button class="ico" data-a="calnav" data-v="${v}" aria-label="${l}" ${off ? 'disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg></button>`;
-  return `<div class="cal"><div class="row">${nav(shift(first, -1).slice(0, 7), month <= oldest, 'Vorheriger Monat', 'M15 5l-7 7 7 7')}<h3>${day(first).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}</h3>${nav(next.slice(0, 7), month >= t.slice(0, 7), 'Nächster Monat', 'M9 5l7 7-7 7')}</div><div class="cg"><em>${WD.join('</em><em>')}</em><em></em>${h}</div>`
-    + (d ? `<p class="cinfo"><b>${nice(d)}</b><br>${by[d] ? by[d].map(w => `${esc(w.name)}, ${w.min} ${w.min === 1 ? 'Minute' : 'Minuten'}`).join('<br>') : d > t && s === 'off' ? 'Trainingsfrei' : s === 'todo' ? `Geplant: ${esc(byId(S.plan.week[wd(d)])?.name || 'Training')}` : TXT[s]}${kc ? `<br>${fmt(kc)} kcal eingetragen` : ''}</p>` : '')
-    + `<p class="csum">${nd} ${nd === 1 ? 'Trainingstag' : 'Trainingstage'} geschafft${nf ? `, an ${nf} ${nf === 1 ? 'Tag' : 'Tagen'} Essen eingetragen` : ''}</p><div class="cleg"><span class="cd done"><b>${TICK}</b>Geschafft</span><span class="cd todo"><b></b>Geplant</span><span class="cd miss"><b></b>Nicht gemacht</span><span class="cd off"><b></b>Pause</span><span class="cd"><u class="f"></u>Essen eingetragen</span><span class="cd cw">${BOLT.replaceAll('"bl"', '"blg"').replaceAll('#bl', '#blg')}Wochenziel</span></div></div>`;
+  return `<div class="cal"><div class="row">${nav(shift(first, -1).slice(0, 7), month <= oldest, 'Vorheriger Monat', 'M15 5l-7 7 7 7')}<h3>${day(first).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}</h3>${nav(next.slice(0, 7), month >= t.slice(0, 7), 'Nächster Monat', 'M9 5l7 7-7 7')}</div><div class="cg"><em>${WD.join('</em><em>')}</em>${h}</div>`
+    + (d ? `<p class="cinfo"><b>${nice(d)}</b><br>${by[d] ? by[d].map(w => `${esc(w.name)}, ${w.min} ${w.min === 1 ? 'Minute' : 'Minuten'}`).join('<br>') : TXT[state(d)] || (plan ? `Geplant: ${esc(plan.name)}` : d > t && S.plan ? 'Trainingsfrei' : 'Kein Training eingetragen')}${kc ? `<br>${fmt(kc)} kcal eingetragen` : ''}</p>` : `<p class="cinfo"><b>${nd} ${nd === 1 ? 'Tag' : 'Tage'} geschafft</b>, davon ${nt} mit Training</p>`) + '</div>';
 }
 // Eine Woche zählt, wenn alle geplanten Einheiten geschafft sind. Das Ziel wird je Woche gemerkt, ein neuer Plan ändert alte Wochen nicht.
 function streak() {
@@ -382,7 +378,7 @@ ${S.plan.days.length ? '' : '<section class="sec"><p class="empty">Dein Plan ist
     const lift = lp.map(x => { const e = x.ex.find(e => e.n === S.lift); return { d: x.date, v: bw ? Math.max(...e.sets.map(s => s.r)) : best(e.sets) }; });
     const st = streak();
     return `<div class="top"><h1>Verlauf</h1></div>
-<section class="sec"><h2>Deine Serie</h2><p><span class="num big">${st.cur}</span> ${st.cur === 1 ? 'Woche' : 'Wochen'} am Stück</p>${calendar()}<p class="mut" style="font-size:14px">Eine Woche zählt, wenn du alle geplanten Einheiten schaffst. Pausentage gehören dazu und unterbrechen nichts. Diese Woche: ${st.now.n} von ${soll()}${st.now.plus ? `, dazu ${st.now.plus} zusätzlich` : ''}.${st.max > st.cur ? ` Deine längste Serie: ${wochen(st.max)}.` : ''}</p></section>
+<section class="sec"><h2>Deine Serie</h2><p><span class="num big">${st.cur}</span> ${st.cur === 1 ? 'Woche' : 'Wochen'} am Stück</p>${calendar()}<p class="mut" style="font-size:14px">Grün heißt: trainiert oder geplante Pause. Eine Woche zählt für die Serie, wenn du alle geplanten Einheiten schaffst. Diese Woche: ${st.now.n} von ${soll()}${st.now.plus ? `, dazu ${st.now.plus} zusätzlich` : ''}.${st.max > st.cur ? ` Deine längste Serie: ${wochen(st.max)}.` : ''}</p></section>
 <section class="sec"><div class="row"><h2>Körpergewicht</h2>${ws.length ? `<button class="link" data-a="sheet" data-v="weights">Alle Werte</button>` : ''}</div>${ws.length > 1 ? chart('kg', ws.slice(-120).map(x => ({ d: x.date, v: x.kg })), w, { goal: num(S.settings.goal), unit: 'kg' }) + `<small>Rechts steht dein letzter Eintrag, ${nice(ws.at(-1).date).replace(/^(Heute|Gestern)$/, x => x.toLowerCase())}: ${fmt(ws.at(-1).kg, 1)} kg.</small>` : `<p class="empty">${ws.length ? 'Ab dem zweiten Eintrag siehst du hier deine Kurve.' : 'Trag dein Gewicht ein, am besten morgens nüchtern.'}</p>`}
 <button class="btn two wide" style="margin-top:14px" data-a="sheet" data-v="weight">Gewicht eintragen</button></section>
 <section class="sec"><h2>Kraft</h2>${names.length ? `<select id="lift" aria-label="Übung" style="margin-top:12px">${names.map(n => `<option ${n === S.lift ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>${lift.length > 1 ? chart('lift', lift, w, { unit: bw ? UN[lu] : 'kg' }) : `<p class="empty">Nach dem zweiten Training mit dieser Übung erscheint die Kurve. Bisher: ${fmt(lift[0].v, 1)} ${bw ? UN[lu] : 'kg'}.</p>`}<small>${lu ? 'Bester Wert in einem Satz.' : bw ? 'Meiste Wiederholungen in einem Satz.' : 'Geschätztes Maximalgewicht für eine Wiederholung, berechnet aus deinem besten Satz.'}</small>` : `<p class="empty">Nach deinem ersten Training siehst du hier, wie du stärker wirst.</p>`}</section>
