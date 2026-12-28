@@ -330,3 +330,4 @@ i.mp,.mc-p .bar b{background:var(--mp)}i.mc,.mc-c .bar b{background:var(--mk)}i.
 .fires .kachel{position:relative;overflow:visible}.fires .fnr{top:8px;right:8px;min-width:28px;height:28px;border-radius:14px;font-size:17px;line-height:28px;background:#fff}
 #sheet{overscroll-behavior:contain}#sheet::before,#sheet .ptop::before{content:"";position:absolute;top:8px;left:50%;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:var(--mut);opacity:.5}
 #sheet::backdrop{opacity:var(--bd,1)}#sheet.zieh,#sheet.los{animation:none;will-change:transform}#sheet.los{transition:transform .2s ease-out;pointer-events:none}#sheet.los::backdrop{transition:opacity .2s}
+.meal li .kz{flex:none;white-space:nowrap;font-size:14px;color:var(--mut)}.meal li .kz .num{color:var(--ink)}
