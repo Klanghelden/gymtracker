@@ -91,20 +91,210 @@ const MV = (() => {
     const A = [ik(n, o.a, U, F, -1), ik(n, o.b, U, F, -1)];
     return { n, p, h, a: A, l: [leg(o.f), leg(o.e)], g, w: m.kb ? [['d', A[0][2] + 1.5, A[0][3] + 2.5]] : 0 };
   }
-  const draw = (name, ms) => figure(pose(MOVES[name], ms), {});
+  const draw = (name, ms) => MOVES[name] ? figure(pose(MOVES[name], ms), {}) : GERAET.draw(name, ms);
   const calm = matchMedia('(prefers-reduced-motion:reduce)');
   let raf = 0, last = 0;
   // Zeichnet alle sichtbaren bewegten Bilder neu, bis zu 60-mal pro Sekunde, und hält an, wenn keines mehr da ist
   function loop(now) {
-    const l = document.querySelectorAll('svg[data-mv]'); if (!l.length || calm.matches) { raf = 0; return; }
+    const l = [...document.querySelectorAll('svg[data-mv]')].filter(s => s.getClientRects().length); if (!l.length || calm.matches) { raf = 0; return; }
     if (now - last > 12) { last = now; l.forEach(s => { s.innerHTML = draw(s.dataset.mv, now); }); }
     raf = requestAnimationFrame(loop);
   }
   const run = () => { if (!raf) raf = requestAnimationFrame(loop); };
   return { draw, run, len: n => MOVES[n].len };
 })();
+// ---------- Übungen mit Gewichten und an Geräten ----------
+// Bewegt das Standbild einer Übung zwischen mehreren Stellungen. Gewichte, Kabel und Polster hängen an Hand, Fuß, Knie, Hüfte oder Schulter und laufen mit.
+// s Stellungen: a Arme und l Beine wie im Standbild (0 = Fuß bleibt stehen), d Verschiebung des Körpers, p Hüfte, n Schulter, t Neigung des Oberkörpers in Grad, f/f2 Fuß
+// ms Dauer je Abschnitt: hin, halten, zurück, halten. pin Hände bleiben fest, lr Beine hängen mit, lin Arme verkürzen sich (Bewegung zum Betrachter), am woran Gewichte hängen
+const GERAET = (() => {
+  const R = Math.PI / 180, up = 'M4 60H60', bar = (x, y) => `M${64 - x} ${y}H${x}`, F = v => Math.round(v * 10) / 10;
+  const B = {
+    flat: { s: [{}, { a: [[27, 42, 24, 33]] }] },
+    inc: { s: [{}, { a: [[28, 37, 28, 27.5]] }] },
+    dec: { s: [{}, { a: [[27, 47, 24, 37.5]] }] },
+    floor: { s: [{}, { a: [[27, 52, 23.5, 42.5]] }] },
+    mpress: { s: [{ a: [[18, 31, 27.5, 28]] }, {}], g: o => `M14 18V47H30M22 47V58M${F(o.a[0][2] + 3)} 15V36` },
+    cfly: { s: [{ a: [[49, 23, 57, 17]] }, {}] },
+    crfly: { lin: 1, s: [{ a: [[41, 24, 35, 22]] }, {}], g: 'M60 5V59M4 5V59' },
+    dfly: { s: [{}, { a: [[43, 14, 35.5, 7]] }] },
+    deck: { s: [{ a: [[50, 22, 50, 11]] }, { a: [[39, 26, 37, 15]] }], g: o => { const x = o.a[0][0] + 4; return `M${F(x)} 8V26M${F(64 - x)} 8V26M24 45H40`; } },
+    dip: { pin: 1, lr: 1, s: [{ d: [0, -6.5] }, { d: [0, 1] }] },
+    over: { s: [{ a: [[27, 29, 27, 19]] }, {}] },
+    straight: { s: [{ a: [[35, 18, 43, 12]] }, { a: [[30, 30, 31, 39.5]] }] },
+    pull: { pin: 1, lr: 1, s: [{ d: [0, 1.5] }, { d: [0, -9.5] }], ms: [1000, 300, 1300, 350] },
+    down: { s: [{ a: [[45, 21, 47, 10]] }, { a: [[49, 38, 46, 27]] }], g: o => bar(54, F(o.a[0][3] - 1)) + 'M24 51H40', c: o => `M32 -3V${F(o.a[0][3] - 1)}` },
+    downn: { s: [{ a: [[43, 22, 37, 11]] }, { a: [[46, 38, 37, 30]] }], g: o => bar(39, F(o.a[0][3] - 1)) + 'M24 51H40', c: o => `M32 -3V${F(o.a[0][3] - 1)}` },
+    row: { s: [{ a: [[39, 34, 38, 44]] }, { a: [[28, 27, 34, 35]] }] },
+    crow: { s: [{ t: 16, a: [[37, 29, 46, 33]] }, { t: 0, a: [[14, 32, 26, 34]] }] },
+    drow: { s: [{ a: [[47, 37, 50, 45], [39, 36, 38, 46.5]] }, { a: [[47, 37, 50, 45], [31, 25, 34, 36]] }] },
+    srow: { s: [{}, { a: [[29, 25, 34, 33]] }] },
+    dead: { g: up, s: [{ p: [20.5, 37], n: [33, 25.5], a: [[33.5, 35.5, 33.5, 46.6]] }, { p: [21, 32], n: [34, 21], a: [[34, 31, 33, 42]] }, { p: [26, 27.8], n: [27.5, 10.8], a: [[29, 20.5, 31, 30.8]] }, { p: [21, 32], n: [34, 21], a: [[34, 31, 33, 42]] }], ms: [500, 0, 750, 400, 750, 0, 500, 350], vb: '-5 -8 74 74' },
+    hinge: { s: [{ p: [25.5, 28.2], n: [26.4, 10.8], a: [[28, 20.5, 29.5, 30.5]] }, { p: [20.5, 29.3], n: [36.5, 23.5], a: [[36, 33.5, 34, 43.5]] }], g: up, vb: '-5 -8 74 74', ms: [1300, 200, 1000, 300] },
+    morning: { am: 'n', s: [{ p: [25.5, 28.2], t: 3 }, { p: [20.5, 29.3], t: 74 }], g: up, vb: '-5 -8 74 74', ms: [1300, 200, 1000, 300] },
+    through: { s: [{ p: [21, 29.3], n: [37, 23.5], a: [[33, 32.5, 25, 38]] }, { p: [26, 28.2], n: [26.4, 10.8], a: [[27, 20.8, 31, 29.5]] }], g: 'M5 5V60H60', vb: '-5 -8 74 74' },
+    sumo: { s: [{ d: [0, 5] }, { d: [0, -4.6] }], g: up },
+    plie: { s: [{ d: [0, -4.4] }, { d: [0, 4] }], g: up },
+    hyper: { s: [{ t: 128 }, { t: 63 }] },
+    ohp: { s: [{ a: [[46, 38, 43.5, 27]] }, {}] },
+    dohp: { s: [{ a: [[48, 37, 47, 25]] }, {}] },
+    sdohp: { s: [{ a: [[48, 37, 47, 25]] }, {}] },
+    mohp: { s: [{ a: [[48, 37, 46, 26]] }, {}], g: o => { const y = F(o.a[0][3]); return `M57 5V59M7 5V59M57 ${y}H42M7 ${y}H22M24 51H40`; } },
+    lat: { s: [{ a: [[42.5, 30.5, 43.5, 40]] }, {}], ms: [900, 200, 1200, 250] },
+    clat: { s: [{ a: [[41, 31, 37, 40]] }, {}], ms: [900, 200, 1200, 250] },
+    front: { s: [{ a: [[29, 28, 31, 38]] }, {}], ms: [900, 200, 1200, 250] },
+    rear: { lin: 1, s: [{ a: [[41, 37, 40, 47]] }, {}], ms: [900, 200, 1200, 250] },
+    rdeck: { lin: 1, s: [{ a: [[42, 25, 36, 23]] }, {}], g: o => { const x = F(o.a[0][2] + 2); return `M${x} 13V29M${64 - x} 13V29M24 45H40`; } },
+    face: { lin: 1, s: [{ a: [[33, 18, 43, 14]] }, {}] },
+    shrug: { s: [{}, { n: [32, 17.2], h: [32, 10.4] }], ms: [600, 500, 800, 250] },
+    upr: { s: [{ a: [[42.5, 31, 39, 40]] }, {}] },
+    curl: { s: [{ a: [[28, 29, 31, 39.5]] }, { a: [[29, 29, 36.5, 21]] }] },
+    ccurl: { s: [{ a: [[24, 29, 27, 39.5]] }, { a: [[25, 29, 32.5, 21]] }] },
+    preach: { s: [{ a: [[36, 33, 45.5, 38]] }, { a: [[36, 33, 40, 23]] }] },
+    conc: { s: [{ a: [[34, 34, 37, 44.5]] }, { a: [[34, 34, 39, 24.5]] }] },
+    icurl: { s: [{ a: [[21, 35, 23, 45.5]] }, { a: [[22, 35, 29, 27]] }] },
+    press: { s: [{ a: [[25, 29, 34.5, 24]] }, { a: [[25, 29, 28.5, 39.5]] }] },
+    ohext: { s: [{ a: [[31, 17, 21, 21]] }, { a: [[30.5, 17, 31, 5.5]] }], vb: '-3 -8 72 72' },
+    cohext: { s: [{ a: [[41, 19, 33, 11.5]] }, {}] },
+    skull: { s: [{}, { a: [[20, 28, 20.5, 17]] }] },
+    kick: { s: [{ a: [[30, 22, 31, 33]] }, {}] },
+    wrist: { s: [{ a: [[26, 35, 37.6, 38]], w: [-1.5, 5] }, { a: [[26, 35, 37.8, 34]], w: [-2, -4.5] }], ms: [650, 250, 800, 200] },
+    squat: { am: 'n', L: 17.5, ll: [14.5, 14.5], b: { l: [[36, 41, 28, 57, 33, 57]] }, s: [{ p: [27.5, 28.4], t: 5 }, { p: [18.5, 43], t: 36 }], g: up, vb: '-5 -8 74 74', ms: [1300, 200, 950, 350] },
+    fsquat: { am: 'n', L: 17.5, ll: [14.5, 14.5], b: { l: [[37, 41, 29, 57, 34, 57]] }, s: [{ p: [28, 28.4], t: 3 }, { p: [20, 43.5], t: 22 }], g: up, vb: '-5 -8 74 74', ms: [1300, 200, 950, 350] },
+    goblet: { L: 17.5, ll: [14.5, 14.5], b: { l: [[37, 41, 29, 57, 34, 57]] }, s: [{ p: [28, 28.4], t: 3 }, { p: [20, 43.5], t: 24 }], g: up, vb: '-5 -8 74 74', ms: [1300, 200, 950, 350] },
+    pistol: { L: 17, ll: [14, 14], b: { l: [[37, 37, 29, 57, 34, 57], [38, 36, 54, 36]] }, s: [{ p: [28, 29.4], t: 4, a: [[30, 21, 33, 30]], l: [0, [34, 43, 42, 53]] }, { p: [20.5, 43], t: 32, a: [[39, 29, 48, 27]], l: [0, [35, 40, 50, 41]] }], g: up, vb: '-5 -7 74 74', ms: [1400, 250, 1100, 350] },
+    hack: { s: [{ d: [-3.3, -9.2] }, { d: [.4, 1] }], ms: [1200, 200, 950, 350], vb: '-3 -8 70 70' },
+    lpress: { s: [{}, { l: [[26, 31, 37.5, 36.5]] }], ms: [1200, 200, 950, 350], g: o => { const x = o.l[0][2] - 46, y = o.l[0][3] - 28; return `M6 40L20 56H36M${F(42 + x)} ${F(17 + y)}L${F(53 + x)} ${F(38 + y)}M${F(48 + x)} ${F(27 + y)}L62 19`; } },
+    lext: { am: 'f', s: [{ l: [[34, 39, 32, 52.5]] }, {}] },
+    lcurl: { am: 'f', s: [{ l: [[46, 37, 58.5, 40]] }, {}] },
+    scurl: { am: 'f', s: [{ l: [[34.5, 39, 46.5, 35.5]] }, { l: [[34.5, 39, 27, 48.5]] }] },
+    lunge: { s: [{ d: [-1, -3.8] }, { d: [0, 7] }], g: up, vb: '-3 -8 70 70', ms: [1200, 200, 900, 300] },
+    bulg: { s: [{ d: [-.5, -3.8] }, { d: [0, 7] }], vb: '-3 -8 70 70', ms: [1200, 200, 900, 300] },
+    step: { s: [{}, { d: [6, -5.5], f2: [25, 48] }, { d: [11.5, -10.6], f2: [36, 46] }, { d: [6, -5.5], f2: [25, 48] }], ms: [450, 0, 600, 450, 600, 0, 450, 350], vb: '-7 -15 78 78', g: 'M33 50H56V59H33ZM6 61H64' },
+    thrust: { am: 'p', s: [{ p: [30.5, 43], a: [[23, 38, 29, 34]] }, {}], ms: [800, 450, 1100, 200] },
+    gkick: { s: [{ l: [0, [28, 47, 21, 57.5]] }, {}] },
+    abd: { s: [{ l: [[41, 42, 40.5, 57]] }, {}], g: o => { const x = F(o.l[0][0] + 6); return `M${x} 34V48M${64 - x} 34V48M22 45H42`; } },
+    add: { s: [{ l: [[51, 42, 51, 57]] }, { l: [[42, 43, 42, 57]] }], g: o => { const x = F(o.l[0][0] - 6); return `M${x} 38V50M${64 - x} 38V50`; } },
+    calf: { s: [{ d: [0, 4.4], l: [[29, 47.4, 27, 57.8, 32, 57.4]] }, {}], ms: [700, 450, 900, 250], vb: '-3 -6 70 70' },
+    scalf: { am: 'k', s: [{ a: [[27, 33, 33, 35]], l: [[34, 43.4, 34, 55.8, 39, 56.6]] }, {}], ms: [700, 450, 900, 250] },
+    ccrunch: { s: [{ t: 14 }, { t: 76 }] },
+    hang: { s: [{ l: [[28, 51.5, 26, 64]] }, {}], vb: '-3 -2 72 72', ms: [1000, 250, 1300, 250] },
+    chair: { s: [{ l: [[27.5, 49.5, 25, 61.5]] }, {}], g: 'M19 6V66M19 34H40', vb: '-3 -2 72 72', ms: [900, 300, 1200, 250] },
+    side: { pin: 1, s: [{ p: [28, 43], n: [44, 29], l: [[17, 48, 7, 50]] }, { p: [28, 37] }], ms: [900, 1200, 900, 300] },
+    twist: { lin: 1, s: [{ a: [[25, 36, 31, 45]] }, { a: [[33, 32, 44, 35]] }], ms: [650, 150, 650, 150] },
+    wheel: { s: [{ p: [18, 37], n: [32, 31.5], a: [[35, 41, 38, 50]], l: [[17.5, 52, 5, 53]] }, { p: [27, 44], n: [43, 43], a: [[52, 46, 59, 50.5]], l: [[17.5, 52, 5, 53]] }], ms: [1500, 200, 1200, 300], vb: '-3 -4 74 74' },
+    nordic: { s: [{ p: [18.5, 36.8], n: [21, 19.2], l: [[17, 53, 5, 55]] }, { p: [31, 44.5], n: [47, 37.5], l: [[17, 53, 5, 55]] }], ms: [1900, 200, 900, 350] },
+    bridge: { b: { l: [[45, 36, 47, 56, 51, 56], [45, 35, 56, 28]] }, s: [{ p: [35, 52], a: [[24, 56, 32, 56]], l: [0, [46, 43, 56, 34]] }, { l: [0, [45, 35, 56, 28]] }], ms: [800, 500, 1000, 250] },
+    carry: { b: { l: [[37, 47, 38, 58], [27, 47, 26, 58]] }, s: [{ d: [.7, -.6], l: [[36.5, 47, 36.5, 58], [28, 45, 27, 53]] }, { d: [-.7, -.6], l: [[36, 45, 37, 53], [27.5, 47, 27.5, 58]] }], ms: [430, 80, 430, 80], g: up },
+    inv: { pin: 1, s: [{}, { n: [25.5, 25], p: [38, 36.5] }] },
+    superm: { s: [{ h: [51, 43], n: [42, 44.5], p: [26, 45.5], a: [[51, 46, 60, 47]], l: [[15, 47, 5, 48]] }, {}], ms: [800, 900, 1000, 300] },
+    land: { gm: 1, s: [{ a: [[25, 30, 31.5, 22]] }, {}] },
+    pike: { pin: 1, s: [{ n: [39, 36.5] }, { n: [42.5, 44.5], p: [30.3, 23.5] }] },
+    extrot: { lin: 1, s: [{ a: [[40, 30, 33, 31]] }, {}] },
+    bdip: { pin: 1, s: [{ d: [0, -2.4] }, { d: [1, 6] }] },
+    wall: { s: [{ d: [0, -8.5] }, {}], ms: [900, 3200, 900, 300], vb: '-3 -8 72 72' },
+    slrdl: { g: up, s: [{ p: [27, 29.6], n: [28, 13], a: [[29.5, 23, 31, 32]], l: [0, [26, 43, 22, 56]] }, {}], ms: [1300, 200, 1100, 300], vb: '-3 -6 72 72' },
+    donkey: { s: [{ l: [[24, 50, 12, 53], 0] }, {}] },
+    bird: { s: [{ a: [[45, 42, 45, 53], [44, 42, 43, 53]], l: [[24, 50, 12, 53], 0] }, {}], ms: [900, 700, 900, 250] },
+    situp: { s: [{ t: -76, a: [[2, 38, 10, 34]] }, { t: 22 }], g: 'M-10 54H58', vb: '-17 -8 80 80' },
+    legr: { s: [{ l: [[50, 51, 64, 51.5]] }, { l: [[39, 36.5, 41, 22]] }], vb: '0 -4 74 74', ms: [1000, 200, 1300, 250] },
+    hollow: { s: [{}, { n: [20, 47.6], a: [[12, 41, 4, 35.5]], l: [[45, 47.5, 56, 44]] }], ms: [900, 200, 900, 200] },
+    pallof: { lin: 1, s: [{ a: [[43, 30, 35, 27]] }, { a: [[38, 26, 33.5, 21]] }], ms: [800, 700, 900, 300] },
+    chop: { lin: 1, s: [{}, { a: [[34, 32, 21, 39], [23, 33, 17, 40]] }] },
+    clean: { s: [{ d: [0, 8], a: [[42, 40, 42, 50]] }, { d: [0, -1], a: [[49, 22, 44, 31]] }, {}, { d: [0, 0], a: [[43, 31, 42, 41]] }], ms: [550, 0, 350, 700, 600, 0, 550, 300], g: up },
+    bike: { rad: 1, s: [{}, {}], ms: [500, 0, 500, 0] }
+  };
+  B.crunch = { s: [{ h: [10, 45], n: [17, 48.5], a: [[21, 39, 12, 38]] }, {}], ms: [800, 300, 1000, 250] };
+  // Übungen, die sich vom Standbild ihrer Gruppe unterscheiden
+  const lauf = (hub, ms) => ({ lauf: hub, s: [{}, {}], ms: [ms, 0, ms, 0] });
+  const N = {
+    'Fliegende am Kabel von unten': { ...B.cfly, b: { c: 'M36 31L59 57M28 31L5 57' }, s: [{ a: [[46, 31, 54, 38]] }, { a: [[45, 26, 36, 18]] }] },
+    'Dead Hang': { pin: 1, lr: 1, s: [{ d: [-.5, 1.5] }, { d: [.5, 1.5] }], ms: [1600, 0, 1600, 0] },
+    'Latzug einarmig': { ...B.downn, b: { one: 1 }, s: [{ a: [[43, 21, 40, 10]] }, { a: [[47, 38, 42, 28]] }], g: o => { const x = F(o.a[0][2]), y = F(o.a[0][3] - 1); return `M${x - 4} ${y}H${x + 4}M24 51H40`; }, c: o => `M36 -3L${F(o.a[0][2])} ${F(o.a[0][3] - 1)}` },
+    'Rudergerät': { b: { g: 'M8 49H58M12 49V58M56 49V58M50 34V50', c: 'M29 34L58 38' }, s: [{ p: [31, 41], t: 20, a: [[45, 30, 53, 35]] }, { p: [21, 41], t: -14, a: [[9, 32, 20, 33]] }], ms: [750, 150, 1000, 100] },
+    'Hyperextensions für den Po': { ...B.hyper, s: [{ t: 120 }, { t: 66 }] },
+    'Rack Pulls': { ...B.dead, g: 'M4 60H60M25 60V52M45 60V52M22 52H48', s: [{ p: [21, 32], n: [34, 21], a: [[34, 31, 33, 40]] }, { p: [26, 27.8], n: [27.5, 10.8], a: [[29, 20.5, 31, 30.8]] }], ms: [900, 400, 1100, 300] },
+    'Push Press': { s: [{ a: [[46, 38, 43.5, 27]] }, { d: [0, 3.5], a: [[46, 41.5, 43.5, 30.5]] }, {}, { a: [[46, 38, 43.5, 27]] }], ms: [450, 0, 450, 500, 900, 200, 10, 0], g: 'M4 62H60' },
+    'Thruster': { b: { l: [[41, 51, 41, 60]] }, s: [{ d: [0, 7.5], a: [[46, 45.5, 43.5, 34.5]] }, { a: [[46, 38, 43.5, 27]] }, {}, { a: [[46, 38, 43.5, 27]] }], ms: [600, 0, 450, 350, 600, 0, 700, 150], g: 'M4 62H60' },
+    'Arnold Press': { ...B.dohp, s: [{ a: [[42, 39, 37, 29]] }, { a: [[49, 34, 47, 23]] }, {}, { a: [[49, 34, 47, 23]] }], ms: [500, 0, 550, 250, 550, 0, 550, 250] },
+    'Bayesian Curls': { ...B.ccurl, b: { g: 'M4 5V59', c: 'M34 24L4 55' }, s: [{ a: [[20, 28, 19, 39]] }, { a: [[21, 28, 30.5, 22]] }] },
+    'Box Squats': { ...B.squat, s: [{ p: [27.5, 28.4], t: 5 }, { p: [16.5, 42], t: 34 }], g: 'M4 60H60M6 47.5H22M8 47.5V60M20 47.5V60', ms: [1300, 500, 950, 350] },
+    'Sissy Squats': { L: 17.5, ll: [14.5, 14.5], b: { l: [[37, 41, 26, 57, 31, 57]] }, s: [{ p: [26, 28.4], t: 2 }, { p: [22.5, 43], t: -24 }], g: up, vb: '-5 -8 74 74', ms: [1300, 200, 1000, 350] },
+    'Wadenheben an der Beinpresse': { ...B.lpress, s: [{ l: [[33.3, 34.8, 44, 29.8]] }, {}], ms: [700, 450, 900, 250] },
+    'Knieheben hängend': { ...B.hang, s: [{ l: [[28, 51.5, 26, 64]] }, { l: [[38, 34, 37, 47]] }] },
+    'Copenhagen Plank': { ...B.side, s: [{ p: [28, 40.5], n: [44, 29.5], l: [[17, 43, 7, 43.5]] }, { p: [28, 35.5], l: [[17, 40, 7, 43.5]] }], g: 'M0 54H60M1 46.5H14M3 46.5V54M12 46.5V54' },
+    'Liegestütze mit erhöhten Füßen': { pin: 1, b: { h: [54, 38], n: [46, 41], p: [29, 41], a: [[49, 50, 46, 57.6]], l: [[17.5, 41, 6, 41]], g: 'M-1 47H12M2 47V61M9 47V61M12 61H62' }, s: [{}, { h: [54, 50.5], n: [46, 52], p: [29, 46.5], l: [[17.5, 43.5, 6, 41]] }] },
+    'Diamant-Liegestütze': { pin: 1, s: [{ n: [44, 32.5] }, { n: [43.5, 44.5], p: [27, 45.8], l: [[16, 48.5, 7, 52]] }] },
+    'Laufband': lauf(1, 330), 'Gehen mit Steigung': lauf(0, 560),
+    'Stairmaster': { L: 16.5, ll: [12.5, 12.5], b: { g: 'M2 61H22V54H36V47H50V40H62', l: [[37, 38, 41, 46, 46, 46], [28, 44, 28, 53, 33, 53]] }, treppe: 1, s: [{}, {}], ms: [650, 0, 650, 0], vb: '-6 -8 74 74' }
+  };
+  const ptsOf = d => { const P = []; let x = 0, y = 0; for (const [, c, v] of d.matchAll(/([MLHV])([^MLHV]*)/g)) { const q = v.trim().split(/[\s,]+|(?=-)/).filter(Boolean).map(Number); if (c === 'H') x = q[0]; else if (c === 'V') y = q[0]; else [x, y] = q; P.push([c === 'M' ? 'M' : 'L', x, y]); } return P; };
+  const ang = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]), len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]), pol = (a, w, l) => [a[0] + Math.cos(w) * l, a[1] + Math.sin(w) * l], rot = ([x, y], w) => [x * Math.cos(w) - y * Math.sin(w), x * Math.sin(w) + y * Math.cos(w)];
+  const near = (w, v) => { while (w - v > Math.PI) w -= 2 * Math.PI; while (v - w > Math.PI) w += 2 * Math.PI; return w; };
+  const knick = (a, b, l1, l2, s) => { const d0 = len(a, b) || .01, d = Math.min(l1 + l2 - .02, Math.max(Math.abs(l1 - l2) + .3, d0)), w = ang(a, b), c = Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)))); return [...pol(a, w + c * s, l1), ...pol(a, w, d)]; };
+  // Ursprung von Arm und Bein i, von vorn liegen sie neben der Mitte
+  const oa = (v, n, i) => v ? [n[0] + (i ? -7 : 7), n[1] + 1.5] : n, ol = (v, p, i) => v ? [p[0] + (i ? -3.6 : 3.6), p[1]] : p;
+  const cache = {};
+  function build(name) {
+    const e = EXBY[name]; if (!e) return null; const m = N[name] || B[e.k]; if (!m) return null;
+    const b = { ...POSE[e.k], ...m.b }, v = b.v, T0 = ang(b.p, b.n), L0 = m.L || len(b.p, b.n), n0 = pol(b.p, T0, L0), H0 = [b.h[0] - b.n[0], b.h[1] - b.n[1]];
+    const seite = (o, q) => { const c = (q[0] - o[0]) * (q[3] - o[1]) - (q[1] - o[1]) * (q[2] - o[0]); return c > 0 ? -1 : 1; };
+    const S = m.s.map(s => {
+      const p = s.p || (s.d ? [b.p[0] + s.d[0], b.p[1] + s.d[1]] : b.p), tw = s.t !== undefined ? (s.t - 90) * R : s.n ? ang(p, s.n) : s.p && !m.L ? ang(p, b.n) : T0, n = s.t !== undefined ? pol(p, tw, L0) : s.n || (s.d ? [n0[0] + s.d[0], n0[1] + s.d[1]] : s.p && !m.L ? b.n : pol(p, tw, L0)), dw = near(tw, T0) - T0;
+      const hv = rot(H0, v ? 0 : dw), h = s.h || [n[0] + hv[0], n[1] + hv[1]];
+      const A = b.a.map((q, i) => { const g = s.a?.[i], o = oa(v, n, i), O = oa(v, b.n, i), z = g || [0, 2].flatMap(j => { const r = rot([q[j] - O[0], q[j + 1] - O[1]], v ? 0 : dw); return [o[0] + r[0], o[1] + r[1]]; }); return [ang(o, z), len(o, z), ang(z, z.slice(2)), len(z, z.slice(2)), z[0] - o[0], z[1] - o[1], z[2] - o[0], z[3] - o[1]]; });
+      const Lg = b.l.map((q, i) => { const g = s.l?.[i] || (m.lr ? q.map((c, j) => c + (s.d?.[j % 2] || 0)) : null) || (s.l?.[i] !== 0 && m.s.some(x => x.l?.[i]) ? q : null), o = ol(v, p, i); return g ? [ang(o, g), len(o, g), ang(g, g.slice(2)), len(g, g.slice(2)), ...(q[4] !== undefined ? [(g[4] ?? g[2] + q[4] - q[2]) - g[2], (g[5] ?? g[3] + q[5] - q[3]) - g[3]] : [])] : null; });
+      const feet = b.l.map((q, i) => (i ? s.f2 : s.f) || [q[2], q[3]]);
+      return { p, tw, tl: len(p, n), h: [h[0] - n[0], h[1] - n[1]], A, L: Lg, feet, w: s.w || [0, 0] };
+    });
+    S.forEach((s, i) => { const o = S[i - 1]; if (!o) return; s.tw = near(s.tw, o.tw); s.A.forEach((q, j) => { q[0] = near(q[0], o.A[j][0]); q[2] = near(q[2], o.A[j][2]); }); s.L.forEach((q, j) => { if (q && o.L[j]) { q[0] = near(q[0], o.L[j][0]); q[2] = near(q[2], o.L[j][2]); } }); });
+    const bs = b.a.map((q, i) => seite(oa(v, b.n, i), q)), ls = b.l.map((q, i) => seite(ol(v, b.p, i), q)), al = b.a.map((q, i) => [len(oa(v, b.n, i), q), len(q, q.slice(2))]), ll = b.l.map((q, i) => m.ll || [len(ol(v, b.p, i), q), len(q, q.slice(2))]);
+    const W = e.w === '-' ? [] : e.w === 'B' ? [['B', 42]] : (b.w || []).map(x => e.w === 'd' && x[0] === 'p' ? ['d', x[1], x[2]] : x);
+    const ms = m.ms || [1000, 250, 1100, 300];
+    return { m, e, b, S, bs, ls, al, ll, W, ms, sum: ms.reduce((a, c) => a + c, 0), vb: m.vb, c: b.c && /V9M|V28M/.test(b.c) ? '' : b.c };
+  }
+  const get = n => n in cache ? cache[n] : cache[n] = build(n);
+  const mix = (a, b, q) => typeof a === 'number' ? a + (b - a) * q : a && b ? a.map((x, i) => mix(x, b[i], q)) : null;
+  function pose(M, ms) {
+    const { m, b, S, W } = M, v = b.v; let t = ms % M.sum, i = 0; while (t >= M.ms[i]) t -= M.ms[i++];
+    const k = i >> 1, z = i % 2 ? 1 : (1 - Math.cos(Math.PI * t / M.ms[i])) / 2, X = S[k % S.length], Y = S[(k + 1) % S.length], phi = 2 * Math.PI * (ms % M.sum) / M.sum;
+    const p = mix(X.p, Y.p, z), n = pol(p, mix(X.tw, Y.tw, z), mix(X.tl, Y.tl, z)), dh = mix(X.h, Y.h, z), dw = mix(X.tw, Y.tw, z) - ang(b.p, b.n);
+    const a = b.a.map((q, i) => {
+      const o = oa(v, n, i); if (m.pin && !(M.e.k === 'side' && i)) return knick(o, [q[2], q[3]], ...M.al[i], M.bs[i]);
+      const c = mix(X.A[i], Y.A[i], z); if (m.lin) return [o[0] + c[4], o[1] + c[5], o[0] + c[6], o[1] + c[7]];
+      const u = pol(o, c[0], c[1]); return [...u, ...pol(u, c[2], c[3])];
+    });
+    let feet = mix(X.feet, Y.feet, z), toes = null;
+    const gang = w => { const s = Math.sin(w), c = Math.cos(w); return m.lauf ? [29 + 13 * c, 57 - 11 * Math.max(0, s) - (c < -.6 ? 2 : 0), s > 0 ? 25 : 0] : [29 + 12 * c, 56.4 - 5 * Math.max(0, s) - (29 + 12 * c - 29) * .08, s > 0 ? 18 : -5]; };
+    if (m.rad) feet = [0, Math.PI].map(w => [33.5 + 5 * Math.cos(phi + w), 47 + 5 * Math.sin(phi + w)]);
+    if (m.treppe) { const f = [0, Math.PI].map(w => { const s = Math.sin(phi + w), c = Math.cos(phi + w); return [35 + 7 * c, 49.5 - 3.5 * c - 6 * Math.max(0, s)]; }); feet = f; }
+    if ('lauf' in m) { const f = [0, Math.PI].map(w => gang(phi + w)); feet = f; toes = f.map(q => [5 * Math.cos(q[2] * R), 5 * Math.sin(q[2] * R)]); p[1] += (m.lauf ? 1.2 : .5) * Math.cos(2 * phi); n[1] += (m.lauf ? 1.2 : .5) * Math.cos(2 * phi); }
+    const l = b.l.map((q, i) => {
+      const o = ol(v, p, i); let r; if (X.L[i] && Y.L[i]) { const c = mix(X.L[i], Y.L[i], z), kn = pol(o, c[0], c[1]), f = pol(kn, c[2], c[3]); r = [...kn, ...f]; if (c.length > 4) r.push(f[0] + c[4], f[1] + c[5]); return r; }
+      r = knick(o, feet[i], ...('lauf' in m ? [13, 13] : M.ll[i]), M.ls[i]); if (toes) r.push(r[2] + toes[i][0], r[3] + toes[i][1]); else if (q[4] !== undefined || m.rad) r.push(r[2] + (q[4] !== undefined ? q[4] - q[2] : 5), r[3] + (q[5] !== undefined ? q[5] - q[3] : 0)); return r;
+    });
+    if ('lauf' in m) { const A = [Math.PI, 0].map(w => { const s = Math.cos(phi + w) * (m.lauf ? 48 : 28), u = pol(n, (90 - s) * R, 9.5); return [...u, ...pol(u, (90 - s - (m.lauf ? 82 : 38)) * R, 9.5)]; }); a[0] = A[0]; a[1] = A[1]; }
+    const h = [n[0] + dh[0], n[1] + dh[1]], o = { ...b, h, n, p, a, l };
+    // Punkte, die sich bewegen: vorher und jetzt
+    const PT = [...b.a.map((q, i) => [[q[2], q[3]], [a[i][2], a[i][3]]]), ...b.l.map((q, i) => [[q[2], q[3]], [l[i][2], l[i][3]]])];
+    if (v && b.a.length === 1 && !b.one) PT.push([[64 - b.a[0][2], b.a[0][3]], [64 - a[0][2], a[0][3]]]);
+    const zieh = d => { const near1 = (x, y) => { let g = 0, D = 3.2; for (const c of PT) { const e = Math.hypot(c[0][0] - x, c[0][1] - y); if (e < D) { D = e; g = c; } } return g ? [x + g[1][0] - g[0][0], y + g[1][1] - g[0][1]] : [x, y]; }; return ptsOf(d).map(([c, x, y]) => { const [A, B] = near1(x, y); return c + F(A) + ' ' + F(B); }).join(''); };
+    o.g = typeof m.g === 'function' ? m.g(o) : m.g || (m.gm ? zieh(b.g) : b.g); o.c = m.c ? m.c(o) : M.c ? zieh(M.c) : '';
+    const w2 = mix(X.w, Y.w, z);
+    o.w = W.map(([ty, x, y]) => {
+      if (ty === 'B') return ['B', F(x + a[0][3] - b.a[0][3])];
+      if (m.am === 'p') return [ty, x + p[0] - b.p[0], y + p[1] - b.p[1]];
+      if (m.am === 'k') return [ty, x + l[0][0] - b.l[0][0], y + l[0][1] - b.l[0][1]];
+      if (m.am === 'n') { const r = rot([x - b.n[0], y - b.n[1]], dw); return [ty, n[0] + r[0], n[1] + r[1]]; }
+      if (m.am === 'f') { const q = b.l[0], r = rot([x - q[2], y - q[3]], ang(l[0], l[0].slice(2)) - ang(q, q.slice(2))); return [ty, l[0][2] + r[0], l[0][3] + r[1]]; }
+      let g = PT[0], D = 99; for (const c of PT) { const e = Math.hypot(c[0][0] - x, c[0][1] - y); if (e < D) { D = e; g = c; } } return [ty, x + g[1][0] - g[0][0] + w2[0], y + g[1][1] - g[0][1] + w2[1]];
+    }).map(q => q.map(c => typeof c === 'number' ? F(c) : c));
+    return o;
+  }
+  return { get, pose, draw: (name, ms) => { const M = get(name); return figure(pose(M, ms), { k: M.e.k, m: M.e.m }); } };
+})();
 // Bewegtes Bild, wenn es eines gibt, sonst das Standbild
-const exMove = name => { if (!MOVES[name]) return exIcon(name); setTimeout(MV.run); return `<svg class="exi mv ${FEM.cls}" data-mv="${name}" viewBox="${MOVES[name].vb || '-7 -15 78 78'}" role="img" aria-label="${name} in Bewegung">${MV.draw(name, 0)}</svg>`; };
+const exMove = name => { const g = !MOVES[name] && GERAET.get(name); if (!MOVES[name] && !g) return exIcon(name); setTimeout(MV.run); return `<svg class="exi mv ${FEM.cls}" data-mv="${name}" viewBox="${(g || MOVES[name]).vb || (g ? '-3 -4 70 70' : '-7 -15 78 78')}" role="img" aria-label="${name} in Bewegung">${MV.draw(name, 0)}</svg>`; };
 
 // ---------- Kurze Anleitungen ----------
 // Übung | Kurzfassung für den Kurs | Schritte, getrennt mit ; | leichtere Variante oder Tipp
