@@ -342,3 +342,4 @@ i.mp,.mc-p .bar b{background:var(--mp)}i.mc,.mc-c .bar b{background:var(--mk)}i.
 .exi.divers{--shirt:light-dark(#7a4bc2,#9a6be0);--short:light-dark(#2d3138,#535a66);--hair:#b0572a}
 .sexw{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:20px}.sexw button{display:grid;justify-items:center;gap:8px;padding:14px 4px 16px;border-radius:18px;background:var(--soft);font-size:18px}.onb .sexw button{background:#ffffff17}.sexw .exi{width:min(100%,110px);height:auto;background:none}.sexw [aria-pressed=true]{box-shadow:0 0 0 3px #b9f34a}
 .hmz{align-items:baseline;margin-top:4px}.hmz .mut{margin:0;flex:1}.hmz .link{flex:none}#sheet .hms{margin:0 0 10px}.hms button{min-height:42px;padding:0 6px}
+.kachel.kzeit{min-height:156px}.kachel.kzeit .exi{width:84px;height:84px}

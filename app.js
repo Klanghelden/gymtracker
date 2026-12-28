@@ -537,7 +537,7 @@ const field = (id, label, v = '', more = 'inputmode="decimal"') => `<label for="
 const head = t => `<div class="row"><h2>${t}</h2><button class="ico" data-a="close" aria-label="Schließen">×</button></div>`;
 const row = (a, v, ic, t, sub) => `<button class="pick rw" data-a="${a}" data-v="${esc(v)}">${ic}<span>${esc(t)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`;
 // Große Kachel mit Figur, c = Farbe
-const big = (a, v, c, pic, t, sub = '', x = '') => `<button class="kachel ${c}" data-a="${a}" data-v="${esc(v)}" ${x ? `data-x="${x}"` : ''}><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}${pic}</button>`;
+const big = (a, v, c, pic, t, sub = '', x = '') => `<button class="kachel ${c} ${/etwa/.test(sub) ? 'kzeit' : ''}" data-a="${a}" data-v="${esc(v)}" ${x ? `data-x="${x}"` : ''}><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}${pic}</button>`;
 const OTAB = { mobil: 'Mobilität', kraft: 'Kraft', hiit: 'HIIT', sport: 'Sport' };
 let otab = 'mobil', lookY = 0;
 const short = n => { const t = n.replace(/^(HIIT|Mobilität) /, ''); return t[0].toUpperCase() + t.slice(1); };
@@ -545,7 +545,7 @@ const dayPic = d => d.kind === 'sport' ? sIcon(d.sport) : exIcon(d.ex[0]?.n || '
 const daySub = d => d.kind === 'sport' ? `${d.min} Minuten` : timed(d) ? (m => `${m} ${m === 1 ? 'Minute' : 'Minuten'}`)(mins(d)) : `${d.ex.length} ${d.ex.length === 1 ? 'Übung' : 'Übungen'}${d.ex.length ? `, etwa\u00a0${dauer(d.ex)}\u00a0Minuten` : ''}`;
 function quickTiles() {
   if (otab === 'sport') { const l = [...new Set([...history().filter(w => w.kind === 'sport' && !isHK(w)).map(w => w.sport), 'Laufen', 'Radfahren', 'Schwimmen', 'Fußball', 'Tennis', 'Wandern', 'Yoga'])].filter(Boolean).slice(0, 7); return l.map((n, i) => big('sport', n, 'rbygrbg'[i], sIcon(n), n, '', 'log')).join('') + big('sports', 'log', 'w', sIcon('Basketball'), 'Mehr Sportarten'); }
-  return QUICK[otab].map(([k, n]) => { const d = tDay(k); return k === 'home' ? big('heim', '', col(d.color), exIcon(n), short(d.name), `${HEIM.flatMap(h => h[1]).length} Übungen zur Auswahl`) : big('look', k, col(d.color), exIcon(n), short(d.name), daySub(d)); }).join('') + (otab === 'hiit' ? big('sport', JF, 'r', sIcon(JF), JF, 'Kurs', 'log') + big('course', '', 'w', sIcon(HK), 'Kurs im Gym', 'Nur Zeit eintragen') : '');
+  return QUICK[otab].map(([k, n]) => { const d = tDay(k); return k === 'home' ? big('heim', '', col(d.color), exIcon(n), short(d.name), `${HEIM.flatMap(h => h[1]).length} Übungen`) : big('look', k, col(d.color), exIcon(n), short(d.name), daySub(d)); }).join('') + (otab === 'hiit' ? big('sport', JF, 'r', sIcon(JF), JF, 'Kurs', 'log') + big('course', '', 'w', sIcon(HK), 'Kurs im Gym', 'Nur Zeit eintragen') : '');
 }
 let lg = null;
 const ownSports = () => [...new Set([...(S.plan?.days || []), ...Object.values(S.workouts)].map(x => x.sport))].filter(n => n && !SPORTBY[n]);
