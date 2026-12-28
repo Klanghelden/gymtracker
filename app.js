@@ -805,12 +805,38 @@ function openPick(mode, i) { pk = { mode, i, q: '', g: mode === 'gym' ? -1 : ed.
 const drawPick = () => { $('#pgrid').innerHTML = pickGrid(); const b = $('.pbot .btn'); b.textContent = pickLabel(); b.disabled = !pk.sel.length; };
 const newEx = n => { const e = EXBY[n]; return { n, s: e?.s || 3, r: e?.r || '8–12', b: !!e?.b }; };
 let imp = null;
-function openSheet(name, arg) { if (!SH[name]) return; if (name === 'weight') wg = { v: '', d: iso() }; stopScan(); open = { name, arg }; const y = 0; sheet.innerHTML = SH[name](arg); if (!sheet.open) { sheet.showModal(); sheet.focus(); } sheet.scrollTop = y; if (name === 'planname') $('input', sheet).focus(); if (name === 'scan') startScan(); }
-function redraw() { const y = sheet.scrollTop; sheet.innerHTML = SH[open.name](open.arg); sheet.scrollTop = y; snap(); }
+function openSheet(name, arg) { if (!SH[name]) return; if (name === 'weight') wg = { v: '', d: iso() }; stopScan(); pullOff(); open = { name, arg }; const y = 0; sheet.innerHTML = SH[name](arg); if (!sheet.open) { sheet.style.animation = ''; sheet.showModal(); sheet.focus(); } sheet.scrollTop = y; if (name === 'planname') $('input', sheet).focus(); if (name === 'scan') startScan(); }
+function redraw() { if (pull) pullOff(); const y = sheet.scrollTop; sheet.innerHTML = SH[open.name](open.arg); sheet.scrollTop = y; snap(); }
 const closeSheet = () => sheet.open && sheet.close();
 sheet.addEventListener('close', () => { if (sheet.open) return; stopScan(); // schon wieder geöffnet: das verspätete Signal ignorieren
   open = null; snap(); });
 sheet.addEventListener('click', e => { if (e.target === sheet && e.offsetY < 0) closeSheet(); });
+// Runterziehen schließt jedes Blatt. Steht schon etwas Ungespeichertes drin, geht es nur oben am Griff, damit nichts aus Versehen weg ist.
+let pull = null, pullT;
+function pullOff() { clearTimeout(pullT); pull = null; sheet.classList.remove('zieh', 'los'); sheet.style.transform = ''; sheet.style.removeProperty('--bd'); }
+const pullTo = y => { sheet.style.transform = y ? `translateY(${y}px)` : ''; sheet.style.setProperty('--bd', Math.max(0, 1 - y / sheet.offsetHeight).toFixed(2)); };
+const unsaved = () => ['edit', 'pick', 'fav'].includes(open?.name) || $$('input,textarea', sheet).some(i => !['checkbox', 'file', 'date', 'time'].includes(i.type) && i.value !== i.defaultValue);
+sheet.addEventListener('touchstart', e => {
+  if (pull?.on) { pull = { ...pull, dead: 1 }; pullTo(0); return; } // zweiter Finger bricht ab
+  const t = e.touches[0], el = e.target; pull = null; if (e.touches.length > 1 || sheet.classList.contains('los') || !$('[data-a=close]', sheet)) return;
+  if (el === document.activeElement && /INPUT|TEXTAREA|SELECT/.test(el.tagName) || el.type === 'range') return;
+  const grip = t.clientY - sheet.getBoundingClientRect().top < 74 && (sheet.scrollTop <= 0 || !!el.closest('.ptop')); if (!grip && (sheet.scrollTop > 0 || unsaved())) return;
+  for (let p = el; p && p !== sheet; p = p.parentElement) if (p.scrollTop > 0) return;
+  pull = { x: t.clientX, y: t.clientY, dy: 0, on: false, log: [[e.timeStamp, t.clientY]] };
+}, { passive: true });
+sheet.addEventListener('touchmove', e => {
+  if (!pull || pull.dead) return; const t = e.touches[0], dx = t.clientX - pull.x, dy = t.clientY - pull.y;
+  if (!pull.on) { if (!dx && !dy) return; if (dy <= Math.abs(dx) || !e.cancelable) return void (pull = null); pull.on = true; sheet.classList.add('zieh'); sheet.style.animation = 'none'; // sonst liefe die Einblendung danach noch einmal
+    }
+  if (e.cancelable) e.preventDefault(); pull.dy = Math.max(0, dy - 6); pull.log = [...pull.log.filter(l => e.timeStamp - l[0] < 90), [e.timeStamp, t.clientY]]; pullTo(pull.dy);
+}, { passive: false });
+const pullEnd = e => {
+  if (!pull) return; const p = pull, [a, y] = p.log[0], v = (p.log.at(-1)[1] - y) / Math.max(16, e.timeStamp - a); pull = null; if (!p.on) return;
+  sheet.classList.remove('zieh'); sheet.classList.add('los');
+  const zu = !p.dead && e.type === 'touchend' && (p.dy > Math.min(150, sheet.offsetHeight * .3) || p.dy > 30 && v > .4); pullTo(zu ? sheet.offsetHeight : 0);
+  pullT = setTimeout(() => { if (zu) closeSheet(); pullOff(); }, matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 210);
+};
+sheet.addEventListener('touchend', pullEnd); sheet.addEventListener('touchcancel', pullEnd);
 function snap() { window.claude?.hot?.snapshot?.(() => ({ tab: S.tab, day: S.day, gym: gym.open ? 1 : 0, open: open && !['finish', 'import', 'scan', 'pick', 'log', 'sports', 'fav'].includes(open.name) ? { ...open, ed, foodBase, vals: $$('input', sheet).filter(i => i.id && i.type !== 'checkbox').map(i => [i.id, i.value]) } : null })); }
 function restore(o) { if (o.name === 'edit') { if (!o.ed || !S.plan) return; ed = o.ed; } if ((['weekday', 'cal'].includes(o.name) || o.arg === 'rename') && !S.plan) return; openSheet(o.name, o.arg); foodBase = o.foodBase; o.vals.forEach(([i, v]) => { const x = document.getElementById(i); if (x) x.value = v; }); }
 
