@@ -283,3 +283,13 @@ i.mp,.mc-p .bar b{background:var(--mp)}i.mc,.mc-c .bar b{background:var(--mk)}i.
 .kd{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--c);color:var(--on)}.kd svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}.kd svg .f{fill:currentColor;stroke-width:1}
 .tdl summary::after{content:"";width:9px;height:9px;border:solid var(--mut);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px);margin-right:4px}.tdl details[open] summary::after{transform:rotate(225deg) translate(-3px,-3px)}
 #sheet .pbot .btn+.btn{margin-top:8px}
+
+/* Große Kacheln zur Trainingsauswahl */
+.bigs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}.lh1{margin-top:8px}
+.big{position:relative;overflow:hidden;min-height:136px;padding:12px;border-radius:16px;text-align:left;display:flex;flex-direction:column;align-items:flex-start;background:color-mix(in srgb,var(--c) 20%,var(--soft))}
+.big b{font:700 20px/1.1 var(--head);position:relative;z-index:1;overflow-wrap:anywhere;hyphens:auto}.big small{position:relative;z-index:1;margin-top:3px;color:inherit;line-height:1.2}
+.big .exi{position:absolute;right:0;bottom:-2px;width:88px;height:88px;background:none}.big .mu{fill:none}
+.big.full{background:var(--c);color:var(--on)}.big.full .exi{--steel:color-mix(in srgb,var(--on),transparent 45%)}
+.otabs{display:grid;grid-template-columns:repeat(4,auto);gap:6px;margin-top:12px}.otabs button{padding:0 6px;min-height:46px;border-radius:12px;background:var(--soft);font-weight:600;font-size:15px}.otabs [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.lk{list-style:none;margin:14px 0 0;padding:0}.lk li{display:flex;align-items:center;gap:14px;padding:5px 0;font-size:17px}.lk li span{flex:1}.lk .exi{width:60px;height:60px}
+.big:last-child:nth-child(odd){grid-column:1/-1;min-height:104px}
