@@ -151,6 +151,13 @@ const UP = 'M54 20V9M50.5 12.5L54 9L57.5 12.5', POSE = {
   hockey: { h: [35, 15], n: [30, 22], p: [21, 35], a: [[36, 32, 40, 40]], l: [[33, 42, 29, 56, 34, 56], [14, 45, 6, 54]], g: 'M4 61H60', x: '<path d="M38 35L50 58Q54 60 57 56" fill="none" stroke="#c98a4b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="60" cy="58" r="1.9" fill="#fff" stroke="#0007" stroke-width=".7"/>' },
   skate: { h: [35, 12], n: [30, 20], p: [22, 33], a: [[25, 29, 17, 32], [39, 27, 46, 22]], l: [[33, 41, 30, 53, 35, 53], [15, 43, 5, 48]], g: 'M4 62H60', x: '<circle cx="28" cy="58.4" r="1.4" fill="#d9534a" stroke="#0007" stroke-width=".7"/><circle cx="31.4" cy="58.4" r="1.4" fill="#d9534a" stroke="#0007" stroke-width=".7"/><circle cx="34.8" cy="58.4" r="1.4" fill="#d9534a" stroke="#0007" stroke-width=".7"/>' },
   yoga: { v: 1, h: [30, 12], n: [30, 21], p: [30, 36], a: [[43, 21, 55, 21]], l: [[44, 44, 45, 57], [18, 47, 7, 57]], g: 'M2 61H60' },
+  kpush: { h: [51, 30], n: [44, 34], p: [29, 43], a: [[46, 43, 44, 53]], l: [[19, 53, 8, 47]], g: 'M4 57H60' },
+  taps: { h: [51, 28], n: [44, 32], p: [27, 39], a: [[51, 40, 46, 34], [46, 41, 44, 51]], l: [[16, 45, 7, 52]], g: 'M4 56H60' },
+  armk: { v: 1, h: [32, 11], n: [32, 20], p: [32, 36], a: [[45, 20, 55, 19]], l: [[37, 47, 38, 58]], c: 'M59 11Q63 19 59 27M57 24L59 27L62 25.5M5 11Q1 19 5 27M7 24L5 27L2 25.5' },
+  slunge: { v: 1, h: [38, 18], n: [38, 27], p: [40, 42], a: [[44, 35, 38, 33], [32, 35, 37, 33]], l: [[50, 46, 49, 58], [26, 50, 14, 58]], g: 'M4 62H60' },
+  scher: { h: [10, 47], n: [18, 50], p: [35, 51], a: [[25, 54, 33, 55]], l: [[47, 44, 59, 37], [49, 51, 62, 51]], g: 'M4 58H62' },
+  kelb: { v: 1, h: [32, 11], n: [32, 20], p: [32, 36], a: [[46, 15, 37, 10], [27, 28, 27, 14]], l: [[33, 33, 35, 45], [27, 47, 26, 58]], g: 'M8 62H56' },
+  rplank: { h: [12, 28], n: [20, 32], p: [36, 40], a: [[18, 42, 18, 52]], l: [[47, 45, 58, 51]], g: 'M4 56H62' },
   none: { g: 'M20 32H44M14 20V44M20 16V48M44 16V48M50 20V44' }
 };
 const GROUPS = ['Brust', 'Rücken', 'Schultern', 'Bizeps', 'Trizeps', 'Beine', 'Po', 'Waden', 'Bauch', 'Unterarme', 'Ganzkörper & HIIT', 'Ausdauer', 'Mobilität'];
@@ -357,7 +364,18 @@ Brust dehnen|mo|door|2|45 s
 Schultern mit Stab|mo|stick|2|45 s
 Brustwirbelsäule drehen|mo|trot|2|45 s
 Faszienrolle Rücken|mo|roll|2|60 s
-Baum|mo|tree|2|30 s`.split('\n').map(l => { const [n, m, p, s, r, b] = l.split('|'), [k, w] = p.split(':'); return { n, m, k, w, s: +s, r, b: !!b }; });
+Baum|mo|tree|2|30 s
+Liegestütze auf Knien|br|kpush|3|8–15
+Shoulder Taps|ba|taps|3|20
+Armkreisen|sc|armk|3|30 s
+Sumo Squats ohne Gewicht|ad|plie:-|3|15–20
+Seitliche Ausfallschritte|ad|slunge|3|12–16
+Wadenheben ohne Gewicht|wa|calf:-|3|15–25
+Russian Twist ohne Gewicht|ba|twist:-|3|20–30
+Beinschere|ba|scher|3|30 s
+Raupengang|gz|pike|3|6–10
+Knie zum Ellenbogen|ba|kelb|3|20–30
+Reverse Plank|po|rplank|3|30 s`.split('\n').map(l => { const [n, m, p, s, r, b] = l.split('|'), [k, w] = p.split(':'); return { n, m, k, w, s: +s, r, b: !!b }; });
 // Sportart | Haltung | MET (Energieverbrauch, Richtwert) | übliche Minuten
 const SPORTS = `HIIT-Kurs|sqjump|8|45
 Jumping Fitness|tramp|7|45

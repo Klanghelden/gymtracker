@@ -10,6 +10,7 @@ const MOVES = (() => {
   const guard = { a: [41, 17], b: [43, 19] };
   return {
     'Burpees': { k: [[160, { ...stand, p: [32, 33], f: [32, G, 0], e: [32, G, 0], a: [35, 35], b: [35, 35] }], [420, {}], [400, crouch], [260, plank], [400, {}], [230, crouch], [190, { p: [30, 35], t: 22, a: [46, 21], b: [46, 21], f: [32, 56.6, 12], e: [32, 56.6, 12] }], [120, air], [190, {}], [150, { p: [30.5, 29.5], t: 5, a: [46, 14], b: [46, 14], f: [31, 54.5, 25], e: [31, 54.5, 25] }], [240, { ...stand, p: [30, 37], t: 12, f: [32, G, 0], e: [32, G, 0], a: [37, 38], b: [37, 38] }]] },
+    'Raupengang': { k: [[500, { ...stand, p: [8, 33], t: 3, f: [8, G, 0], e: [8, G, 0], a: [11, 35], b: [11, 35] }], [250, {}], [650, { p: [5, 32.6], t: 114, a: [22, 57.6], b: [22, 57.6] }], [600, { p: [17.4, 32], t: 118, a: [33, 57.6], b: [33, 57.6], f: [8, 55.5, 35], e: [8, 55.5, 35] }], [500, plank], [600, { p: [17.4, 32], t: 118, a: [33, 57.6], b: [33, 57.6], f: [8, 55.5, 35], e: [8, 55.5, 35] }], [650, { p: [5, 32.6], t: 114, a: [22, 57.6], b: [22, 57.6], f: [8, G, 0], e: [8, G, 0] }]] },
     'Liegestütze': { vb: '-2 -2 68 68', k: [[250, plank], [800, {}], [150, { p: [31, 52], t: 85.5, a: [46.5, 57.6], b: [46.5, 57.6] }], [650, {}]] },
     'Mountain Climbers': { vb: '-2 -2 68 68', k: [[330, { ...plank, p: [31, 44], t: 66, f: [7.5, 54.5, 78], e: [36, 54.5, 60] }], [90, { f: [36, 54.5, 60], e: [7.5, 54.5, 78] }], [330, {}], [90, { f: [7.5, 54.5, 78], e: [36, 54.5, 60] }]] },
     'Plank': { vb: '-2 -2 68 68', k: [[1400, { p: [29.5, 50.6], t: 81.5, a: [55, 57.6], b: [55, 57.6], f: [5, 54.5, 78], e: [5, 54.5, 78] }], [1400, { p: [29.5, 49.7], t: 82.5 }]] },
@@ -204,6 +205,16 @@ const GERAET = (() => {
     clean: { s: [{ d: [0, 8], a: [[42, 40, 42, 50]] }, { d: [0, -1], a: [[49, 22, 44, 31]] }, {}, { d: [0, 0], a: [[43, 31, 42, 41]] }], ms: [550, 0, 350, 700, 600, 0, 550, 300], g: up },
     bike: { rad: 1, s: [{}, {}], ms: [500, 0, 500, 0] }
   };
+  B.kpush = { pin: 1, s: [{ l: [[19, 53, 8, 47]] }, { n: [44, 45.5], p: [28.5, 48], l: [[17.5, 53.5, 7, 47]] }] };
+  const ab = [46, 41, 44, 51], tip = [51, 40, 46, 34];
+  B.taps = { s: [{ a: [ab, ab] }, { a: [tip, ab] }, { a: [ab, ab] }, { a: [ab, tip] }], ms: [350, 250, 350, 100, 350, 250, 350, 100] };
+  B.armk = { kreis: 1, s: [{}, {}], ms: [600, 0, 600, 0] };
+  const steh = { p: [32, 36], n: [32, 20], h: [32, 11], a: [[41, 29, 34, 26], [23, 29, 30, 26]], l: [[37, 47, 38, 58], [27, 47, 26, 58]] }, dreh = o => ({ h: [64 - o.h[0], o.h[1]], n: [64 - o.n[0], o.n[1]], p: [64 - o.p[0], o.p[1]], a: [o.a[1], o.a[0]].map(q => q.map((c, i) => i % 2 ? c : 64 - c)), l: [o.l[1], o.l[0]].map(q => q.map((c, i) => i % 2 ? c : 64 - c)) });
+  B.slunge = { s: [steh, POSE.slunge, steh, dreh(POSE.slunge)].map(({ p, n, h, a, l }) => ({ p, n, h, a, l })), ms: [650, 250, 650, 150, 650, 250, 650, 150] };
+  const kopf = { ...steh, a: [[46, 15, 37, 10], [18, 15, 27, 10]] };
+  B.kelb = { lin: 1, s: [kopf, POSE.kelb, kopf, dreh(POSE.kelb)].map(({ p, n, h, a, l }) => ({ p, n, h, a, l })), ms: [380, 180, 380, 80, 380, 180, 380, 80] };
+  B.scher = { s: [{}, { l: [[49, 51, 62, 51], [47, 44, 59, 37]] }], ms: [420, 0, 420, 0], vb: '-2 -4 72 72' };
+  B.rplank = { pin: 1, s: [{ p: [35, 47], l: [[46, 49, 58, 51.5]] }, {}], ms: [800, 1100, 900, 300] };
   B.crunch = { s: [{ h: [10, 45], n: [17, 48.5], a: [[21, 39, 12, 38]] }, {}], ms: [800, 300, 1000, 250] };
   // Übungen, die sich vom Standbild ihrer Gruppe unterscheiden
   const lauf = (hub, ms) => ({ lauf: hub, s: [{}, {}], ms: [ms, 0, ms, 0] });
@@ -251,7 +262,7 @@ const GERAET = (() => {
     const bs = b.a.map((q, i) => seite(oa(v, b.n, i), q)), ls = b.l.map((q, i) => seite(ol(v, b.p, i), q)), al = b.a.map((q, i) => [len(oa(v, b.n, i), q), len(q, q.slice(2))]), ll = b.l.map((q, i) => m.ll || [len(ol(v, b.p, i), q), len(q, q.slice(2))]);
     const W = e.w === '-' ? [] : e.w === 'B' ? [['B', 42]] : (b.w || []).map(x => e.w === 'd' && x[0] === 'p' ? ['d', x[1], x[2]] : x);
     const ms = m.ms || [1000, 250, 1100, 300];
-    return { m, e, b, S, bs, ls, al, ll, W, ms, sum: ms.reduce((a, c) => a + c, 0), vb: m.vb, c: b.c && /V9M|V28M/.test(b.c) ? '' : b.c };
+    return { m, e, b, S, bs, ls, al, ll, W, ms, sum: ms.reduce((a, c) => a + c, 0), vb: m.vb, c: b.c && /V9M|V28M|Q63/.test(b.c) ? '' : b.c };
   }
   const get = n => n in cache ? cache[n] : cache[n] = build(n);
   const mix = (a, b, q) => typeof a === 'number' ? a + (b - a) * q : a && b ? a.map((x, i) => mix(x, b[i], q)) : null;
@@ -260,7 +271,7 @@ const GERAET = (() => {
     const k = i >> 1, z = i % 2 ? 1 : (1 - Math.cos(Math.PI * t / M.ms[i])) / 2, X = S[k % S.length], Y = S[(k + 1) % S.length], phi = 2 * Math.PI * (ms % M.sum) / M.sum;
     const p = mix(X.p, Y.p, z), n = pol(p, mix(X.tw, Y.tw, z), mix(X.tl, Y.tl, z)), dh = mix(X.h, Y.h, z), dw = mix(X.tw, Y.tw, z) - ang(b.p, b.n);
     const a = b.a.map((q, i) => {
-      const o = oa(v, n, i); if (m.pin && !(M.e.k === 'side' && i)) return knick(o, [q[2], q[3]], ...M.al[i], M.bs[i]);
+      const o = oa(v, n, i); if (m.kreis) { const x = Math.cos(phi) * 1.8, y = Math.sin(phi) * 3.6; return [o[0] + 8.6 + x / 2, o[1] - 1 + y / 2, o[0] + 17 + x, o[1] - 1.5 + y]; } if (m.pin && !(M.e.k === 'side' && i)) return knick(o, [q[2], q[3]], ...M.al[i], M.bs[i]);
       const c = mix(X.A[i], Y.A[i], z); if (m.lin) return [o[0] + c[4], o[1] + c[5], o[0] + c[6], o[1] + c[7]];
       const u = pol(o, c[0], c[1]); return [...u, ...pol(u, c[2], c[3])];
     });
@@ -336,4 +347,29 @@ Crunches|Schultern vom Boden heben, Bauch anspannen|Leg dich auf den Rücken, di
 Bicycle Crunches|Fahrrad fahren, Ellenbogen zum anderen Knie|Leg dich auf den Rücken, die Hände sind am Kopf.;Heb die Schultern und beide Beine leicht an.;Zieh ein Knie heran und dreh den anderen Ellenbogen dorthin.;Wechsle die Seiten wie beim Radfahren.|Leichter: Mach es langsamer und halt die Beine höher.
 Dead Bug|Gegenüberliegenden Arm und Bein absenken|Leg dich auf den Rücken, Arme und Knie zeigen nach oben.;Senk einen Arm nach hinten und streck das gegenüberliegende Bein aus.;Komm zurück und wechsle die Seite.|Drück den unteren Rücken die ganze Zeit in den Boden.
 Glute Bridge|Po anheben, oben kurz anspannen|Leg dich auf den Rücken und stell die Füße nah am Po auf.;Drück die Hüfte nach oben, bis Schultern, Hüfte und Knie eine Linie bilden.;Spann den Po oben kurz an und geh langsam wieder runter.|Schwerer: Streck dabei ein Bein aus.
-Box Jumps|Auf die Box springen, oben aufrichten|Stell dich kurz vor die Box.;Geh leicht in die Hocke und schwing die Arme nach hinten.;Spring hoch und lande weich mit beiden Füßen ganz auf der Box.;Richte dich oben auf und steig einzeln wieder runter.|Leichter: Nimm eine niedrige Box oder steig einfach hinauf.`.split('\n').map(l => { const [n, cue, st, tip] = l.split('|'); return [n, { cue, st: st.split(';'), tip }]; }));
+Box Jumps|Auf die Box springen, oben aufrichten|Stell dich kurz vor die Box.;Geh leicht in die Hocke und schwing die Arme nach hinten.;Spring hoch und lande weich mit beiden Füßen ganz auf der Box.;Richte dich oben auf und steig einzeln wieder runter.|Leichter: Nimm eine niedrige Box oder steig einfach hinauf.
+Liegestütze auf Knien|Knie am Boden, Brust Richtung Boden|Knie dich hin und setz die Hände etwas breiter als die Schultern auf.;Bring die Hüfte nach vorn, bis Knie, Po und Schultern eine Linie bilden.;Senk die Brust Richtung Boden und drück dich wieder hoch.|Leichter: Mach die Liegestütze im Stehen an der Wand.
+Diamant-Liegestütze|Hände eng unter der Brust, Ellenbogen am Körper|Setz die Hände unter der Brust so auf, dass sich Daumen und Zeigefinger berühren.;Senk dich ab, die Ellenbogen bleiben nah am Körper.;Drück dich wieder hoch, der Körper bleibt gerade.|Leichter: Setz die Knie ab.
+Liegestütze mit erhöhten Füßen|Füße auf Stuhl oder Sofa, Körper gerade|Leg die Füße auf einen festen Stuhl oder das Sofa.;Setz die Hände etwas breiter als die Schultern auf.;Senk die Brust Richtung Boden und drück dich wieder hoch.|Leichter: Nimm eine niedrigere Stufe.
+Pike Push-ups|Po hoch, Kopf Richtung Boden|Stütz dich auf und schieb den Po weit nach oben.;Beug die Ellenbogen und senk den Kopf zwischen den Händen Richtung Boden.;Drück dich wieder hoch, der Po bleibt oben.|Leichter: Geh nur ein kleines Stück runter.
+Bankdips|Hände an die Stuhlkante, Ellenbogen beugen|Setz dich auf einen festen Stuhl und stütz die Hände neben dem Po auf die Kante.;Rutsch mit dem Po vor den Stuhl.;Beug die Ellenbogen nach hinten und drück dich wieder hoch.|Stell den Stuhl an die Wand, damit er nicht wegrutscht. Leichter: Stell die Füße näher heran.
+Armkreisen|Arme zur Seite, kleine Kreise|Stell dich gerade hin und streck die Arme zur Seite.;Mach kleine, schnelle Kreise.;Wechsle nach der Hälfte die Richtung.|Lass die Schultern dabei unten.
+Sumo Squats ohne Gewicht|Breiter Stand, Zehen nach außen|Stell dich sehr breit hin, die Zehen zeigen nach außen.;Geh gerade nach unten, die Knie zeigen über die Zehen.;Drück dich über die Fersen wieder hoch.|Leichter: Geh nicht so tief.
+Seitliche Ausfallschritte|Großer Schritt zur Seite, Po nach hinten|Stell dich gerade hin.;Mach einen großen Schritt zur Seite und beug dieses Knie, das andere Bein bleibt gestreckt.;Schieb den Po dabei nach hinten.;Drück dich zurück in die Mitte und wechsle die Seite.|Leichter: Mach einen kleineren Schritt.
+Pistol Squats|Kniebeuge auf einem Bein|Stell dich auf ein Bein und streck das andere nach vorn.;Geh langsam in die Hocke, die Arme zeigen nach vorn.;Drück dich über den ganzen Fuß wieder hoch.|Schwere Übung. Leichter: Halt dich am Türrahmen fest oder setz dich auf einen Stuhl.
+Wandsitzen|Rücken an die Wand, Knie im rechten Winkel|Lehn dich mit dem Rücken an eine Wand.;Rutsch nach unten, bis die Knie im rechten Winkel sind.;Halt die Position und atme ruhig weiter.|Leichter: Bleib etwas höher.
+Hip Thrust einbeinig|Po heben, ein Bein bleibt gestreckt|Leg dich auf den Rücken und stell einen Fuß nah am Po auf.;Streck das andere Bein aus.;Drück die Hüfte nach oben, halt kurz und geh langsam runter.|Leichter: Stell beide Füße auf.
+Donkey Kicks|Vierfüßlerstand, Ferse zur Decke drücken|Geh in den Vierfüßlerstand.;Drück ein Bein angewinkelt nach hinten oben, die Ferse zeigt zur Decke.;Spann den Po oben kurz an und geh langsam zurück.|Der Rücken bleibt gerade, geh nicht ins Hohlkreuz.
+Wadenheben ohne Gewicht|Auf die Zehenspitzen, langsam wieder runter|Stell dich hüftbreit hin.;Drück dich hoch auf die Zehenspitzen und halt kurz.;Senk die Fersen langsam wieder ab.|Schwerer: Stell dich mit den Fußballen auf eine Treppenstufe.
+Sit-ups|Ganz aufsetzen, langsam zurück|Leg dich auf den Rücken und stell die Füße auf.;Roll dich Wirbel für Wirbel hoch, bis du sitzt.;Leg dich langsam wieder ab.|Leichter: Nimm die Arme nach vorn oder mach Crunches.
+Beinheben liegend|Gestreckte Beine hoch und langsam runter|Leg dich auf den Rücken, die Arme liegen neben dir.;Heb die gestreckten Beine nach oben.;Senk sie langsam ab, ohne dass sie den Boden berühren.|Leichter: Beug die Knie. Der untere Rücken bleibt am Boden.
+Beinschere|Gestreckte Beine abwechselnd auf und ab|Leg dich auf den Rücken und heb beide Beine leicht an.;Beweg die Beine abwechselnd in kleinen Bewegungen auf und ab.;Drück den unteren Rücken dabei in den Boden.|Leichter: Halt die Beine höher.
+Russian Twist ohne Gewicht|Oberkörper von Seite zu Seite drehen|Setz dich hin, lehn dich leicht zurück und heb die Füße an.;Halt die Hände vor der Brust zusammen.;Dreh den Oberkörper abwechselnd nach links und rechts.|Leichter: Lass die Fersen am Boden.
+Seitstütz|Seitlich aufstützen, Hüfte oben halten|Leg dich auf die Seite und stütz dich auf Hand oder Unterarm.;Heb die Hüfte, bis der Körper eine gerade Linie bildet.;Halt die Position. Nach der Hälfte die Seite wechseln.|Leichter: Setz das untere Knie ab.
+Shoulder Taps|Liegestützposition, Hand zur anderen Schulter|Geh in die Liegestützposition, die Füße stehen etwas breiter.;Tipp mit einer Hand an die gegenüberliegende Schulter.;Setz sie ab und wechsle die Seite, die Hüfte bleibt ruhig.|Leichter: Setz die Knie ab.
+Hollow Hold|Rückenlage, Arme und Beine knapp über dem Boden|Leg dich auf den Rücken und drück den unteren Rücken in den Boden.;Heb Schultern und gestreckte Beine leicht an.;Streck die Arme nach hinten und halt die Position.|Leichter: Beug die Knie oder nimm die Arme nach vorn.
+Bird Dog|Gegenüberliegenden Arm und Bein strecken|Geh in den Vierfüßlerstand.;Streck einen Arm nach vorn und das gegenüberliegende Bein nach hinten.;Halt kurz, komm zurück und wechsle die Seite.|Der Rücken bleibt gerade wie ein Tisch.
+Superman|Bauchlage, Arme und Beine anheben|Leg dich auf den Bauch und streck die Arme nach vorn.;Heb Arme, Brust und Beine gleichzeitig leicht an.;Halt kurz und senk dich langsam ab.|Schau zum Boden, damit der Nacken lang bleibt.
+Raupengang|Vorbeugen, mit den Händen nach vorn laufen|Stell dich hin und beug dich nach vorn, bis die Hände den Boden berühren.;Lauf mit den Händen nach vorn bis in die Liegestützposition.;Lauf mit den Händen zurück und richte dich auf.|Leichter: Beug die Knie, wenn du mit den Händen nicht zum Boden kommst.
+Knie zum Ellenbogen|Im Stehen Knie und anderen Ellenbogen zusammen|Stell dich hin und leg die Hände locker an den Kopf.;Zieh ein Knie hoch und dreh den gegenüberliegenden Ellenbogen dorthin.;Stell das Bein ab und wechsle die Seite.|Richte dich dazwischen immer ganz auf.
+Reverse Plank|Bauch nach oben, Hüfte hochdrücken|Setz dich mit gestreckten Beinen hin und stütz die Hände hinter dir auf.;Drück die Hüfte hoch, bis der Körper gerade ist.;Halt die Position und spann den Po an.|Leichter: Beug die Knie und stell die Füße auf.`.split('\n').map(l => { const [n, cue, st, tip] = l.split('|'); return [n, { cue, st: st.split(';'), tip }]; }));

@@ -34,6 +34,13 @@ const DAYS = {
   home: ['Zuhause ohne Geräte', 'g', ['Kniebeuge ohne Gewicht|4|15–25', 'Liegestütze|4|10–20', 'Reverse Lunges|3|8–12', 'Glute Bridge|3|15–20', 'Crunches|3|15–20', 'Plank|3|40 s']],
   arms: ['Arme', 'w', ['SZ-Curls|4|8–10', 'Enges Bankdrücken|4|8–10|b', 'Hammercurls|3|10–12', 'Trizepsdrücken am Kabel|3|10–12', 'Konzentrationscurls|2|12–15']]
 };
+// Auswahl für zu Hause ohne Geräte, dort tippt man an, worauf man Lust hat
+const HEIM = [
+  ['Oberkörper', ['Liegestütze', 'Liegestütze auf Knien', 'Diamant-Liegestütze', 'Liegestütze mit erhöhten Füßen', 'Pike Push-ups', 'Bankdips', 'Armkreisen', 'Schattenboxen']],
+  ['Beine & Po', ['Kniebeuge ohne Gewicht', 'Reverse Lunges', 'Sumo Squats ohne Gewicht', 'Seitliche Ausfallschritte', 'Glute Bridge', 'Hip Thrust einbeinig', 'Donkey Kicks', 'Wandsitzen', 'Wadenheben ohne Gewicht', 'Pistol Squats']],
+  ['Bauch & Rücken', ['Crunches', 'Sit-ups', 'Bicycle Crunches', 'Beinheben liegend', 'Beinschere', 'Russian Twist ohne Gewicht', 'Plank', 'Seitstütz', 'Shoulder Taps', 'Dead Bug', 'Hollow Hold', 'Bird Dog', 'Superman', 'Reverse Plank']],
+  ['Ganzkörper', ['Hampelmann', 'Kniehebelauf', 'Burpees', 'Mountain Climbers', 'Squat Jumps', 'Ausfallsprünge', 'Skater Jumps', 'Plank Jacks', 'Raupengang', 'Knie zum Ellenbogen']]
+];
 // Auswahl „Ohne Plan loslegen“: Training und Übung auf dem Bild
 const QUICK = {
   hiit: [['hiitA', 'Hampelmann'], ['hiitB', 'Skater Jumps'], ['hiitKurz', 'Kniebeuge ohne Gewicht'], ['tabata', 'Squat Jumps'], ['hiitLeise', 'Glute Bridge'], ['hiitBauch', 'Bicycle Crunches'], ['hiitBeine', 'Reverse Lunges'], ['hiitBox', 'Schattenboxen'], ['hiitLauf', 'Seilspringen'], ['hiitGym', 'Battle Ropes']],
