@@ -564,9 +564,17 @@ const FIRE = { f: ['🔥', 'Du brennst!', 'r'], a: ['👏', 'Applaus!', 'y'], m:
 const cheerAt = v => parseInt(String(v).split(':')[1], 36) || 0, cheerNow = v => FIRE[String(v)[0]] && cheerAt(v) >= day(monday(iso())).getTime();
 const cheers = () => (crew.list || []).flatMap(x => (x.id === crew.uid ? Object.entries(crew.ch || {}) : String(x.c || '').split(',').map(e => { const i = e.indexOf(':'); return [e.slice(0, i), e.slice(i + 1)]; })).filter(([to, v]) => to && cheerNow(v)).map(([to, v]) => ({ from: x.id, name: x.n, to, v, k: v[0] })));
 const cheerNew = () => cheers().filter(c => c.to === crew.uid && c.from !== crew.uid && crew.seen?.[c.from] !== c.v).sort((a, b) => cheerAt(b.v) - cheerAt(a.v));
+// Auftritt beim Anfeuern: großes Zeichen in der Mitte, viele kleine steigen auf. Ohne Text = selbst verschickt.
+function jubel(ks, txt = '') {
+  $('.jub')?.remove(); const b = document.createElement(txt ? 'button' : 'div'), z = (a, b) => (a + Math.random() * (b - a)).toFixed(2), em = ks.map(k => FIRE[k][0]);
+  b.className = `jub j${ks[0]} ${txt ? 'an' : ''}`;
+  b.innerHTML = `<span aria-hidden="true">${[...Array(txt ? 26 : 14)].map((_, i) => `<i style="left:${txt ? (i % 2 ? z(84, 93) : z(-3, 5)) : z(2, 90)}%;font-size:${z(22, txt ? 40 : 50)}px;--w:${txt ? z(-10, 10) : z(-40, 40)}px;animation-duration:${z(1.9, 3.1)}s;animation-delay:${z(0, txt ? 1.5 : .5)}s">${em[i % em.length]}</i>`).join('')}</span><span class="jz" aria-hidden="true">${em.join('')}</span>${txt ? `<b role="status">${esc(txt)}</b><small>Antippen und antworten</small>` : ''}`;
+  if (txt) b.onclick = () => { b.remove(); CREW_A.crewopen(); };
+  (sheet.open ? sheet : document.body).append(b); setTimeout(() => b.remove(), txt ? 4600 : 2600);
+}
 function cheerTell() {
-  const l = cheerNew(), k = l.map(c => c.from + c.v).join(); if (!l.length || k === crew.told || gym.open || sheet.open) return;
-  crew.told = k; crewSave(); toast(l.length === 1 ? `${l[0].name} feuert dich an! ${FIRE[l[0].k][0]}` : `${l.length} aus deiner Gruppe feuern dich an! ${[...new Set(l.map(c => FIRE[c.k][0]))].join('')}`);
+  const l = cheerNew(), k = l.map(c => c.from + c.v).join(), n = l.map(c => c.name); if (!l.length || k === crew.told || gym.open || sheet.open || document.hidden) return;
+  crew.told = k; crewSave(); jubel([...new Set(l.map(c => c.k))], n.length === 1 ? `${n[0]} feuert dich an!` : n.length === 2 ? `${n[0]} und ${n[1]} feuern dich an!` : `${n.length} aus deiner Gruppe feuern dich an!`);
 }
 function crewMe() {
   const st = streak(), m = monday(iso()), prev = st.list.find(x => x.m === shift(m, -7)), days = history().map(w => w.date).filter(d => d <= iso()).sort();
@@ -665,7 +673,7 @@ const CREW_A = {
     const x = crewList().find(x => x.id === id), old = crew.ch; if (!x || !FIRE[k]) return;
     for (let i = 0; cBusy && i < 40; i++) await new Promise(r => setTimeout(r, 100)); if (cBusy) return toast('Einen Moment noch.');
     cBusy = true; crew.ch = { ...Object.fromEntries(Object.entries(old || {}).filter(([to, v]) => cheerNow(v) && crew.list.some(m => m.id === to))), [id]: k + ':' + Date.now().toString(36) }; render(); openSheet('crew');
-    try { const me = crewMe(); await fb('PATCH', `/groups/${crew.code}/members/${crew.uid}?currentDocument.exists=true`, { ...me, at: Date.now() }); crew.sent = JSON.stringify(me); crewSave(); toast(`${FIRE[k][0]} ist unterwegs zu ${x.n}!`); }
+    try { const me = crewMe(); await fb('PATCH', `/groups/${crew.code}/members/${crew.uid}?currentDocument.exists=true`, { ...me, at: Date.now() }); crew.sent = JSON.stringify(me); crewSave(); jubel([k]); }
     catch (e) { crew.ch = old; render(); if (open?.name === 'crew') redraw(); if (e.status === 404) crewGone(); else crewErr(e); }
     cBusy = false;
   },

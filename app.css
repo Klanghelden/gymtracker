@@ -317,3 +317,12 @@ i.mp,.mc-p .bar b{background:var(--mp)}i.mc,.mc-c .bar b{background:var(--mk)}i.
 .fires{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 6px}.fires .kachel{align-items:center;justify-content:center;gap:10px;text-align:center;grid-column:auto!important}.fires .emo{font-size:52px;line-height:1;position:relative}.fires .kachel b{font-size:19px}
 .crz{display:flex;align-items:center;gap:10px;width:calc(100% - 2*var(--pad));margin:14px var(--pad) 0;padding:0;min-height:44px;text-align:left;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .crz svg{width:22px;height:22px;flex:none;fill:none;stroke:light-dark(#b57900,#ffc400);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.crz .pfeil{width:18px;height:18px;stroke:var(--mut)}.crz b{font-weight:600;flex:none}.crz span{flex:1;text-align:right;color:var(--mut);font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.crz.neu span{color:var(--ink);font-weight:600}
+.jub{position:fixed;inset:0;z-index:9;width:100vw;height:100dvh;padding:0 54px;border-radius:0;overflow:hidden;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;color:#fff}
+.jub.an{pointer-events:auto;background:radial-gradient(circle at 50% 44%,var(--j) 0,color-mix(in srgb,var(--j),#0b0b0b 72%) 58%,#0b0b0b 100%);animation:jda 4.6s both}.jf{--j:#d3142b}.ja{--j:#c27a00}.jm{--j:#1f58e0}
+.jub b{font:700 clamp(30px,9.5vw,46px)/1.08 var(--head);max-width:11em;overflow-wrap:anywhere;position:relative}.jub small{color:#fffc;font-size:16px;position:relative}
+.jub .jz{font-size:min(112px,26vw);white-space:nowrap;line-height:1.1;position:relative;animation:jz .7s cubic-bezier(.2,1.7,.4,1) both,jp .8s .8s ease-in-out infinite alternate}.jub:not(.an) .jz{animation:jw 1.5s ease-in both}
+.jub i{position:absolute;bottom:-70px;font-style:normal;line-height:1;opacity:0;animation:jh 2.5s ease-out both}
+@keyframes jda{0%,100%{opacity:0}6%,92%{opacity:1}}@keyframes jz{0%{transform:scale(0) rotate(-25deg)}100%{transform:none}}@keyframes jp{to{transform:scale(1.13)}}
+@keyframes jw{0%{transform:scale(.2);opacity:0}28%{transform:scale(1.15);opacity:1}45%{transform:none;opacity:1}100%{transform:translateY(-75vh) scale(.7);opacity:0}}
+@keyframes jh{0%{transform:none;opacity:0}12%{opacity:1}70%{opacity:1}100%{transform:translate(var(--w),-105vh) rotate(18deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){.jub i{display:none}.jub .jz,.jub:not(.an) .jz{animation:none}}
