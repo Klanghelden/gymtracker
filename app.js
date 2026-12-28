@@ -509,9 +509,9 @@ const field = (id, label, v = '', more = 'inputmode="decimal"') => `<label for="
 const head = t => `<div class="row"><h2>${t}</h2><button class="ico" data-a="close" aria-label="Schließen">×</button></div>`;
 const row = (a, v, ic, t, sub) => `<button class="pick rw" data-a="${a}" data-v="${esc(v)}">${ic}<span>${esc(t)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`;
 // Große Kachel mit Figur, c = Farbe
-const big = (a, v, c, pic, t, sub = '', x = '') => `<button class="big ${c}" data-a="${a}" data-v="${esc(v)}" ${x ? `data-x="${x}"` : ''}><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}${pic}</button>`;
-const OTAB = { hiit: 'HIIT', kraft: 'Kraft', mobil: 'Mobilität', sport: 'Sport' };
-let otab = 'hiit', lookY = 0;
+const big = (a, v, c, pic, t, sub = '', x = '') => `<button class="kachel ${c}" data-a="${a}" data-v="${esc(v)}" ${x ? `data-x="${x}"` : ''}><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}${pic}</button>`;
+const OTAB = { mobil: 'Mobilität', kraft: 'Kraft', hiit: 'HIIT', sport: 'Sport' };
+let otab = 'mobil', lookY = 0;
 const short = n => { const t = n.replace(/^(HIIT|Mobilität) /, ''); return t[0].toUpperCase() + t.slice(1); };
 const dayPic = d => d.kind === 'sport' ? sIcon(d.sport) : exIcon(d.ex[0]?.n || 'Hampelmann');
 const daySub = d => d.kind === 'sport' ? `${d.min} Minuten` : timed(d) ? (m => `${m} ${m === 1 ? 'Minute' : 'Minuten'}`)(mins(d)) : `${d.ex.length} ${d.ex.length === 1 ? 'Übung' : 'Übungen'}`;

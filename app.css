@@ -286,13 +286,13 @@ i.mp,.mc-p .bar b{background:var(--mp)}i.mc,.mc-c .bar b{background:var(--mk)}i.
 
 /* Große Kacheln zur Trainingsauswahl */
 .bigs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}.lh1{margin-top:8px}
-.big{position:relative;overflow:hidden;min-height:136px;padding:12px;border-radius:16px;text-align:left;display:flex;flex-direction:column;align-items:flex-start;color:#fff;background:linear-gradient(145deg,var(--k1),var(--k2));--steel:#ffffffa8}
-.big.r{--k1:#c50f2b;--k2:#ff4d3a}.big.b{--k1:#1443c8;--k2:#3f90ff}.big.g{--k1:#08753a;--k2:#25cc68}.big.y{--k1:#ffcc12;--k2:#ff9500;color:#161616;--steel:#0000008c}.big.w{--k1:#c8fb4f;--k2:#86dd1c;color:#10160f;--steel:#0000008c}
-.big b{font:700 20px/1.1 var(--head);position:relative;z-index:1;overflow-wrap:anywhere;hyphens:auto}.big small{position:relative;z-index:1;margin-top:3px;color:inherit;line-height:1.2}
-.big .exi{position:absolute;right:0;bottom:-2px;width:88px;height:88px;background:none}.big .mu{fill:none}
+.kachel{position:relative;overflow:hidden;min-height:136px;padding:12px;border-radius:16px;text-align:left;display:flex;flex-direction:column;align-items:flex-start;color:#fff;background:linear-gradient(145deg,var(--k1),var(--k2));--steel:#ffffffa8}
+.kachel.r{--k1:#c50f2b;--k2:#ff4d3a}.kachel.b{--k1:#1443c8;--k2:#3f90ff}.kachel.g{--k1:#08753a;--k2:#25cc68}.kachel.y{--k1:#ffcc12;--k2:#ff9500;color:#161616;--steel:#0000008c}.kachel.w{--k1:#c8fb4f;--k2:#86dd1c;color:#10160f;--steel:#0000008c}
+.kachel b{font:700 20px/1.1 var(--head);position:relative;z-index:1;overflow-wrap:anywhere;hyphens:auto}.kachel small{position:relative;z-index:1;margin-top:3px;color:inherit;line-height:1.2}
+.kachel .exi{position:absolute;right:0;bottom:-2px;width:88px;height:88px;background:none}.kachel .mu{fill:none}
 .otabs{display:grid;grid-template-columns:repeat(4,auto);gap:6px;margin-top:12px}.otabs button{padding:0 6px;min-height:46px;border-radius:12px;background:var(--soft);font-weight:600;font-size:15px}.otabs [aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .lk{list-style:none;margin:14px 0 0;padding:0}.lk li{display:flex;align-items:center;gap:14px;padding:5px 0;font-size:17px}.lk li span{flex:1}.lk .exi{width:60px;height:60px}
-.big:last-child:nth-child(odd){grid-column:1/-1;min-height:104px}
+.kachel:last-child:nth-child(odd){grid-column:1/-1;min-height:104px}
 
 /* Kurs wie eine Ampel: blau = Pause, gelb = gleich geht es los, rot = Übung (beim Dehnen grün), grau = angehalten */
 .hi.pau,.hi.prep{background:linear-gradient(165deg,#1238b8,#2f7dff);color:#fff}.hi.work{background:linear-gradient(165deg,#c4001f,#ff3a24);color:#fff}.hi.work.sanft{background:linear-gradient(165deg,#066b33,#1fb85a)}.hi.soon{background:linear-gradient(165deg,#ffd21f,#ff9500);color:#161616}.hi.stop{background:light-dark(#d9d7d2,#3a3935);color:var(--ink)}
