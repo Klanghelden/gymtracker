@@ -265,3 +265,12 @@ i.mp,.mc-p .bar b{background:var(--mp)}i.mc,.mc-c .bar b{background:var(--mk)}i.
 .cd.miss b{background:color-mix(in srgb,var(--ink),transparent 87%);color:var(--ink)}.cd.now b{color:var(--ink);font-weight:700;outline:2px solid var(--ink);outline-offset:2px}.cd[aria-pressed=true]:not(.now) b{outline:2px solid var(--mut);outline-offset:2px}
 .cinfo{border-top:1px solid var(--line);margin:8px 4px 0;padding-top:10px;line-height:1.4}
 @media(max-width:350px){.cd{min-height:42px}.cd b{width:32px;height:32px}}
+
+/* Bewegte Übungen und Anleitungen */
+.hp button{position:relative;padding:0;height:100%;min-height:0;display:grid;place-items:center;overflow:hidden;border-radius:20px}.hp button span{position:absolute;right:10px;top:10px;background:#161616;color:#fff;border-radius:16px;padding:5px 12px;font-size:14px;font-weight:600}
+.cue{margin-top:4px;line-height:1.3}.icb{padding:0;min-height:0;flex:none}
+.how .exi{width:100%;max-width:330px;height:auto;aspect-ratio:1;margin:12px auto 0;border-radius:18px}
+.steps{margin:14px 0 0;padding:0;list-style:none;counter-reset:s}.steps li{counter-increment:s;display:flex;gap:12px;padding:7px 0;line-height:1.35}.steps li::before{content:counter(s);flex:none;width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-weight:700;font-size:14px}
+.tipp{background:var(--soft);border-radius:12px;padding:11px 14px;margin-top:8px;line-height:1.35}a.btn{display:grid;place-items:center;text-decoration:none}
+@media (max-height:620px){.hp{flex-basis:110px;min-height:110px;margin:8px 0}.hi .hs{margin-top:6px}.hi .ht{font-size:84px}.hi .hc{margin-top:6px}}
+@media (max-height:700px){.hp button span{font-size:0;width:30px;height:30px;padding:0;right:7px;top:7px;display:grid;place-items:center}.hp button span::before{content:'?';font-size:17px}}

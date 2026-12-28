@@ -417,8 +417,10 @@ const FIG = (() => {
   return { f, blob, disc, ax, part, P, pts, arm, leg, face, front, UA, len };
 })();
 const ICONS = {};
-const exIcon = name => ICONS[name] ||= (() => {
-  const { blob, disc, ax, part, P, pts, arm, leg, face, front } = FIG, e = EXBY[name] || SPORTBY[name] || { k: 'none' }, o = POSE[e.k], m = e.m, v = o.v, z = o.s || 1;
+const exIcon = name => ICONS[name] ||= (e => `<svg class="exi" viewBox="0 0 64 64" aria-hidden="true">${figure(POSE[e.k], e)}</svg>`)(EXBY[name] || SPORTBY[name] || { k: 'none' });
+// Zeichnet eine Haltung, für die Standbilder hier und für die Bewegungen in moves.js
+function figure(o, e) {
+  const { blob, disc, ax, part, P, pts, arm, leg, face, front } = FIG, m = e.m, v = o.v, z = o.s || 1;
   const mir = q => q.map((x, i) => i % 2 ? x : 64 - x), shift = (q, x, y) => q.map((c, i) => c + (i % 2 ? y : x));
   const W = e.w === '-' ? [] : e.w === 'B' ? [['B', 42]] : (o.w || []).map(x => e.w === 'd' && x[0] === 'p' ? ['d', x[1], x[2]] : x);
   let out = o.x0 || '';
@@ -475,5 +477,5 @@ const exIcon = name => ICONS[name] ||= (() => {
   }
   W.forEach(([t, x, y]) => { if (t === 'p') out += `<circle class="q" cx="${x}" cy="${y}" r="1.7"/>`; if (t === 'd') out += `<circle class="p" cx="${x}" cy="${y}" r="4.2"/><circle class="q" cx="${x}" cy="${y}" r="1.3"/>`; if (t === 'D') out += `<path class="g" d="M${x - 4} ${y}H${x + 4}"/><path class="k" d="M${x - 4.5} ${y - 3}V${y + 3}M${x + 4.5} ${y - 3}V${y + 3}"/>`; });
   if (o.x) out += o.x;
-  return `<svg class="exi" viewBox="0 0 64 64" aria-hidden="true">${out}</svg>`;
-})();
+  return out;
+}
