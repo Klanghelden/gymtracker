@@ -562,11 +562,20 @@ const pct = (d, g) => Math.min(100, Math.round(d / Math.max(1, g) * 100));
 // Anfeuern: je Person zählt das letzte Zeichen dieser Woche, gespeichert als „an:Zeichen:Zeitpunkt“ beim eigenen Stand
 const FIRE = { f: ['🔥', 'Du brennst!', 'r'], a: ['👏', 'Applaus!', 'y'], m: ['💪', 'Weiter so!', 'b'] };
 const cheerAt = v => parseInt(String(v).split(':')[1], 36) || 0, cheerNow = v => FIRE[String(v)[0]] && cheerAt(v) >= day(monday(iso())).getTime();
+// Zähler der Woche je Person hängen hinten dran: "f:zeit:2.1.0" (🔥 👏 💪). Ohne Zähler (ältere Version) gilt es als ein Zeichen.
+const cheerCt = v => { const c = String(v || '').split(':')[2]?.split('.'); return Object.fromEntries(Object.keys(FIRE).map((k, i) => [k, c ? Math.max(0, Math.min(99, parseInt(c[i], 10) || 0)) : +(String(v || '')[0] === k)])); };
+const cheerSum = o => Object.values(o).reduce((a, b) => a + b, 0), cheerMal = n => n > 1 ? ` ${n}\u00a0Mal` : '';
+// Was seit dem letzten Ausblenden oder Antworten dazugekommen ist
+function cheerDiff(v, seen) {
+  const n = cheerCt(v); if (seen && cheerNow(seen)) { const o = cheerCt(seen); for (const k in n) n[k] = Math.max(0, n[k] - o[k]); }
+  if (!cheerSum(n)) n[v[0]] = 1; return n;
+}
+const cheerEmo = o => Object.keys(FIRE).filter(k => o[k]).map(k => FIRE[k][0]).join('');
 const cheers = () => (crew.list || []).flatMap(x => (x.id === crew.uid ? Object.entries(crew.ch || {}) : String(x.c || '').split(',').map(e => { const i = e.indexOf(':'); return [e.slice(0, i), e.slice(i + 1)]; })).filter(([to, v]) => to && cheerNow(v)).map(([to, v]) => ({ from: x.id, name: x.n, to, v, k: v[0] })));
-const cheerNew = () => cheers().filter(c => c.to === crew.uid && c.from !== crew.uid && crew.seen?.[c.from] !== c.v).sort((a, b) => cheerAt(b.v) - cheerAt(a.v));
+const cheerNew = () => cheers().filter(c => c.to === crew.uid && c.from !== crew.uid && crew.seen?.[c.from] !== c.v).map(c => { const ct = cheerDiff(c.v, crew.seen?.[c.from]); return { ...c, ct, sum: cheerSum(ct) }; }).sort((a, b) => cheerAt(b.v) - cheerAt(a.v));
 // Auftritt beim Anfeuern: großes Zeichen in der Mitte, viele kleine steigen auf. Ohne Text = selbst verschickt.
 function jubel(ks, txt = '') {
-  $('.jub')?.remove(); const b = document.createElement(txt ? 'button' : 'div'), z = (a, b) => (a + Math.random() * (b - a)).toFixed(2), em = ks.map(k => FIRE[k][0]);
+  const alt = [...document.querySelectorAll('.jub')]; if (txt) alt.forEach(x => x.remove()); else if (alt.length > 3) alt[0].remove(); const b = document.createElement(txt ? 'button' : 'div'), z = (a, b) => (a + Math.random() * (b - a)).toFixed(2), em = ks.map(k => FIRE[k][0]);
   b.className = `jub j${ks[0]} ${txt ? 'an' : ''}`;
   b.innerHTML = `<span aria-hidden="true">${[...Array(txt ? 26 : 14)].map((_, i) => `<i style="left:${txt ? (i % 2 ? z(84, 93) : z(-3, 5)) : z(2, 90)}%;font-size:${z(22, txt ? 40 : 50)}px;--w:${txt ? z(-10, 10) : z(-40, 40)}px;animation-duration:${z(1.9, 3.1)}s;animation-delay:${z(0, txt ? 1.5 : .5)}s">${em[i % em.length]}</i>`).join('')}</span><span class="jz" aria-hidden="true">${em.join('')}</span>${txt ? `<b role="status">${esc(txt)}</b><small>Antippen und antworten</small>` : ''}`;
   if (txt) b.onclick = () => { b.remove(); CREW_A.crewopen(); };
@@ -574,7 +583,7 @@ function jubel(ks, txt = '') {
 }
 function cheerTell() {
   const l = cheerNew(), k = l.map(c => c.from + c.v).join(), n = l.map(c => c.name); if (!l.length || k === crew.told || gym.open || sheet.open || document.hidden) return;
-  crew.told = k; crewSave(); jubel([...new Set(l.map(c => c.k))], n.length === 1 ? `${n[0]} feuert dich an!` : n.length === 2 ? `${n[0]} und ${n[1]} feuern dich an!` : `${n.length} aus deiner Gruppe feuern dich an!`);
+  crew.told = k; crewSave(); jubel([...new Set(l.flatMap(c => [c.k, ...Object.keys(FIRE).filter(k => c.ct[k])]))], n.length === 1 ? `${n[0]} feuert dich${cheerMal(l[0].sum)} an!` : n.length === 2 ? `${n[0]} und ${n[1]} feuern dich an!` : `${n.length} aus deiner Gruppe feuern dich an!`);
 }
 function crewMe() {
   const st = streak(), m = monday(iso()), prev = st.list.find(x => x.m === shift(m, -7)), days = history().map(w => w.date).filter(d => d <= iso()).sort();
@@ -604,12 +613,23 @@ async function crewSync(force) {
   } catch (e) { cAt = Date.now(); if (e.status === 404) crewGone(); } // ohne Netz: beim nächsten Öffnen wieder
   cBusy = false;
 }
+// Mehrere Tipper hintereinander gehen zusammen raus. Ohne Netz bleibt es gespeichert und geht beim nächsten Abgleich mit.
+let fT;
+function cheerSend() {
+  clearTimeout(fT); fT = setTimeout(async () => {
+    if (!crew.code) return; if (cBusy) return cheerSend(); const me = crewMe(), k = JSON.stringify(me), code = crew.code; if (k === crew.sent) return;
+    cBusy = true;
+    try { await fb('PATCH', `/groups/${code}/members/${crew.uid}?currentDocument.exists=true`, { ...me, at: Date.now() }); if (crew.code === code) { crew.sent = k; crewSave(); } }
+    catch (e) { if (e.status === 404) crewGone(); else toast('Gerade keine Verbindung. Dein Anfeuern geht später raus.'); }
+    cBusy = false;
+  }, 700);
+}
 const crewSoon = () => { if (!crew.code || !S.local) return; clearTimeout(cT); cT = setTimeout(crewSync, 900); };
 // Gruppe im Backup: mit uid und Anmeldung bleibt man auf einem neuen Handy dieselbe Person und steht nicht doppelt in der Liste
 const crewOut = () => crew.code && crew.rt ? { code: crew.code, title: crew.title, owner: crew.owner, uid: crew.uid, rt: crew.rt, name: crew.name, ch: crew.ch || {}, seen: crew.seen || {} } : null;
 function crewParse(c) {
   if (!c || !/^[A-HJ-NP-Z2-9]{8}$/.test(c.code) || !/^[\w-]{10,128}$/.test(c.uid) || typeof c.rt !== 'string' || c.rt.length < 20 || c.rt.length > 4000) return null;
-  const t = (v, n) => String(v ?? '').slice(0, n), m = o => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, v]) => /^[\w-]{10,128}$/.test(k) && /^[a-z]:[0-9a-z]{1,12}$/.test(v)).slice(0, 100));
+  const t = (v, n) => String(v ?? '').slice(0, n), m = o => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, v]) => /^[\w-]{10,128}$/.test(k) && /^[a-z]:[0-9a-z]{1,12}(:\d{1,2}(\.\d{1,2}){2})?$/.test(v)).slice(0, 100));
   return { code: c.code, title: t(c.title, 40) || 'Challenge', owner: t(c.owner, 128), uid: c.uid, rt: c.rt, name: t(c.name, 30) || 'Ohne Namen', ch: m(c.ch), seen: m(c.seen) };
 }
 const crewCan = c => !!c && S.local && (!crew.code || crew.code === c.code && crew.uid !== c.uid);
@@ -637,18 +657,18 @@ function crewStart() {
 const CUPI = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 5.500H3.500C3.500 9 5 10.500 7.300 10.800M17 5.500h3.500c0 3.500-1.500 5-3.800 5.300M12 14v4M8 20.500h8M9.500 20.500c0-1.500 1-2.500 2.500-2.500s2.500 1 2.500 2.500"/></svg>';
 const FLAME = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c.5 3.500 5.500 5.500 5.500 11a5.500 5.500 0 0 1-11 0c0-2 .9-3.500 2-4.500.2 1.500.9 2.300 1.700 2.500C9.800 9 10.300 5.500 12 3z"/></svg>';
 const crewRows = kick => {
-  const ch = cheers(), t0 = day(iso()).getTime(), many = !kick && crewList().length > 1;
+  const ch = cheers(), many = !kick && crewList().length > 1;
   return `<ol class="crew">${crewList().map((x, i) => {
-    const got = Object.keys(FIRE).map(k => [FIRE[k][0], ch.filter(c => c.to === x.id && c.k === k).length]).filter(g => g[1]), my = crew.ch?.[x.id], sent = my && cheerNow(my) && cheerAt(my) >= t0;
-    return `<li class="${x.me ? 'me' : ''}"><i class="p${x.p ? i + 1 : 0}">${i + 1}</i><div><p><b>${esc(x.n)}</b>${x.t === iso() ? '<span class="tod">Heute trainiert</span>' : ''}<span class="cz"><b class="num">${Math.min(x.d, x.g)}</b> von ${x.g}</span></p><div class="bar ${x.p >= 100 ? 'hit' : ''}"><b style="width:${x.p}%"></b></div>${got.length ? `<p class="fh" aria-label="Diese Woche angefeuert">${got.map(([e, n]) => `<span>${e} ${n}</span>`).join('')}</p>` : ''}</div>${kick === true && !x.me ? `<button class="ico" data-a="crewkick" data-v="${esc(x.id)}" aria-label="${esc(x.n)} entfernen">×</button>` : many ? x.me ? '<span class="fire"></span>' : `<button class="fire ${sent ? 'on' : ''}" data-a="sheet" data-v="crewfire" data-x="${esc(x.id)}" aria-label="${esc(x.n)} anfeuern">${sent ? FIRE[my[0]][0] : FLAME}</button>` : ''}</li>`;
+    const got = Object.keys(FIRE).map(k => [FIRE[k][0], ch.filter(c => c.to === x.id).reduce((a, c) => a + cheerCt(c.v)[k], 0)]).filter(g => g[1]), my = crew.ch?.[x.id], sent = my && cheerNow(my) ? cheerSum(cheerCt(my)) : 0;
+    return `<li class="${x.me ? 'me' : ''}"><i class="p${x.p ? i + 1 : 0}">${i + 1}</i><div><p><b>${esc(x.n)}</b>${x.t === iso() ? '<span class="tod">Heute trainiert</span>' : ''}<span class="cz"><b class="num">${Math.min(x.d, x.g)}</b> von ${x.g}</span></p><div class="bar ${x.p >= 100 ? 'hit' : ''}"><b style="width:${x.p}%"></b></div>${got.length ? `<p class="fh" aria-label="Diese Woche angefeuert">${got.map(([e, n]) => `<span>${e} ${n}</span>`).join('')}</p>` : ''}</div>${kick === true && !x.me ? `<button class="ico" data-a="crewkick" data-v="${esc(x.id)}" aria-label="${esc(x.n)} entfernen">×</button>` : many ? x.me ? '<span class="fire"></span>' : `<button class="fire ${sent ? 'on' : ''}" data-a="sheet" data-v="crewfire" data-x="${esc(x.id)}" aria-label="${esc(x.n)} anfeuern">${FLAME}${sent ? `<span class="fnr">${sent}</span>` : ''}</button>` : ''}</li>`;
   }).join('')}</ol>`;
 };
-const cheerCard = () => { const l = cheerNew(); return l.length ? `<div class="anf"><ul>${l.slice(0, 5).map(c => `<li><span class="emo">${FIRE[c.k][0]}</span><b>${esc(c.name)} feuert dich an</b><button class="btn" data-a="crewback" data-v="${esc(c.from)}">Antworten</button></li>`).join('')}</ul><button class="ico" data-a="crewseen" aria-label="Ausblenden">×</button></div>` : ''; };
+const cheerCard = () => { const l = cheerNew(); return l.length ? `<div class="anf"><ul>${l.slice(0, 5).map(c => `<li><span class="emo">${cheerEmo(c.ct)}</span><b>${esc(c.name)} feuert dich${cheerMal(c.sum)} an</b><button class="btn" data-a="crewback" data-v="${esc(c.from)}">Antworten</button></li>`).join('')}</ul><button class="ico" data-a="crewseen" aria-label="Ausblenden">×</button></div>` : ''; };
 // Auf der Startseite nur eine schmale Zeile, alles andere liegt im Blatt dahinter
 function crewHome() {
   if (!S.local) return '';
   const l = crewList(), me = l.findIndex(x => x.me), n = crew.code ? cheerNew() : [];
-  const t = !crew.code ? '' : n.length ? `${FIRE[n[0].k][0]} ${n.length === 1 ? `${esc(n[0].name)} feuert dich an` : `${n.length} feuern dich an`}` : l.length < 2 ? 'Freunde einladen' : l.some(x => x.p) ? `Platz ${me + 1} von ${l.length}` : 'Noch alles offen';
+  const t = !crew.code ? '' : n.length ? `${FIRE[n[0].k][0]} ${n.length === 1 ? `${esc(n[0].name)} feuert dich${cheerMal(n[0].sum)} an` : `${n.length} feuern dich an`}` : l.length < 2 ? 'Freunde einladen' : l.some(x => x.p) ? `Platz ${me + 1} von ${l.length}` : 'Noch alles offen';
   return `<button class="crz ${n.length ? 'neu' : ''}" data-a="${crew.code ? 'crewopen' : 'sheet'}" data-v="crewnew">${CUPI}<b>${crew.code ? 'Challenge' : 'Challenge mit Freunden'}</b><span>${t}</span><svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>`;
 }
 const crewSees = '<p class="mut" style="font-size:14px;margin-top:14px">Deine Gruppe sieht deinen Namen, deine Trainings pro Woche und deine Serie. Gewicht und Essen bleiben auf deinem Handy.</p>';
@@ -660,7 +680,7 @@ const CREW_SH = {
     : head(cInv ? 'Du bist eingeladen!' : 'Mitmachen') + `<form data-f="crewjoin">${field('cr-c', 'Code aus der Einladung', cInv ? codeTxt(cInv) : '', 'autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="ABCD EFGH" required')}${crewName()}${crewSees}<button class="btn wide">Mitmachen</button></form>`,
   crew: () => { if (!crew.code) return head('Challenge'); const w = crewLast(); return head(esc(crew.title)) + (cInv ? '<p class="note" style="border-radius:10px;margin-top:12px;padding:12px">Du hast eine neue Einladung. Verlass zuerst diese Gruppe und öffne den Link dann noch einmal.</p>' : '') + cheerCard() + crewRows() + (w.length ? `<p class="suml">Letzte Woche vorn: <b>${esc(w.join(', '))}</b></p>` : '') + `<div class="cinv"><small>Code zum Mitmachen</small><p class="num ccode">${codeTxt(crew.code)}</p></div><button class="btn wide" data-a="crewshare">Freunde einladen</button><p style="text-align:center;margin-top:10px"><button class="link" data-a="sheet" data-v="crewleave">Gruppe verlassen</button>${crew.owner === crew.uid && crewList().length > 1 ? ' <button class="link" data-a="sheet" data-v="crewedit">Personen entfernen</button>' : ''}</p>`; },
   crewedit: () => head('Personen entfernen') + crewRows(true) + '<button class="btn two wide" style="margin-top:14px" data-a="sheet" data-v="crew">Zurück</button>',
-  crewfire: id => { const x = crewList().find(x => x.id === id); return head(`${esc(x?.n || '')} anfeuern`) + `<div class="fires">${Object.entries(FIRE).map(([k, [e, t, c]]) => `<button class="kachel ${c}" data-a="crewfire" data-v="${esc(id)}" data-x="${k}"><span class="emo">${e}</span><b>${t}</b></button>`).join('')}</div><button class="btn two wide" style="margin-top:10px" data-a="sheet" data-v="crew">Zurück</button>`; },
+  crewfire: id => { const x = crewList().find(x => x.id === id), my = crew.ch?.[id], ct = my && cheerNow(my) ? cheerCt(my) : {}; return head(`${esc(x?.n || '')} anfeuern`) + `<div class="fires">${Object.entries(FIRE).map(([k, [e, t, c]]) => `<button class="kachel ${c}" data-a="crewfire" data-v="${esc(id)}" data-x="${k}"><span class="emo">${e}</span><b>${t}</b>${ct[k] ? `<span class="fnr" aria-label="diese Woche ${ct[k]} Mal geschickt">${ct[k]}</span>` : ''}</button>`).join('')}</div><button class="btn two wide" style="margin-top:10px" data-a="sheet" data-v="crew">Fertig</button>`; },
   crewleave: () => head('Gruppe verlassen?') + '<p>Dein Name und dein Stand werden aus der Gruppe gelöscht. Deine Trainings in der App bleiben.</p><button class="btn wide" data-a="crewleave">Verlassen</button><button class="btn two wide" data-a="sheet" data-v="crew">Zurück</button>',
   crewkick: id => { const x = crewList().find(x => x.id === id); return head(`${esc(x?.n || '')} entfernen?`) + `<p>Der Name und der Stand verschwinden aus der Gruppe. Mit dem Code kann man wieder mitmachen.</p><button class="btn wide" data-a="crewkick" data-v="${esc(id)}" data-x="ja">Entfernen</button><button class="btn two wide" data-a="sheet" data-v="crew">Zurück</button>`; }
 };
@@ -669,13 +689,11 @@ const CREW_A = {
   crewopen() { openSheet('crew'); crewSync(); },
   crewseen() { cheerSeen(); if (open?.name === 'crew') redraw(); },
   crewback(id) { cheerSeen(id); openSheet('crewfire', id); },
-  async crewfire(id, k) {
-    const x = crewList().find(x => x.id === id), old = crew.ch; if (!x || !FIRE[k]) return;
-    for (let i = 0; cBusy && i < 40; i++) await new Promise(r => setTimeout(r, 100)); if (cBusy) return toast('Einen Moment noch.');
-    cBusy = true; crew.ch = { ...Object.fromEntries(Object.entries(old || {}).filter(([to, v]) => cheerNow(v) && crew.list.some(m => m.id === to))), [id]: k + ':' + Date.now().toString(36) }; render(); openSheet('crew');
-    try { const me = crewMe(); await fb('PATCH', `/groups/${crew.code}/members/${crew.uid}?currentDocument.exists=true`, { ...me, at: Date.now() }); crew.sent = JSON.stringify(me); crewSave(); jubel([k]); }
-    catch (e) { crew.ch = old; render(); if (open?.name === 'crew') redraw(); if (e.status === 404) crewGone(); else crewErr(e); }
-    cBusy = false;
+  crewfire(id, k) {
+    const x = crewList().find(x => x.id === id), old = crew.ch?.[id]; if (!x || !FIRE[k]) return;
+    const ct = old && cheerNow(old) ? cheerCt(old) : cheerCt(''); ct[k] = Math.min(99, ct[k] + 1);
+    crew.ch = { ...Object.fromEntries(Object.entries(crew.ch || {}).filter(([to, v]) => cheerNow(v) && crew.list.some(m => m.id === to))), [id]: `${k}:${Date.now().toString(36)}:${Object.values(ct).join('.')}` };
+    crewSave(); render(); if (open?.name === 'crewfire') $('.fires', sheet).outerHTML = SH.crewfire(id).match(/<div class="fires">.*?<\/div>/s)[0]; jubel([k]); cheerSend();
   },
   async crewshare() {
     const url = location.origin + location.pathname.replace(/index\.html$/, '') + '#gruppe=' + crew.code, text = `Mach mit bei unserer Trainings-Challenge „${crew.title}“!\n${url}\nCode: ${codeTxt(crew.code)}`;
