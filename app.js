@@ -1027,17 +1027,25 @@ const HAKEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.
 // Wie gut ist das Produkt? Aus Open Food Facts, klein gespeichert: g = Nutri-Score a–e, n = Verarbeitung 1–4, z/s/l = Zucker, gesättigtes Fett, Salz (0 wenig, 1 mittel, 2 viel), b = viele Ballaststoffe
 const NOTE = { a: 'Sehr gut', b: 'Gut', c: 'In Ordnung', d: 'Lieber selten', e: 'Nur ab und zu' };
 const gutOk = q => { if (!q || typeof q !== 'object') return null; const o = {}; if (NOTE[q.g]) o.g = q.g; if ([1, 2, 3, 4].includes(q.n)) o.n = q.n; ['z', 's', 'l'].forEach(k => { if ([0, 1, 2].includes(q[k])) o[k] = q[k]; }); if (q.b === 1) o.b = 1; return Object.keys(o).length ? o : null; };
-const gutAus = p => { const l = p?.nutrient_levels || {}, st = k => ({ low: 0, moderate: 1, high: 2 })[l[k]]; return gutOk({ g: p?.nutriscore_grade, n: Number(p?.nova_group), z: st('sugars'), s: st('saturated-fat'), l: st('salt'), b: Number(p?.nutriments?.fiber_100g) >= 6 ? 1 : 0 }); };
+// Fehlen die Stufen in der Datenbank, werden sie nach denselben Grenzen aus den Nährwerten berechnet, bei Getränken gilt die Hälfte
+const STUFE = { sugars: [5, 22.5], 'saturated-fat': [1.5, 5], salt: [.3, 1.5] };
+const gutAus = p => { const l = p?.nutrient_levels || {}, n = p?.nutriments || {}, half = /\d\s*(ml|cl|l)\b/i.test(p?.quantity || '') ? 2 : 1, st = k => ({ low: 0, moderate: 1, high: 2 })[l[k]] ?? (n[k + '_100g'] == null || isNaN(n[k + '_100g']) ? undefined : +n[k + '_100g'] <= STUFE[k][0] / half ? 0 : +n[k + '_100g'] <= STUFE[k][1] / half ? 1 : 2); return gutOk({ g: p?.nutriscore_grade, n: Number(p?.nova_group), z: st('sugars'), s: st('saturated-fat'), l: st('salt'), b: Number(p?.nutriments?.fiber_100g) >= 6 ? 1 : 0 }); };
 // Gründe: höchstens vier. Bei schlechter Note zählen die Nachteile, sonst auch, was wenig drin ist
 function gruende(q, per) {
   const minus = [q.z === 2 && 'Viel Zucker', q.s === 2 && 'Viel gesättigtes Fett', q.l === 2 && 'Viel Salz', q.n === 4 && 'Stark verarbeitet'].filter(Boolean).map(t => [t, 'mi']);
-  const plus = [per && per[1] >= 3 && per[1] * 4 >= per[0] * .2 && 'Viel Eiweiß', q.b && 'Viele Ballaststoffe', ...(/[de]/.test(q.g || '') ? [] : [q.n === 1 && 'Kaum verarbeitet', q.z === 0 && 'Wenig Zucker', q.l === 0 && 'Wenig Salz'])].filter(Boolean).map(t => [t, 'pl']);
+  const plus = [q.g && per && per[1] >= 3 && per[1] * 4 >= per[0] * .2 && 'Viel Eiweiß', q.b && 'Viele Ballaststoffe', ...(/[de]/.test(q.g || '') ? [] : [q.n === 1 && 'Kaum verarbeitet', q.z === 0 && 'Wenig Zucker', q.l === 0 && 'Wenig Salz'])].filter(Boolean).map(t => [t, 'pl']);
   return (/[ab]/.test(q.g || '') ? [...plus.slice(0, 4 - Math.min(2, minus.length)), ...minus] : [...minus, ...plus]).slice(0, 4);
 }
-const gutBox = (q, per) => { if (!q) return ''; const g = gruende(q, per);
-  return (q.g ? `<button type="button" class="nsc" data-a="qinfo" aria-expanded="false" aria-label="Nutri-Score ${q.g.toUpperCase()}: ${NOTE[q.g]}. Was heißt das?"><span class="nst" aria-hidden="true">${Object.keys(NOTE).map(k => `<i class="n${k} ${k === q.g ? 'an' : ''}">${k.toUpperCase()}</i>`).join('')}</span><span><small>Nutri-Score</small><strong>${NOTE[q.g]}</strong></span><em aria-hidden="true">?</em></button><p class="nwi" hidden>Der Nutri-Score geht von A bis E und hilft vor allem, ähnliche Produkte zu vergleichen. Er gilt für 100 g, nicht für deine Portion. Auch ein E ist ab und zu völlig in Ordnung.</p>` : '')
-    + (g.length ? `<ul class="gru">${g.map(([t, c]) => `<li class="${c}">${t}</li>`).join('')}</ul>` : ''); };
-const offUrl = code => `https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_de,brands,serving_quantity,nutriments,nutriscore_grade,nova_group,nutrient_levels`;
+// Sportnahrung hat oft keinen Nutri-Score. Dann zeigt die App, wie viel der Kalorien aus Eiweiß kommt
+const EIA = [[50, 'Sehr viel Eiweiß'], [20, 'Viel Eiweiß'], [12, 'Etwas Eiweiß'], [0, 'Wenig Eiweiß']];
+const nInfo = (zahl, klein, gross, text) => `<button type="button" class="nsc" data-a="qinfo" aria-expanded="false">${zahl}<span><small>${klein}</small><strong>${gross}</strong></span><em aria-hidden="true">?</em></button><p class="nwi" hidden>${text}</p>`;
+const gutBox = (q, per) => {
+  q ||= {}; const g = gruende(q, per), ei = per?.[0] >= 5 ? Math.min(100, Math.round(per[1] * 400 / per[0])) : -1;
+  return (q.g ? nInfo(`<span class="nst" role="img" aria-label="Nutri-Score ${q.g.toUpperCase()}">${Object.keys(NOTE).map(k => `<i class="n${k} ${k === q.g ? 'an' : ''}">${k.toUpperCase()}</i>`).join('')}</span>`, 'Nutri-Score', NOTE[q.g], 'Der Nutri-Score geht von A bis E und hilft vor allem, ähnliche Produkte zu vergleichen. Er gilt für 100 g, nicht für deine Portion. Auch ein E ist ab und zu völlig in Ordnung.')
+    : ei >= 0 ? nInfo(`<span class="eia ${ei >= 20 ? 'ho' : ei >= 12 ? 'mi' : ''}"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17"/>${ei ? `<circle class="v" cx="20" cy="20" r="17" pathLength="100" stroke-dasharray="${ei} 200" transform="rotate(-90 20 20)"/>` : ''}</svg><b>${ei}<small>%</small></b></span>`, 'Kalorien aus Eiweiß', EIA.find(([a]) => ei >= a)[1], `${ei} % der Kalorien kommen aus Eiweiß. Einen Nutri-Score gibt es für dieses Produkt nicht, bei Sportnahrung wie Proteinpulver ist er oft nicht vorgesehen.`) : '')
+    + (g.length ? `<ul class="gru">${g.map(([t, c]) => `<li class="${c}">${t}</li>`).join('')}</ul>` : '');
+};
+const offUrl = code => `https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_de,brands,quantity,serving_quantity,nutriments,nutriscore_grade,nova_group,nutrient_levels`;
 // Früher gespeicherte Produkte haben noch keine Bewertung: im Hintergrund nachladen
 async function gutNach(code, per) {
   try { const r = await fetch(offUrl(code), { signal: AbortSignal.timeout(10000), credentials: 'omit' }); if (!r.ok) return; const q = gutAus((await r.json()).product); if (!q || scanned !== code || open?.name !== 'food' || !$('#gut')) return; scanQ = q; $('#gut').innerHTML = gutBox(q, per); } catch {}
@@ -1052,7 +1060,7 @@ async function lookup(code) {
     if (!r.ok && r.status !== 404) throw 0;
     const p = (await r.json()).product; if (me !== scan) return;
     const n = p?.nutriments || {}, val = k => Math.max(0, Number(n[k]) || 0), kcal = val('energy-kcal_100g') || val('energy_100g') / 4.184;
-    const title = String(p?.product_name_de || p?.product_name || '').trim(), brand = String(p?.brands || '').split(',')[0].trim();
+    const klar = t => String(t || '').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, '’').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim(), title = klar(p?.product_name_de || p?.product_name), brand = klar(String(p?.brands || '').split(',')[0]);
     const name = (brand && !title.toLowerCase().includes(brand.toLowerCase()) ? `${title} (${brand})` : title).slice(0, 80);
     const known = n['energy-kcal_100g'] != null || n.energy_100g != null;
     fillProduct(code, { name, g: Math.min(2000, num(p?.serving_quantity)), per: known ? [kcal, val('proteins_100g'), val('carbohydrates_100g'), val('fat_100g')] : null, q: known ? gutAus(p) : null });
@@ -1061,7 +1069,7 @@ async function lookup(code) {
 function fillProduct(code, p) {
   openSheet('food'); $('#rec').innerHTML = ''; scanned = p.shop ? null : code; scanQ = gutOk(p.q); foodBase = p.per; $('#f-name').value = p.name || '';
   const i = $('#prod'), b = $('.scanbtn', sheet), nein = !p.per; i.hidden = false; i.className = nein ? 'nix' : ''; if (b) b.hidden = true;
-  i.innerHTML = `<div class="tref"><b class="hk">${nein ? '!' : HAKEN}</b><span><small>${nein ? (p.shop ? 'Barcode aus dem Markt' : p.name ? 'Nährwerte fehlen' : 'Nicht in der Datenbank') : 'Produkt erkannt'}</small><strong>${esc(p.name || 'Unbekanntes Produkt')}</strong></span><button type="button" class="link" data-a="sheet" data-v="scan">Neu scannen</button></div>`
+  i.innerHTML = `<div class="tref"><b class="hk">${nein ? '!' : HAKEN}</b><span><small>${nein ? (p.shop ? 'Barcode aus dem Markt' : p.name ? 'Nährwerte fehlen' : 'Nicht in der Datenbank') : 'Produkt erkannt'}</small><strong ${p.name?.length > 30 ? 'class="lang"' : ''}>${esc(p.name || 'Unbekanntes Produkt')}</strong></span><button type="button" class="link" data-a="sheet" data-v="scan">Neu scannen</button></div>`
     + (p.per ? `<div id="gut">${gutBox(scanQ, p.per)}</div><p class="p100">${p.g ? 'Pro 100 g' : 'Pro 100 g. Trag noch die Menge ein.'}</p><div class="per">${[[fmt(p.per[0]), 'Kalorien'], [fmt(p.per[1], 1) + ' g', 'Eiweiß'], [fmt(p.per[2], 1) + ' g', 'Kohlenhydrate'], [fmt(p.per[3], 1) + ' g', 'Fett']].map(([a, t]) => `<div><b>${a}</b><small>${t}</small></div>`).join('')}</div>` : `<p>${p.shop ? 'Er stammt zum Beispiel von der Fleischtheke und steht in keiner Datenbank. Trag die Werte von der Packung ein.' : 'Trag die Angaben von der Packung ein. Beim nächsten Scan sind sie da.'}</p>`);
   if (p.per && !scanQ && scanned) gutNach(code, p.per);
   if (p.per && p.g) { $('#f-g').value = inp(p.g); scale(); }
