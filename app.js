@@ -97,9 +97,14 @@ function putFood(date, id, item) {
 }
 const ready = () => S.live || (toast('Deine Daten laden noch. Gleich nochmal versuchen.'), false);
 
+// Wer die App schon länger hat, wird einmal nach der Figur gefragt
+function askSex() {
+  if (!S.settings.onb || S.settings.sex || S.settings.sexq) return;
+  setTimeout(() => { if (sheet.open || gym.open || act || onb || $('.jub') || document.hidden) return; put('main', 'settings', { ...S.settings, sexq: 1 }); openSheet('sex'); }, 1200);
+}
 async function boot(hot) {
   if (hot?.tab) { S.tab = hot.tab; S.day = hot.day || S.day; }
-  if (!window.claude) { bootLocal(); render(); crewStart(); return; }
+  if (!window.claude) { bootLocal(); render(); crewStart(); askSex(); return; }
   render();
   const slow = setTimeout(() => { S.slow = true; render(); }, 10000);
   let d = null, id = null;
@@ -322,9 +327,9 @@ function hello(p, done) {
 }
 
 // ---------- Einstieg beim ersten Start ----------
-let onb = null;
+let onb = null, sexT;
 const needOnb = () => S.live && !S.mem && !act && !S.settings.onb;
-const newOnb = () => ({ i: 0, st: S.plan ? ['name', 'goal'] : ['name', 'goal', 'days', 'body', 'plan'], name: S.settings.name || '', goals: [...(S.settings.goals || [])], days: 3, exp: 0, kg: '', ziel: inp(S.settings.goal) });
+const newOnb = () => ({ i: 0, st: S.plan ? ['name', 'sex', 'goal'] : ['name', 'sex', 'goal', 'days', 'body', 'plan'], sex: S.settings.sex || '', name: S.settings.name || '', goals: [...(S.settings.goals || [])], days: 3, exp: 0, kg: '', ziel: inp(S.settings.goal) });
 // Pläne nach Tagen, Zielen und Erfahrung sortieren
 function suggest() {
   return SPLITS.map((s, i) => {
@@ -333,9 +338,13 @@ function suggest() {
     p += full ? [3, 1, -1][onb.exp] : [-3, 0, 2][onb.exp]; return { i, p, s };
   }).sort((a, b) => b.p - a.p).slice(0, 3);
 }
+// Wer die Übungen vormacht: beim Start gefragt, später unter „Deine Ziele“ zu ändern
+const isW = () => (onb ? onb.sex : S.settings.sex) === 'w';
+const sexTiles = (sel, a) => `<div class="sexw" role="group" aria-label="Figur">${[['w', 'Frau'], ['m', 'Mann']].map(([k, t]) => `<button type="button" data-a="${a}" data-v="${k}" aria-pressed="${sel === k}">${alsFigur(k === 'w', () => exIcon('Hampelmann'))}<b>${t}</b></button>`).join('')}</div>`;
 const OB = {
+  sex: () => `<h1>Welche Figur passt zu dir?</h1><p class="ot">Sie macht dir alle Übungen vor. Du kannst das jederzeit ändern.</p>${sexTiles(onb.sex, 'osex')}`,
   name: () => `${BOLT}<h1>Schön, dass du da bist!</h1><p class="ot">Ich begleite dich beim Training, beim Essen und auf dem Weg zu deinem Ziel. Wie heißt du?</p><form data-f="onb"><input id="o-name" value="${esc(onb.name)}" placeholder="Dein Vorname" autocomplete="given-name" autocapitalize="words" maxlength="30" aria-label="Dein Vorname" enterkeyhint="next"><button class="btn wide">Weiter</button></form>${S.plan ? '' : '<button class="link obk" data-a="import">Ich habe schon ein Backup</button>'}<input id="file" type="file" accept=".json,application/json" hidden>`,
-  goal: () => `<h1>Was möchtest du erreichen${onb.name ? ', ' + esc(onb.name) : ''}?</h1><p class="ot">Du kannst mehrere Ziele antippen.</p><div class="ogo">${Object.entries(GOALS).map(([k, g]) => `<button class="rw" data-a="ogoal" data-v="${k}" aria-pressed="${onb.goals.includes(k)}">${exIcon(g[1])}<span>${g[0]}</span><i></i></button>`).join('')}</div><button class="btn wide" data-a="onext" ${onb.goals.length ? '' : 'disabled'}>${onb.st.length > 2 ? 'Weiter' : 'Fertig'}</button>`,
+  goal: () => `<h1>Was möchtest du erreichen${onb.name ? ', ' + esc(onb.name) : ''}?</h1><p class="ot">Du kannst mehrere Ziele antippen.</p><div class="ogo">${Object.entries(GOALS).map(([k, g]) => `<button class="rw" data-a="ogoal" data-v="${k}" aria-pressed="${onb.goals.includes(k)}">${exIcon(g[1])}<span>${g[0]}</span><i></i></button>`).join('')}</div><button class="btn wide" data-a="onext" ${onb.goals.length ? '' : 'disabled'}>${onb.st.length > 3 ? 'Weiter' : 'Fertig'}</button>`,
   days: () => `<h1>Wie oft willst du trainieren?</h1><p class="ot">Lieber realistisch als perfekt. Du kannst es jederzeit ändern.</p><div class="onum" role="group" aria-label="Tage pro Woche">${[2, 3, 4, 5, 6].map(n => `<button data-a="oset" data-v="days" data-x="${n}" aria-pressed="${onb.days === n}">${n}</button>`).join('')}</div><p class="mut" style="text-align:center;margin-top:8px">Tage pro Woche</p><h2 style="margin-top:30px">Wie viel Erfahrung hast du?</h2><div class="ogo">${[['Ich fange gerade an'], ['Ich trainiere ab und zu'], ['Ich bin schon lange dabei']].map(([t], k) => `<button class="rw" data-a="oset" data-v="exp" data-x="${k}" aria-pressed="${onb.exp === k}"><span>${t}</span><i></i></button>`).join('')}</div><button class="btn wide" data-a="onext">Weiter</button>`,
   body: () => `<h1>Wo startest du?</h1><p class="ot">So siehst du später, wie weit du gekommen bist. Beides ist freiwillig und bleibt auf deinem Handy.</p><form data-f="onb"><div class="g2">${field('o-kg', 'Dein Gewicht in kg', onb.kg)}${field('o-ziel', 'Dein Wunschgewicht in kg', onb.ziel)}</div><button class="btn wide">Weiter</button></form>`,
   plan: () => { const l = suggest(); return `<h1>${onb.name ? esc(onb.name) + ', das' : 'Das'} passt zu dir</h1><p class="ot">Tippe einen Plan an, um ihn dir anzusehen.</p><div class="cards">${l.map(({ s, i }, k) => planCard(tName(s), `${tLen(s)} Tage`, tWeek(s), `data-a="tpl" data-v="${i}"`, k ? '' : '<em>Empfohlen</em>')).join('')}</div><button class="btn two wide" data-a="oall">Alle Pläne ansehen</button><button class="link obk" data-a="oown">Eigenen Plan erstellen</button>`; }
@@ -347,7 +356,7 @@ function onbView() {
 // Angaben sichern, vor der Planauswahl oder am Ende
 function saveOnb(o) {
   const kg = num(o.kg), z = num(o.ziel), t = iso();
-  put('main', 'settings', { ...S.settings, name: o.name, goals: o.goals, ...(z >= 20 && z <= 400 ? { goal: z } : {}), onb: 1 });
+  put('main', 'settings', { ...S.settings, name: o.name, goals: o.goals, ...(o.sex ? { sex: o.sex } : {}), ...(z >= 20 && z <= 400 ? { goal: z } : {}), onb: 1 });
   if (kg >= 20 && kg <= 400) put('weights', t, { date: t, kg });
 }
 
@@ -500,6 +509,7 @@ document.addEventListener('pointermove', hover); document.addEventListener('poin
 
 let last = '';
 function render() {
+  FEM.on = isW();
   let h;
   if (!S.live && !S.plan) h = `<p class="load">${S.slow ? 'Deine Daten sind gerade nicht erreichbar. Prüf deine Verbindung, es wird weiter versucht.' : 'Deine Daten werden geladen …'}</p>`;
   else h = (S.mem ? '<p class="note">Vorschau: Hier wird nichts dauerhaft gespeichert.</p>' : S.slow ? '<p class="note">Keine Verbindung. Du siehst vielleicht nicht den neuesten Stand.</p>' : '') + (onb || needOnb() ? onbView() : V[S.tab]());
@@ -540,15 +550,15 @@ const logSport = (sport, d) => { lg = { sport, name: d?.name || sport, color: d?
 // Tastenfeld fürs Gewicht: eine Nachkommastelle, das Komma setzt sich bei Bedarf selbst (955 wird 95,5)
 let wg = { v: '', d: '' };
 // ---------- Körpermaße ----------
-// Name, wo gemessen wird, Linie auf der Figur (von x, y bis x, y und Durchhang)
+// Name, wo gemessen wird, Linie auf der Figur (von x, y bis x, y und Durchhang), einmal für Mann und einmal für Frau
 const MASS = {
-  br: ['Brust', 'An der breitesten Stelle, auf Höhe der Brustwarzen.', [38.5, 66, 81.5, 66, 6]],
-  ar: ['Oberarm', 'An der dicksten Stelle, Arm locker hängen lassen. Immer dieselbe Seite.', [84, 75, 97, 71.5, 3]],
-  ta: ['Taille', 'An der schmalsten Stelle, zwischen unterster Rippe und Beckenknochen.', [43.5, 92, 76.5, 92, 5]],
-  ba: ['Bauch', 'Auf Höhe des Bauchnabels. Nicht einziehen.', [42.5, 105, 77.5, 105, 5]],
-  hu: ['Hüfte', 'An der breitesten Stelle, einmal um den Po.', [37.5, 124, 82.5, 124, 6]],
-  ob: ['Oberschenkel', 'An der dicksten Stelle, knapp unter dem Po. Immer dieselbe Seite.', [62, 148, 83, 146, 4]],
-  wa: ['Wade', 'An der dicksten Stelle. Immer dieselbe Seite.', [65, 206, 78, 205, 3]]
+  br: ['Brust', 'An der breitesten Stelle, auf Höhe der Brustwarzen.', [38.5, 66, 81.5, 66, 6], [41.5, 66, 78.5, 66, 6]],
+  ar: ['Oberarm', 'An der dicksten Stelle, Arm locker hängen lassen. Immer dieselbe Seite.', [84, 75, 97, 71.5, 3], [81.5, 74, 92.5, 70.5, 3]],
+  ta: ['Taille', 'An der schmalsten Stelle, zwischen unterster Rippe und Beckenknochen.', [43.5, 92, 76.5, 92, 5], [46.5, 91, 73.5, 91, 5]],
+  ba: ['Bauch', 'Auf Höhe des Bauchnabels. Nicht einziehen.', [42.5, 105, 77.5, 105, 5], [43.5, 104, 76.5, 104, 5]],
+  hu: ['Hüfte', 'An der breitesten Stelle, einmal um den Po.', [37.5, 124, 82.5, 124, 6], [36.5, 126, 83.5, 126, 6]],
+  ob: ['Oberschenkel', 'An der dicksten Stelle, knapp unter dem Po. Immer dieselbe Seite.', [62, 148, 83, 146, 4], [62.5, 148, 83.5, 146, 4]],
+  wa: ['Wade', 'An der dicksten Stelle. Immer dieselbe Seite.', [65, 206, 78, 205, 3], [64.5, 204, 77, 203, 3]]
 };
 let ms = null;
 const bodies = () => Object.values(S.body).sort((a, b) => a.date < b.date ? -1 : 1);
@@ -557,15 +567,22 @@ const mLast = k => bodies().filter(b => b[k] && b.date !== ms.d).at(-1)?.[k];
 const mReady = () => Object.keys(ms.t).length > 0;
 const mRow = k => { const v = mVal(k), l = mLast(k); return `<span>${MASS[k][0]}</span>${v ? `<b class="num">${v}</b><small>cm</small>` : l ? `<b class="num leer">${fmt(l, 1)}</b><small>cm</small>` : '<b class="num leer">–</b>'}`; };
 const spiegel = d => `<path d="${d}"/><path d="${d}" transform="matrix(-1 0 0 1 120 0)"/>`;
-function massFig(sel) {
-  const L = ([a, b, c, d, q]) => `M${a} ${b}Q${(a + c) / 2} ${(b + d) / 2 + q} ${c} ${d}`;
-  return `<svg class="exi" viewBox="8 0 104 258" role="img" aria-label="Figur: ${MASS[sel][0]} wird hier gemessen"><g class="sk">${spiegel('M81 47C89 48 92 55 94 64C97 76 99 86 101 96C103 107 104 115 104.500 124C107 128 106.500 136 103 138C99.500 138 98 132 98.500 125C96 115 93 106 90.500 97C87.500 86 84 76 82 66Z')}${spiegel('M61 132H82.500C84.500 148 81 164 77.500 180C76.500 188 79.500 196 78.500 207C77.500 219 74.500 230 73.500 241H65.500C65 230 64 219 64 207C64 197 65 188 64 180C62.500 164 61 148 61 132Z')}<path d="M54 30H66V41C69 44 72 45 76 46V52H44V46C48 45 51 44 54 41Z"/><ellipse cx="60" cy="21" rx="11.500" ry="14"/></g>
+const MANN = `<g class="sk">${spiegel('M81 47C89 48 92 55 94 64C97 76 99 86 101 96C103 107 104 115 104.500 124C107 128 106.500 136 103 138C99.500 138 98 132 98.500 125C96 115 93 106 90.500 97C87.500 86 84 76 82 66Z')}${spiegel('M61 132H82.500C84.500 148 81 164 77.500 180C76.500 188 79.500 196 78.500 207C77.500 219 74.500 230 73.500 241H65.500C65 230 64 219 64 207C64 197 65 188 64 180C62.500 164 61 148 61 132Z')}<path d="M54 30H66V41C69 44 72 45 76 46V52H44V46C48 45 51 44 54 41Z"/><ellipse cx="60" cy="21" rx="11.500" ry="14"/></g>
 <path d="M48.300 20C46.500 8 52 3.500 60 3.500S73.500 8 71.700 20C70.500 15 68.500 12.500 66 11.500C61 13.500 55 13 52 12C50 14 49 16.500 48.300 20Z" fill="var(--hair)"/><g fill="#4a2f22"><circle cx="55.700" cy="21.500" r="1.100"/><circle cx="64.300" cy="21.500" r="1.100"/></g><path d="M56.500 28Q60 30.500 63.500 28" fill="none" stroke="#8a4f35" stroke-width="1.100" stroke-linecap="round"/>
 <g class="sr"><path d="M42.500 108C40 115 37.500 120 37 127C36.500 137 36.500 147 38 158L57.500 159L60 141L62.500 159L82 158C83.500 147 83.500 137 83 127C82.500 120 80 115 77.500 108Z"/></g>
 <g class="ts"><path d="M50 43.500C53 50 67 50 70 43.500C76 45 83 45.500 87 49C91 53 92.500 59 93.500 64.500L83.500 68C82 74 77.500 84 76.500 92C76 98 78 106 79.500 113C68 116 52 116 40.500 113C42 106 44 98 43.500 92C42.500 84 38 74 36.500 68L26.500 64.500C27.500 59 29 53 33 49C37 45.500 44 45 50 43.500Z"/></g>
-<g class="so">${spiegel('M65 239H74C75 244 80 247 80.500 251.500C80.500 254 78 254.500 72 254.500C66 254.500 64 254 64 250Z')}</g>
-${Object.entries(MASS).filter(([k]) => k !== sel).map(([k, m]) => `<path class="mband" d="${L(m[2])}"/>`).join('')}<path class="mband an0" d="${L(MASS[sel][2])}"/><path class="mband an1" d="${L(MASS[sel][2])}"/>
-${Object.entries(MASS).map(([k, m]) => `<path data-a="mpick" data-v="${k}" d="${L(m[2])}" fill="none" stroke="transparent" stroke-width="13"/>`).join('')}</svg>`;
+<g class="so">${spiegel('M65 239H74C75 244 80 247 80.500 251.500C80.500 254 78 254.500 72 254.500C66 254.500 64 254 64 250Z')}</g>`;
+const FRAU = `<path class="ha" d="M49 24C46 8 52 2 60 2S74 8 71.500 24C73.500 31 76 38 75 47C74 53 71 55 69.500 50C68 44 67.500 36 66 31H54Z"/><g class="sk">${spiegel('M77 47C84.500 48 88.500 54 90 63C92.500 75 94.500 85 96.500 95C98.500 106 99.500 114 100 122C102.500 126 102 134 99 136.500C95.500 136.500 94 130.500 94.500 124C92 114 89.500 106 87 97C84 86 81 76 79 65Z')}${spiegel('M65 214H75.500C74.500 224 73.500 233 72.500 241H66C65.500 232 65 223 65 214Z')}<path d="M55 30H65V41C68 44 72 45.500 77 46.600V60H43V46.600C48 45.500 52 44 55 41Z"/><ellipse cx="60" cy="21" rx="10.700" ry="13.500"/></g>
+<path class="ha" d="M49 22C47 8 52 3 60 3S73 8 71 22C70 16 67 12.500 60.500 9.500C54 12.500 50 16 49 22Z"/><g fill="#4a2f22"><circle cx="55.800" cy="21.500" r="1.200"/><circle cx="64.200" cy="21.500" r="1.200"/></g><path d="M56.500 28Q60 30.500 63.500 28" fill="none" stroke="#b5483f" stroke-width="1.300" stroke-linecap="round"/>
+<g class="sr">${spiegel('M60 107H77C80 113 82.800 119 83.600 126C84.500 138 84.500 150 81.500 163C79.500 172 77 179 76 185C76 192 77.500 197 77.200 205C76.800 212 75.800 217 75 223H65.200C64.800 217 64.300 211 64.200 205C64 197 65 191 64.300 184C62.800 170 61.500 156 60 142Z')}<path class="hip" d="M57 110H63V136L60 141L57 136Z"/></g>
+<g class="ts"><path d="M47 45.500C49 57 71 57 73 45.500L78 46.800C77 53 77.800 59 79 64.500C79.500 73 75 82 73.500 91C73.700 97 76.500 103 78.300 110.500C67 113.500 53 113.500 41.700 110.500C43.500 103 46.300 97 46.500 91C45 82 40.500 73 41 64.500C42.200 59 43 53 42 46.800Z"/><path d="M45.500 69.500Q52 75 58.300 70M61.700 70Q68 75 74.500 69.500" fill="none" stroke-linecap="round" opacity=".7"/></g>
+<g class="so">${spiegel('M65 239H73.500C74.500 244 79 247 79.500 251.500C79.500 254 77 254.500 71.500 254.500C66 254.500 64 254 64 250Z')}</g>`;
+function massFig(sel) {
+  const F = FEM.on ? 3 : 2;
+  const L = ([a, b, c, d, q]) => `M${a} ${b}Q${(a + c) / 2} ${(b + d) / 2 + q} ${c} ${d}`;
+  return `<svg class="exi ${FEM.on ? 'frau' : ''}" viewBox="8 0 104 258" role="img" aria-label="Figur: ${MASS[sel][0]} wird hier gemessen">${FEM.on ? FRAU : MANN}
+${Object.entries(MASS).filter(([k]) => k !== sel).map(([k, m]) => `<path class="mband" d="${L(m[F])}"/>`).join('')}<path class="mband an0" d="${L(MASS[sel][F])}"/><path class="mband an1" d="${L(MASS[sel][F])}"/>
+${Object.entries(MASS).map(([k, m]) => `<path data-a="mpick" data-v="${k}" d="${L(m[F])}" fill="none" stroke="transparent" stroke-width="13"/>`).join('')}</svg>`;
 }
 const DEL = 'aria-label="Letzte Ziffer löschen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6.500-7zM12 9.500l5 5M17 9.500l-5 5"/></svg>';
 function massSheet() {
@@ -821,9 +838,10 @@ const SH = {
   mass: () => massSheet(),
   masses: () => head('Alle Maße') + `<ul class="list">${bodies().reverse().map(b => `<li><span class="t">${nice(b.date)}<small>${Object.keys(MASS).filter(k => b[k]).map(k => `${MASS[k][0]} ${fmt(b[k], 1)}`).join(', ')} cm</small></span><button class="ico" data-a="delmass" data-v="${esc(b.date)}" aria-label="Maße von ${nice(b.date)} löschen">×</button></li>`).join('')}</ul>`,
   weights: () => head('Alle Werte') + `<ul class="list">${weights().reverse().map(w => `<li><span class="t">${nice(w.date)}</span><span class="num">${fmt(w.kg, 1)} kg</span><button class="ico" data-a="delweight" data-v="${esc(w.date)}" aria-label="Löschen">×</button></li>`).join('')}</ul>`,
+  sex: () => head('Welche Figur passt zu dir?') + `<p class="mut">Neu: Die Figur macht dir alle Übungen vor.</p>${sexTiles(S.settings.sex, 'sexset')}`,
   goals: () => {
     zi = { kcal: num(S.settings.kcal), ...macPct() };
-    return head('Deine Ziele') + `<form data-f="goals">${field('z-kcal', 'Kalorien pro Tag, höchstens', inp(S.settings.kcal), 'inputmode="decimal" placeholder="zum Beispiel 2300"')}<div id="mbox">${macBox()}</div><div class="g2">${field('z-goal', 'Zielgewicht in kg', inp(S.settings.goal))}${field('z-rest', 'Satzpause in Sekunden', inp(S.settings.rest || 120))}</div>${field('z-name', 'Dein Name', S.settings.name || '', 'maxlength="30" autocomplete="given-name"')}<button class="btn wide">Speichern</button></form>`;
+    return head('Deine Ziele') + `<form data-f="goals">${field('z-kcal', 'Kalorien pro Tag, höchstens', inp(S.settings.kcal), 'inputmode="decimal" placeholder="zum Beispiel 2300"')}<div id="mbox">${macBox()}</div><div class="g2">${field('z-goal', 'Zielgewicht in kg', inp(S.settings.goal))}${field('z-rest', 'Satzpause in Sekunden', inp(S.settings.rest || 120))}</div>${field('z-name', 'Dein Name', S.settings.name || '', 'maxlength="30" autocomplete="given-name"')}<p class="fl">Deine Figur</p><div class="effs two2 sexs" role="group" aria-label="Deine Figur">${[['w', 'Frau'], ['m', 'Mann']].map(([k, t]) => `<button type="button" data-a="sexset" data-v="${k}" aria-pressed="${(S.settings.sex || 'm') === k}">${t}</button>`).join('')}</div><button class="btn wide">Speichern</button></form>`;
   },
   food: () => {
     const o = fm.id ? S.food[S.day]?.items[fm.id] : null; scanned = null; foodBase = o?.g ? ['kcal', 'p', 'c', 'f'].map(k => o[k] / o.g * 100) : null;
@@ -1131,6 +1149,8 @@ const A = {
     wg.v = v; $('#wgd').innerHTML = wgShow(); $('#wgb').disabled = !wgOk();
   },
   onext() { if (onb.i === onb.st.length - 1) { const o = onb, n = o.name; onb = null; S.tab = 'heute'; saveOnb(o); render(); toast(n ? `Los geht’s, ${n}!` : 'Los geht’s!'); } else { onb.i++; if (onb.st[onb.i] === 'plan') saveOnb(onb); render(); } scrollTo(0, 0); },
+  osex(k) { onb.sex = k; render(); clearTimeout(sexT); sexT = setTimeout(() => { if (onb?.st[onb.i] === 'sex') A.onext(); }, 350); },
+  sexset(k) { if (!ready()) return; put('main', 'settings', { ...S.settings, sex: k }); if (open?.name === 'sex') { closeSheet(); toast('Passt. Du kannst das jederzeit unter „Deine Ziele“ ändern.'); } else $$('.sexs button', sheet).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === k)); },
   oback() { onb.i--; render(); scrollTo(0, 0); },
   oskip() { onb.name ||= ($('#o-name')?.value || '').trim(); const o = onb; onb = null; S.tab = 'heute'; saveOnb(o); render(); scrollTo(0, 0); },
   ogoal(k) { onb.goals = onb.goals.includes(k) ? onb.goals.filter(x => x !== k) : [...onb.goals, k]; render(); },
@@ -1264,7 +1284,7 @@ const A = {
   },
   import() { if (ready()) $('#file').click(); },
   doimport() {
-    const i = imp; closeSheet(); if (i.plan) put('main', 'plan', i.plan); if (Object.keys(i.saved.plans).length) put('main', 'saved', { plans: { ...S.saved?.plans, ...i.saved.plans } }); if (Object.keys(i.products.list).length) put('main', 'products', { list: { ...S.products?.list, ...i.products.list } }); if (Object.keys(i.meals.list).length) put('main', 'meals', { list: { ...S.meals?.list, ...i.meals.list } }); if (Object.keys(i.notes.list).length) put('main', 'notes', { list: { ...S.notes?.list, ...i.notes.list } }); if (i.settings) put('main', 'settings', { ...(S.settings.name ? { name: S.settings.name } : {}), ...(S.settings.goals ? { goals: S.settings.goals } : {}), ...(S.settings.onb ? { onb: 1 } : {}), ...i.settings, backup: iso() }); onb = null;
+    const i = imp; closeSheet(); if (i.plan) put('main', 'plan', i.plan); if (Object.keys(i.saved.plans).length) put('main', 'saved', { plans: { ...S.saved?.plans, ...i.saved.plans } }); if (Object.keys(i.products.list).length) put('main', 'products', { list: { ...S.products?.list, ...i.products.list } }); if (Object.keys(i.meals.list).length) put('main', 'meals', { list: { ...S.meals?.list, ...i.meals.list } }); if (Object.keys(i.notes.list).length) put('main', 'notes', { list: { ...S.notes?.list, ...i.notes.list } }); if (i.settings) put('main', 'settings', { ...(S.settings.name ? { name: S.settings.name } : {}), ...(S.settings.goals ? { goals: S.settings.goals } : {}), ...(S.settings.onb ? { onb: 1 } : {}), ...(S.settings.sex ? { sex: S.settings.sex } : {}), ...i.settings, backup: iso() }); onb = null;
     ['workouts', 'food', 'weights', 'body'].forEach(c => Object.entries(i[c]).forEach(([id, d]) => { S[c][id] = d; send({ op: 'set', path: pathOf(c, id), data: d }); })); sortWeek(); render(); toast('Backup eingelesen.'); crewBack(i.crew);
   }
 };
@@ -1283,7 +1303,7 @@ async function save(filename, data, msg) {
 function parseBackup(txt) {
   const j = JSON.parse(txt); if (j?.app !== 'gym-log') throw 0;
   const D = /^\d{4}-\d\d-\d\d$/, n = v => typeof v === 'number' && isFinite(v) ? v : 0, s = v => String(v ?? '').slice(0, 120), map = (o, ok, f) => Object.fromEntries(Object.entries(o || {}).filter(([k, v]) => v && ok(k, v)).map(([k, v]) => [k, f(v, k)]));
-  const st = j.settings || {}, settings = { kcal: n(st.kcal), protein: n(st.protein), ...(st.macro === 0 || st.macro === 1 ? { macro: st.macro, carbs: n(st.carbs), fat: n(st.fat) } : {}), goal: n(st.goal), rest: n(st.rest) || 120, ...(st.ton === 0 ? { ton: 0 } : {}), time: /^\d\d:\d\d$/.test(st.time) ? st.time : '18:00', min: n(st.min) || 75, ...(st.name ? { name: s(st.name).slice(0, 30) } : {}), ...(Array.isArray(st.goals) ? { goals: st.goals.filter(k => GOALS[k]) } : {}), ...(st.onb ? { onb: 1 } : {}), ...(st.tage && typeof st.tage === 'object' ? { tage: Object.fromEntries(Object.entries(st.tage).filter(([k, v]) => D.test(k) && /^[01]{7}$/.test(v))) } : {}), ...(st.weeks && typeof st.weeks === 'object' ? { weeks: Object.fromEntries(Object.entries(st.weeks).filter(([k, v]) => D.test(k) && v >= 1 && v <= 7).map(([k, v]) => [k, Math.round(+v)])) } : {}) };
+  const st = j.settings || {}, settings = { kcal: n(st.kcal), protein: n(st.protein), ...(st.macro === 0 || st.macro === 1 ? { macro: st.macro, carbs: n(st.carbs), fat: n(st.fat) } : {}), goal: n(st.goal), rest: n(st.rest) || 120, ...(st.ton === 0 ? { ton: 0 } : {}), time: /^\d\d:\d\d$/.test(st.time) ? st.time : '18:00', min: n(st.min) || 75, ...(st.name ? { name: s(st.name).slice(0, 30) } : {}), ...(st.sex === 'w' || st.sex === 'm' ? { sex: st.sex } : {}), ...(st.sexq ? { sexq: 1 } : {}), ...(Array.isArray(st.goals) ? { goals: st.goals.filter(k => GOALS[k]) } : {}), ...(st.onb ? { onb: 1 } : {}), ...(st.tage && typeof st.tage === 'object' ? { tage: Object.fromEntries(Object.entries(st.tage).filter(([k, v]) => D.test(k) && /^[01]{7}$/.test(v))) } : {}), ...(st.weeks && typeof st.weeks === 'object' ? { weeks: Object.fromEntries(Object.entries(st.weeks).filter(([k, v]) => D.test(k) && v >= 1 && v <= 7).map(([k, v]) => [k, Math.round(+v)])) } : {}) };
   const lim = (v, [a, b], d) => Math.min(b, Math.max(a, Math.round(n(v)) || (v === 0 ? 0 : d)));
   const more = d => d.kind === 'sport' ? { kind: 'sport', sport: s(d.sport), min: lim(d.min, LIM.min, 60), ...(/^\d\d:\d\d$/.test(d.at) ? { at: d.at } : {}) } : timed(d) ? { kind: d.kind, work: lim(d.work, LIM.work, 40), rest: lim(d.rest, LIM.rest, 20), rounds: lim(d.rounds, LIM.rounds, 3) } : {};
   const plan = p => {
