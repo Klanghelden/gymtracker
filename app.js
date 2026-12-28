@@ -361,10 +361,9 @@ ${S.plan.days.length ? '' : '<section class="sec"><p class="empty">Dein Plan ist
 <button class="btn two wide" style="margin-top:14px" data-a="edit" data-v="">Trainingstag hinzufügen</button></section>`}`;
   },
   essen() {
-    const t = iso(), g = num(S.settings.kcal), week = [...Array(7)].map((_, i) => shift(t, i - 6));
-    if (!week.includes(S.day)) S.day = t;
-    const max = Math.max(g * 1.1, ...week.map(s => sum(s, 'kcal')), 1), l = items(S.day);
-    return `<div class="top"><h1>Essen</h1><div class="cols">${week.map(s => `<button data-a="day" data-v="${s}" aria-pressed="${s === S.day}" aria-label="${nice(s)}: ${fmt(sum(s, 'kcal'))} kcal"><i><b style="height:${sum(s, 'kcal') / max * 100}%"></b></i>${WD[wd(s)]}</button>`).join('')}</div></div>`
+    const t = iso(), g = num(S.settings.kcal); if (!S.day || S.day > t) S.day = t;
+    const l = items(S.day);
+    return `<div class="top"><h1>Essen</h1>${foodWeek()}</div>`
       + foodHead(S.day, '')
       + `<section class="sec"><h2>${nice(S.day)}</h2>${Object.entries(MEALS).map(([k, [name]]) => {
         const e = l.filter(f => mealOf(f) === k), t = x => e.reduce((a, f) => a + (f[x] || 0), 0), z = Math.round(g * SHARE[k] / 10) * 10, kc = Math.round(t('kcal')), mhit = !isCap() && z && kc >= z * .9 && kc <= z * 1.05, frei = Math.min(z - kc, Math.round(g - sum(S.day, 'kcal')));
@@ -386,6 +385,17 @@ ${h.length ? `<section class="sec"><h2>Trainings</h2><p class="mut">Letzte 7 Tag
 <section class="sec"><h2>Backup</h2><p class="mut" style="margin:6px 0 14px">${S.local ? 'Deine Daten liegen nur auf diesem Gerät. ' : ''}Sichere alles als Datei, zum Beispiel in iCloud Drive, und lies es auf einem neuen Handy wieder ein.${S.local ? ` Alle 14 Tage erinnert dich die App daran. ${S.settings.backup ? 'Letztes Backup: ' + nice(S.settings.backup) + '.' : ''}` : ''}</p><div class="g2"><button class="btn two" data-a="export">Exportieren</button><button class="btn two" data-a="import">Importieren</button></div><input id="file" type="file" accept=".json,application/json" hidden>${VERSION ? `<p style="margin-top:22px"><small>Version ${VERSION}</small></p>` : ''}</section>`;
   }
 };
+// ---------- Woche beim Essen ----------
+// Montag bis Sonntag, je Tag ein Ring, der sich mit den Kalorien füllt. Die Pfeile wechseln die Woche.
+function foodWeek() {
+  const t = iso(), now = monday(t), m = monday(S.day), week = [...Array(7)].map((_, i) => shift(m, i)), g = num(S.settings.kcal), kc = week.map(d => sum(d, 'kcal')), full = g || Math.max(...kc, 1), cap = isCap();
+  const first = Object.keys(S.food).filter(d => items(d).length).sort()[0] || t, oldest = [monday(first), shift(now, -7)].sort()[0], short = d => day(d).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
+  const nav = (n, off, l, p) => `<button class="ico" data-a="foodweek" data-v="${n}" aria-label="${l}" ${off ? 'disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg></button>`;
+  return `<div class="fwn">${nav(-7, m <= oldest, 'Vorherige Woche', 'M15 5l-7 7 7 7')}<span>${m === now ? 'Diese Woche' : m === shift(now, -7) ? 'Letzte Woche' : `${short(m)} bis ${short(week[6])}`}</span>${nav(7, m >= now, 'Nächste Woche', 'M9 5l7 7-7 7')}</div><div class="fwk">${week.map((d, i) => {
+    const k = kc[i], c = !g ? '' : k > g && !kcalHit(k, g) ? 'over' : cap || kcalHit(k, g) ? 'hit' : '', p = Math.min(100, k / full * 100);
+    return `<button data-a="day" data-v="${d}" class="${d === t ? 'now' : ''}" aria-pressed="${d === S.day}" ${d > t ? 'disabled' : ''} aria-label="${nice(d)}: ${fmt(k)} kcal${c === 'over' ? ', über dem Maximum' : ''}"><small>${WD[i]}</small><span class="${c}"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17.5"/>${p > 0 ? `<circle class="v" cx="20" cy="20" r="17.5" pathLength="100" stroke-dasharray="${Math.max(3, p).toFixed(1)} 200" transform="rotate(-90 20 20)"/>` : ''}</svg><b>${+d.slice(8)}</b></span></button>`;
+  }).join('')}</div>`;
+}
 // ---------- Eiweiß, Kohlenhydrate, Fett ----------
 // Name, Kalorien pro Gramm, automatischer Anteil in Prozent, Feld in den Einstellungen
 const MAC = { p: ['Eiweiß', 4, 30, 'protein'], c: ['Kohlenhydrate', 4, 40, 'carbs'], f: ['Fett', 9, 30, 'fat'] }, MK = Object.keys(MAC);
@@ -888,7 +898,7 @@ const A = {
   sumundo() { put('workouts', String(sm.w.start), null); closeSheet(); toast('Eintrag gelöscht.'); },
   end() { act = null; rest = null; clearTimeout(saveT); closeSheet(); gym.close(); put('main', 'active', null); },
   discard() { const o = act; A.end(); toast('Training verworfen.', 'Rückgängig', () => { act = o; put('main', 'active', clone(o)); openGym(); }); },
-  day(v) { S.day = v; render(); snap(); }, calnav(v) { cal = { m: v, d: '' }; render(); }, calday(v) { cal.d = cal.d === v ? '' : v; cal.m = v.slice(0, 7); render(); },
+  day(v) { S.day = v; render(); snap(); }, foodweek(n) { const d = shift(S.day, +n); A.day(d > iso() ? iso() : d); }, calnav(v) { cal = { m: v, d: '' }; render(); }, calday(v) { cal.d = cal.d === v ? '' : v; cal.m = v.slice(0, 7); render(); },
   again(i) { const { id, n, m, ...f } = recs[i], k = uid(), d = S.day; putFood(d, k, { ...f, m: fm.m, at: Date.now() }); toast(`${f.name} eingetragen: ${MEALS[fm.m][0]}.`, 'Rückgängig', () => putFood(d, k, null)); },
   fav(id, k) {
     const v = S.meals?.list[id]; if (!v) return; const d = S.day, m = k || fm.m, t = Date.now(), ids = v.items.map(() => uid());
