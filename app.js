@@ -135,7 +135,7 @@ const KIND = { hiit: 'HIIT', mobil: 'Mobilität', sport: 'Sport' }, kindOf = k =
 const steps = d => { const o = [{ t: 'prep', len: 10, x: 0, r: 0 }], n = d.ex.length; for (let r = 0; r < d.rounds; r++) for (let x = 0; x < n; x++) { o.push({ t: 'work', len: d.work, x, r }); if (d.rest && !(r === d.rounds - 1 && x === n - 1)) o.push({ t: 'rest', len: d.rest, x: (x + 1) % n, r: x === n - 1 ? r + 1 : r }); } return o; };
 const mins = d => Math.max(1, Math.round((steps(d).reduce((a, s) => a + s.len, 0) - 10) / 60)), rnd = n => n === 1 ? '1 Runde' : n + ' Runden';
 // HIIT als Kurs: gespeichert wie ein Sporttag, nur mit Dauer und ohne Übungen
-const HK = 'HIIT-Kurs', isHK = d => d?.kind === 'sport' && d.sport === HK, kName = x => isHK(x) ? 'HIIT' : KIND[x.kind];
+const JF = 'Jumping Fitness', HK = 'HIIT-Kurs', isHK = d => d?.kind === 'sport' && d.sport === HK, kName = x => isHK(x) ? 'HIIT' : KIND[x.kind];
 const about = d => d.kind === 'sport' ? `${d.at ? d.at + ' Uhr, ' : ''}${d.min} Minuten` : timed(d) ? `${d.ex.length} Übungen, ${rnd(d.rounds)}, etwa ${mins(d)} Minuten` : '';
 // Energieverbrauch grob: MET × Körpergewicht × Stunden
 const burn = (met, min) => { const kg = weights().at(-1)?.kg; return kg ? Math.round(met * kg * min / 60 / 10) * 10 : 0; };
@@ -517,7 +517,7 @@ const dayPic = d => d.kind === 'sport' ? sIcon(d.sport) : exIcon(d.ex[0]?.n || '
 const daySub = d => d.kind === 'sport' ? `${d.min} Minuten` : timed(d) ? (m => `${m} ${m === 1 ? 'Minute' : 'Minuten'}`)(mins(d)) : `${d.ex.length} ${d.ex.length === 1 ? 'Übung' : 'Übungen'}`;
 function quickTiles() {
   if (otab === 'sport') { const l = [...new Set([...history().filter(w => w.kind === 'sport' && !isHK(w)).map(w => w.sport), 'Laufen', 'Radfahren', 'Schwimmen', 'Fußball', 'Tennis', 'Wandern', 'Yoga'])].filter(Boolean).slice(0, 7); return l.map((n, i) => big('sport', n, 'rbygrbg'[i], sIcon(n), n, '', 'log')).join('') + big('sports', 'log', 'w', sIcon('Basketball'), 'Mehr Sportarten'); }
-  return QUICK[otab].map(([k, n]) => { const d = tDay(k); return big('look', k, col(d.color), exIcon(n), short(d.name), daySub(d)); }).join('') + (otab === 'hiit' ? big('course', '', 'w', sIcon(HK), 'Kurs im Gym', 'Nur Zeit eintragen') : '');
+  return QUICK[otab].map(([k, n]) => { const d = tDay(k); return big('look', k, col(d.color), exIcon(n), short(d.name), daySub(d)); }).join('') + (otab === 'hiit' ? big('sport', JF, 'r', sIcon(JF), JF, 'Kurs', 'log') + big('course', '', 'w', sIcon(HK), 'Kurs im Gym', 'Nur Zeit eintragen') : '');
 }
 let lg = null;
 const ownSports = () => [...new Set([...(S.plan?.days || []), ...Object.values(S.workouts)].map(x => x.sport))].filter(n => n && !SPORTBY[n]);

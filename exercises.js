@@ -128,6 +128,7 @@ const UP = 'M54 20V9M50.5 12.5L54 9L57.5 12.5', POSE = {
   hamst: { h: [10, 47], n: [18, 50], p: [35, 51], a: [[27, 42, 36, 35]], l: [[39, 35, 41, 20], [47, 52, 59, 53]], g: 'M4 58H62' },
   calfst: { h: [35, 13], n: [32, 22], p: [27, 37], a: [[42, 23, 52, 21]], l: [[37, 46, 37, 57, 42, 57], [19, 47, 11, 56]], g: 'M56 4V61H4' },
   roll: { h: [13, 40], n: [20, 44], p: [34, 47], a: [[24, 35, 15, 34]], l: [[44, 38, 47, 56, 52, 56]], g: 'M4 60H60', w: [['d', 23, 53]] },
+  tramp: { v: 1, h: [32, 7], n: [32, 16], p: [32, 30], a: [[42, 11, 43, 1]], l: [[42, 36, 39, 46]], x0: '<path d="M13 55L10 63M51 55L54 63M24 57.500V63M40 57.500V63" fill="none" stroke="#77746f" stroke-width="2.200" stroke-linecap="round"/><ellipse cx="32" cy="54.500" rx="25" ry="5" fill="#26282b" stroke="#b9f34a" stroke-width="2.200"/><ellipse cx="32" cy="54.500" rx="17" ry="2.800" fill="#3b3e42"/>' },
   tree: { v: 1, h: [32, 18], n: [32, 27], p: [32, 41], a: [[41, 18, 34, 7]], l: [[46, 45, 36, 51], [28, 51, 28, 60]] },
   soccer: { h: [27, 10], n: [26, 19], p: [26, 35], a: [[17, 25, 10, 21], [35, 25, 42, 30]], l: [[38, 41, 48, 49], [22, 46, 17, 57, 22, 57]], g: 'M6 61H58', x: '<circle cx="56" cy="53" r="4.6" fill="#fff" stroke="#0007" stroke-width=".7"/><path d="M56 50.8l2.1 1.5-.8 2.5h-2.6l-.8-2.5z" fill="#222"/>' },
   rugby: { h: [36, 10], n: [33, 19], p: [28, 34], a: [[29, 28, 39, 28], [41, 26, 48, 20]], l: [[41, 39, 38, 52], [21, 45, 9, 47]], g: 'M6 61H58', x: '<ellipse cx="40" cy="26" rx="5.6" ry="3.7" transform="rotate(-28 40 26)" fill="#a45a2e" stroke="#5d2f14" stroke-width=".8"/><path d="M37.6 27.2l4.6-2.5" stroke="#fff" stroke-width=".9"/>' },
@@ -359,6 +360,7 @@ Faszienrolle Rücken|mo|roll|2|60 s
 Baum|mo|tree|2|30 s`.split('\n').map(l => { const [n, m, p, s, r, b] = l.split('|'), [k, w] = p.split(':'); return { n, m, k, w, s: +s, r, b: !!b }; });
 // Sportart | Haltung | MET (Energieverbrauch, Richtwert) | übliche Minuten
 const SPORTS = `HIIT-Kurs|sqjump|8|45
+Jumping Fitness|tramp|7|45
 Fußball|soccer|7|90
 Rugby|rugby|8|80
 Tennis|tennis|7|60
