@@ -84,7 +84,7 @@ function showFood(...ids) {
   setTimeout(() => {
     const l = $$('.meal li').filter(li => ids.includes($('[data-a=foodedit]', li)?.dataset.v)); if (!l.length) return;
     const ruhig = matchMedia('(prefers-reduced-motion:reduce)').matches; l[0].scrollIntoView({ block: 'center', behavior: ruhig ? 'auto' : 'smooth' });
-    l.forEach(li => li.animate(['66', '66', '00'].map((x, i) => ({ background: '#2fdc7a' + x, boxShadow: `0 0 0 6px #2fdc7a${x}`, borderRadius: '4px', offset: [0, .55, 1][i] })), { duration: 1900 }));
+    l.forEach(li => li.animate([{ opacity: 1 }, { opacity: 1, offset: .4 }, { opacity: 0 }], { duration: 900, pseudoElement: '::after' }));
   }, 80);
 }
 function putFood(date, id, item) {
