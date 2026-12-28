@@ -250,3 +250,10 @@ i.mp,.mc-p .bar b{background:var(--mp)}i.mc,.mc-c .bar b{background:var(--mk)}i.
 .chk{width:18px;height:18px;vertical-align:-4px;margin-left:5px;fill:var(--good);stroke:var(--bg);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.chk circle{stroke:none}.big+.chk,p>.chk{width:30px;height:30px;vertical-align:-3px;margin-left:10px}.bl .chk{margin:0 6px 0 0}
 @media(prefers-reduced-motion:no-preference){.chk{animation:pop .35s ease-out}@keyframes pop{from{transform:scale(0)}70%{transform:scale(1.2)}}}
 @media(max-width:360px){.mr{grid-template-columns:minmax(0,1fr) 72px 66px;gap:6px}.mr>span{gap:6px;font-size:15px}.mr>span i{width:9px;height:9px}.mac{gap:10px}.mac .num{font-size:20px}.mac small{font-size:12.5px}.effs.two2 button{padding:0 6px;font-size:15px}}
+
+/* Lieblingsmahlzeiten */
+.star{width:20px;height:20px;flex:none;fill:#f2b90f;stroke:#f2b90f;stroke-width:1.6;stroke-linejoin:round}
+.fvh{align-items:end}.fvh .link{min-height:0;padding:0}.chips .fvc{display:flex;align-items:center;gap:9px}
+.meal .fvs{display:flex;align-items:center;gap:8px;width:100%;padding:8px 0 2px;border-top:1px solid var(--line);font-size:15px;font-weight:500;text-align:left}.meal .fvs.add{margin-top:10px;padding:0 14px;min-height:50px;border:0;border-radius:10px;background:var(--bg);font-size:16px}.fvs.add+.fvs.add{margin-top:8px}.fvs span{flex:1;overflow-wrap:anywhere;line-height:1.25}.fvs .num{font-size:21px}
+.fvi svg{width:28px;height:28px;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.fr{display:flex;align-items:center;gap:8px;min-height:58px;border-bottom:1px solid var(--line)}.fr>span{flex:1;line-height:1.25;overflow-wrap:anywhere}.fr small{display:block}#sheet .fr label{display:flex;align-items:center;gap:5px;margin:0}#sheet .fr input{width:74px;margin:5px 0;padding:0 6px;text-align:center}

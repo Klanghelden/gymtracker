@@ -20,7 +20,7 @@ const nice = s => s === iso() ? 'Heute' : s === shift(iso(), -1) ? 'Gestern' : d
 const view = $('#view'), gym = $('#gym'), sheet = $('#sheet');
 
 // ---------- Daten ----------
-const S = { settings: {}, plan: null, saved: null, products: null, active: null, workouts: {}, food: {}, weights: {}, live: false, mem: false, slow: false, tab: 'heute', day: iso(), lift: '' };
+const S = { settings: {}, plan: null, saved: null, products: null, meals: null, active: null, workouts: {}, food: {}, weights: {}, live: false, mem: false, slow: false, tab: 'heute', day: iso(), lift: '' };
 let db = null, base = '', act = null, open = null, ed = null, foodBase = null, scanned = null;
 const KEY = 'gymlog-ausgang', VERSION = document.currentScript?.src.split('?v=')[1] || '';
 let box = {}; const busy = {}; let offline = false;
@@ -30,7 +30,7 @@ const pathOf = (c, id) => c === 'main' ? `${base}/${id}` : `${base}/lists/${c}/$
 // Jede Änderung landet erst im Ausgang und wird dann gespeichert. Ohne Netz bleibt sie dort liegen.
 function send(op) { if (S.local) return persist(); if (!db) return; box[op.path + (op.item ? '#' + op.item : '')] = op; saveBox(); pump(op.path); }
 // Außerhalb von Claude (z. B. GitHub Pages) liegt alles im Speicher dieses Geräts.
-const LOCAL = 'gymlog-daten', PARTS = ['settings', 'plan', 'saved', 'products', 'active', 'workouts', 'food', 'weights'];
+const LOCAL = 'gymlog-daten', PARTS = ['settings', 'plan', 'saved', 'products', 'meals', 'active', 'workouts', 'food', 'weights'];
 function persist() { try { localStorage.setItem(LOCAL, JSON.stringify(Object.fromEntries(PARTS.map(k => [k, S[k]])))); } catch { toast('Speichern hat nicht geklappt. Sichere deine Daten unter Verlauf als Backup.'); } }
 function bootLocal() {
   try { localStorage.setItem('gymlog-test', '1'); localStorage.removeItem('gymlog-test'); } catch { S.mem = S.live = true; return; }
@@ -105,7 +105,7 @@ async function boot(hot) {
   const list = c => db.collection(`${base}/lists/${c}`);
   db.collection(base).onSnapshot(s => {
     const m = {}; s.docs.forEach(x => m[x.id] = x.data());
-    S.settings = m.settings || {}; S.plan = m.plan || null; S.saved = m.saved || null; S.products = m.products || null; S.active = m.active || null;
+    S.settings = m.settings || {}; S.plan = m.plan || null; S.saved = m.saved || null; S.products = m.products || null; S.meals = m.meals || null; S.active = m.active || null;
     if (!gym.open) act = S.active && clone(S.active);
     if (!s.metadata.fromCache) { S.live = true; S.slow = false; clearTimeout(slow); }
     render();
@@ -169,9 +169,17 @@ const mealAt = d => { const h = d.getHours() + d.getMinutes() / 60; return h >= 
 // Ältere Einträge haben keine Mahlzeit, dort entscheidet die Uhrzeit des Eintragens
 const mealOf = f => MEALS[f.m] ? f.m : f.at ? mealAt(new Date(f.at)) : 's';
 let fm = { m: 'f', id: '' }, recs = [];
+// Lieblingsmahlzeiten: mehrere Lebensmittel, die zusammen mit einem Tipp eingetragen werden
+let fv = null;
+const STAR = '<svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.7 6.3.8-4.6 4.3 1.2 6.200L12 17l-5.6 3 1.200-6.200L3 9.500l6.300-.8z"/></svg>';
+const tot = (l, k) => l.reduce((a, f) => a + (f[k] || 0), 0);
+const favs = m => Object.entries(S.meals?.list || {}).map(([id, v]) => ({ id, ...v })).sort((a, b) => (b.m === m) - (a.m === m) || a.name.localeCompare(b.name, 'de'));
+const favKey = l => l.map(f => f.name + '|' + f.g).sort().join('#');
+const favBox = () => { const l = favs(fm.m); return l.length ? `<div class="row fvh"><p class="fl">Lieblingsmahlzeiten</p><button type="button" class="link" data-a="sheet" data-v="favs">Bearbeiten</button></div><div class="chips">${l.map(v => `<button type="button" class="fvc" data-a="fav" data-v="${v.id}">${STAR}<span>${esc(v.name)}<small>${fmt(tot(v.items, 'kcal'))} kcal</small></span></button>`).join('')}</div>` : ''; };
+const favSum = () => `Zusammen ${fmt(tot(fv.items, 'kcal'))} kcal und ${fmt(tot(fv.items, 'p'))} g Eiweiß`;
 const recBox = () => {
   if (fm.id) return ''; const own = recents(fm.m); recs = (own.length ? own : recents()).slice(0, 6);
-  return recs.length ? `<p class="fl">${own.length ? `Zuletzt: ${MEALS[fm.m][0]}` : 'Zuletzt gegessen'}</p><div class="chips">${recs.map((f, i) => `<button type="button" data-a="again" data-v="${i}">${esc(f.name)}<small>${f.g ? fmt(f.g) + ' g, ' : ''}${fmt(f.kcal)} kcal</small></button>`).join('')}</div>` : '';
+  return favBox() + (recs.length ? `<p class="fl">${own.length ? `Zuletzt: ${MEALS[fm.m][0]}` : 'Zuletzt gegessen'}</p><div class="chips">${recs.map((f, i) => `<button type="button" data-a="again" data-v="${i}">${esc(f.name)}<small>${f.g ? fmt(f.g) + ' g, ' : ''}${fmt(f.kcal)} kcal</small></button>`).join('')}</div>` : '');
 };
 
 // ---------- Ansichten ----------
@@ -331,7 +339,7 @@ ${S.plan.days.length ? '' : '<section class="sec"><p class="empty">Dein Plan ist
       + foodHead(S.day, '')
       + `<section class="sec"><h2>${nice(S.day)}</h2>${Object.entries(MEALS).map(([k, [name]]) => {
         const e = l.filter(f => mealOf(f) === k), t = x => e.reduce((a, f) => a + (f[x] || 0), 0), z = Math.round(g * SHARE[k] / 10) * 10, kc = Math.round(t('kcal')), mhit = !isCap() && z && kc >= z * .9 && kc <= z * 1.05, frei = Math.min(z - kc, Math.round(g - sum(S.day, 'kcal')));
-        return `<article class="meal"><div class="mh">${mealSvg(k)}<div><h3>${name}</h3><small>${e.length ? `${fmt(t('p'))} g Eiweiß` : 'Noch nichts eingetragen'}</small></div>${e.length ? `<span><b class="num">${fmt(t('kcal'))}</b> kcal</span>` : ''}<button class="plus" data-a="food" data-v="${k}" aria-label="${name}: Essen hinzufügen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>${z ? `<div class="kb2">${goalBar(kc, z, mhit, kc > z, isCap())}</div><p class="bl"><span>${mhit ? CHECK + 'Richtwert erreicht' : kc > z ? `${fmt(kc - z)} kcal über dem Richtwert` : frei > 0 ? `Noch ${fmt(frei)} kcal frei` : 'Tagesmaximum erreicht'}</span><span>Richtwert ${fmt(z)}</span></p>` : ''}${e.length ? `<ul>${e.map(f => `<li><button data-a="foodedit" data-v="${esc(f.id)}"><span>${esc(f.name)}<small>${[f.at && iso(new Date(f.at)) === S.day ? new Date(f.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : '', f.g ? fmt(f.g) + ' g' : ''].filter(Boolean).join(', ')}</small></span><b class="num">${fmt(f.kcal)}</b></button><button class="ico" data-a="delfood" data-v="${esc(f.id)}" aria-label="${esc(f.name)} löschen">×</button></li>`).join('')}</ul>` : ''}</article>`;
+        return `<article class="meal"><div class="mh">${mealSvg(k)}<div><h3>${name}</h3><small>${e.length ? `${fmt(t('p'))} g Eiweiß` : 'Noch nichts eingetragen'}</small></div>${e.length ? `<span><b class="num">${fmt(t('kcal'))}</b> kcal</span>` : ''}<button class="plus" data-a="food" data-v="${k}" aria-label="${name}: Essen hinzufügen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>${z ? `<div class="kb2">${goalBar(kc, z, mhit, kc > z, isCap())}</div><p class="bl"><span>${mhit ? CHECK + 'Richtwert erreicht' : kc > z ? `${fmt(kc - z)} kcal über dem Richtwert` : frei > 0 ? `Noch ${fmt(frei)} kcal frei` : 'Tagesmaximum erreicht'}</span><span>Richtwert ${fmt(z)}</span></p>` : ''}${e.length ? `<ul>${e.map(f => `<li><button data-a="foodedit" data-v="${esc(f.id)}"><span>${esc(f.name)}<small>${[f.at && iso(new Date(f.at)) === S.day ? new Date(f.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : '', f.g ? fmt(f.g) + ' g' : ''].filter(Boolean).join(', ')}</small></span><b class="num">${fmt(f.kcal)}</b></button><button class="ico" data-a="delfood" data-v="${esc(f.id)}" aria-label="${esc(f.name)} löschen">×</button></li>`).join('')}</ul>${favs().some(v => favKey(v.items) === favKey(e)) ? '' : `<button class="fvs" data-a="favnew" data-v="${k}">${STAR}Als Lieblingsmahlzeit speichern</button>`}` : favs(k).filter(v => v.m === k).slice(0, 4).map(v => `<button class="fvs add" data-a="fav" data-v="${v.id}" data-x="${k}">${STAR}<span>${esc(v.name)}</span><b class="num">${fmt(tot(v.items, 'kcal'))}</b><small>kcal</small></button>`).join('')}</article>`;
       }).join('')}</section>`;
   },
   verlauf() {
@@ -487,6 +495,8 @@ const SH = {
 <div class="keys" role="group" aria-label="Tastenfeld">${['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', 'del'].map(k => `<button type="button" data-a="key" data-v="${k}" ${k === 'del' ? 'aria-label="Letzte Ziffer löschen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6.5-7zM12 9.500l5 5M17 9.500l-5 5"/></svg>' : k === ',' ? 'aria-label="Komma">,' : '>' + k}</button>`).join('')}</div>
 <button class="btn wide" id="wgb" ${wgOk() ? '' : 'disabled'}>Speichern</button></form>`;
   },
+  favs: () => head('Lieblingsmahlzeiten') + (favs().length ? `<p class="mut">Tipp eine an, um sie zu ändern oder zu löschen.</p><div style="margin-top:8px">${favs().map(v => row('favedit', v.id, `<span class="fvi">${mealSvg(v.m)}</span>`, v.name, `${v.items.length} Lebensmittel, ${fmt(tot(v.items, 'kcal'))} kcal`)).join('')}</div>` : '<p class="empty">Noch keine gespeichert.</p>'),
+  fav: () => head(fv.id ? 'Lieblingsmahlzeit ändern' : 'Lieblingsmahlzeit speichern') + `<form data-f="fav">${field('v-name', 'Name', fv.name, 'maxlength="40" required')}<p class="fl">Passt zu</p><div class="meals" role="group" aria-label="Mahlzeit">${Object.entries(MEALS).map(([k, [n]]) => `<button type="button" data-a="favmeal" data-v="${k}" aria-pressed="${fv.m === k}">${mealSvg(k)}${n}</button>`).join('')}</div><p class="fl">Das gehört dazu</p><div class="mrows">${fv.items.map((f, i) => `<div class="fr"><span>${esc(f.name)}<small id="v-k${i}">${fmt(f.kcal)} kcal</small></span>${f.g ? `<label><input data-fv="${i}" inputmode="decimal" autocomplete="off" value="${inp(f.g)}" aria-label="${esc(f.name)}, Menge in Gramm">g</label>` : ''}<button type="button" class="ico" data-a="favdel" data-v="${i}" aria-label="${esc(f.name)} entfernen">×</button></div>`).join('')}</div><p class="mut" id="v-sum">${favSum()}</p><button class="btn wide">Speichern</button>${fv.id ? '<p style="text-align:center;margin-top:8px"><button type="button" class="link" data-a="favkill">Lieblingsmahlzeit löschen</button></p>' : ''}</form>`,
   weights: () => head('Alle Werte') + `<ul class="list">${weights().reverse().map(w => `<li><span class="t">${nice(w.date)}</span><span class="num">${fmt(w.kg, 1)} kg</span><button class="ico" data-a="delweight" data-v="${esc(w.date)}" aria-label="Löschen">×</button></li>`).join('')}</ul>`,
   goals: () => {
     zi = { kcal: num(S.settings.kcal), ...macPct() };
@@ -541,7 +551,7 @@ const closeSheet = () => sheet.open && sheet.close();
 sheet.addEventListener('close', () => { if (sheet.open) return; stopScan(); // schon wieder geöffnet: das verspätete Signal ignorieren
   open = null; snap(); });
 sheet.addEventListener('click', e => { if (e.target === sheet && e.offsetY < 0) closeSheet(); });
-function snap() { window.claude?.hot?.snapshot?.(() => ({ tab: S.tab, day: S.day, gym: gym.open ? 1 : 0, open: open && !['finish', 'import', 'scan', 'pick', 'log', 'sports'].includes(open.name) ? { ...open, ed, foodBase, vals: $$('input', sheet).filter(i => i.id && i.type !== 'checkbox').map(i => [i.id, i.value]) } : null })); }
+function snap() { window.claude?.hot?.snapshot?.(() => ({ tab: S.tab, day: S.day, gym: gym.open ? 1 : 0, open: open && !['finish', 'import', 'scan', 'pick', 'log', 'sports', 'fav'].includes(open.name) ? { ...open, ed, foodBase, vals: $$('input', sheet).filter(i => i.id && i.type !== 'checkbox').map(i => [i.id, i.value]) } : null })); }
 function restore(o) { if (o.name === 'edit') { if (!o.ed || !S.plan) return; ed = o.ed; } if ((['weekday', 'cal'].includes(o.name) || o.arg === 'rename') && !S.plan) return; openSheet(o.name, o.arg); foodBase = o.foodBase; o.vals.forEach(([i, v]) => { const x = document.getElementById(i); if (x) x.value = v; }); }
 
 // ---------- Barcode ----------
@@ -851,6 +861,18 @@ const A = {
   discard() { const o = act; A.end(); toast('Training verworfen.', 'Rückgängig', () => { act = o; put('main', 'active', clone(o)); openGym(); }); },
   day(v) { S.day = v; render(); snap(); },
   again(i) { const { id, n, m, ...f } = recs[i], k = uid(), d = S.day; putFood(d, k, { ...f, m: fm.m, at: Date.now() }); toast(`${f.name} eingetragen: ${MEALS[fm.m][0]}.`, 'Rückgängig', () => putFood(d, k, null)); },
+  fav(id, k) {
+    const v = S.meals?.list[id]; if (!v) return; const d = S.day, m = k || fm.m, t = Date.now(), ids = v.items.map(() => uid());
+    if (sheet.open) closeSheet(); v.items.forEach((f, i) => putFood(d, ids[i], { ...f, m, at: t + i })); toast(`${v.name} eingetragen: ${MEALS[m][0]}.`, 'Rückgängig', () => ids.forEach(i => putFood(d, i, null)));
+  },
+  favnew(k) {
+    const l = items(S.day).filter(f => mealOf(f) === k), base = { f: 'Mein Frühstück', m: 'Mein Mittagessen', a: 'Mein Abendessen', s: 'Mein Snack' }[k], used = favs().map(v => v.name); let n = base, i = 2; while (used.includes(n)) n = `${base} ${i++}`;
+    fv = { id: '', name: n, m: k, items: l.map(({ name, g, kcal, p, c, f }) => ({ name, g, kcal, p, c, f })) }; openSheet('fav');
+  },
+  favedit(id) { fv = { id, ...clone(S.meals.list[id]) }; openSheet('fav'); },
+  favmeal(k) { fv.m = k; $$('.meals button', sheet).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === k)); },
+  favdel(i) { if (fv.items.length < 2) return toast('Ein Lebensmittel muss mindestens drin bleiben.'); fv.name = $('#v-name').value; fv.items.splice(i, 1); redraw(); },
+  favkill() { const l = { ...S.meals.list }, id = fv.id, o = l[id]; delete l[id]; put('main', 'meals', { list: l }); closeSheet(); toast(`${o.name} gelöscht.`, 'Rückgängig', () => put('main', 'meals', { list: { ...S.meals?.list, [id]: o } })); },
   delfood(v) { const d = S.day, o = S.food[d].items[v]; putFood(d, v, null); toast('Eintrag gelöscht.', 'Rückgängig', () => putFood(d, v, o)); },
   hit(i) { const f = hits[i]; if (scanned) { scanned = null; $('#prod').hidden = true; } $('#f-name').value = f.name; foodBase = f.per; $('#f-g').value = inp(f.g); if (f.per) scale(); else ['kcal', 'p', 'c', 'f'].forEach(k => $('#f-' + k).value = inp(f[k])); $('#hits').innerHTML = ''; $('#f-g').focus(); $('#f-g').select(); },
   delweight(v) { const o = S.weights[v]; put('weights', v, null); redraw(); toast('Wert gelöscht.', 'Rückgängig', () => { put('weights', v, o); if (open?.name === 'weights') redraw(); }); },
@@ -862,12 +884,12 @@ const A = {
     try { // alles holen, nicht nur die geladenen Tage
       if (db) [food, workouts, weights] = await Promise.all(['food', 'workouts', 'weights'].map(async c => { const m = { ...S[c] }; const s = await db.collection(`${base}/lists/${c}`).get(); s.docs.forEach(d => m[d.id] ||= d.data()); return m; }));
     } catch { return toast('Export gerade nicht möglich. Prüf deine Verbindung.'); }
-    const ok = await save(`gym-backup-${iso()}.json`, JSON.stringify({ app: 'gym-log', version: 1, created: new Date().toISOString(), settings: S.settings, plan: S.plan, saved: S.saved, products: S.products, workouts, food, weights }, null, 1), 'Backup gesichert.');
+    const ok = await save(`gym-backup-${iso()}.json`, JSON.stringify({ app: 'gym-log', version: 1, created: new Date().toISOString(), settings: S.settings, plan: S.plan, saved: S.saved, products: S.products, meals: S.meals, workouts, food, weights }, null, 1), 'Backup gesichert.');
     if (ok) put('main', 'settings', { ...S.settings, backup: iso(), bkLater: '' });
   },
   import() { if (ready()) $('#file').click(); },
   doimport() {
-    const i = imp; closeSheet(); if (i.plan) put('main', 'plan', i.plan); if (Object.keys(i.saved.plans).length) put('main', 'saved', { plans: { ...S.saved?.plans, ...i.saved.plans } }); if (Object.keys(i.products.list).length) put('main', 'products', { list: { ...S.products?.list, ...i.products.list } }); if (i.settings) put('main', 'settings', { ...(S.settings.name ? { name: S.settings.name } : {}), ...(S.settings.goals ? { goals: S.settings.goals } : {}), ...(S.settings.onb ? { onb: 1 } : {}), ...i.settings, backup: iso() }); onb = null;
+    const i = imp; closeSheet(); if (i.plan) put('main', 'plan', i.plan); if (Object.keys(i.saved.plans).length) put('main', 'saved', { plans: { ...S.saved?.plans, ...i.saved.plans } }); if (Object.keys(i.products.list).length) put('main', 'products', { list: { ...S.products?.list, ...i.products.list } }); if (Object.keys(i.meals.list).length) put('main', 'meals', { list: { ...S.meals?.list, ...i.meals.list } }); if (i.settings) put('main', 'settings', { ...(S.settings.name ? { name: S.settings.name } : {}), ...(S.settings.goals ? { goals: S.settings.goals } : {}), ...(S.settings.onb ? { onb: 1 } : {}), ...i.settings, backup: iso() }); onb = null;
     ['workouts', 'food', 'weights'].forEach(c => Object.entries(i[c]).forEach(([id, d]) => { S[c][id] = d; send({ op: 'set', path: pathOf(c, id), data: d }); })); sortWeek(); render(); toast('Backup eingelesen.');
   }
 };
@@ -894,6 +916,7 @@ function parseBackup(txt) {
     return days.length || p?.own ? { id: /^\w+$/.test(p.id) ? p.id : uid(), ...(p.own ? { own: true } : {}), name: s(p.name), days, week: WD.map((_, i) => days.some(d => d.id === p.week?.[i]) ? p.week[i] : '') } : null;
   };
   return {
+    meals: { list: map(j.meals?.list, (k, v) => /^\w+$/.test(k) && Array.isArray(v?.items) && v.items.length, v => ({ name: s(v.name).slice(0, 40) || 'Mahlzeit', m: MEALS[v.m] ? v.m : 's', items: v.items.slice(0, 40).map(f => ({ name: s(f?.name), g: n(f?.g), kcal: n(f?.kcal), p: n(f?.p), c: n(f?.c), f: n(f?.f) })) })) },
     products: { list: map(j.products?.list, (k, v) => /^\d{8,14}$/.test(k) && Array.isArray(v.per), v => ({ name: s(v.name), g: n(v.g), per: [0, 1, 2, 3].map(i => n(v.per[i])) })) },
     settings, plan: plan(j.plan), saved: { plans: Object.fromEntries(Object.values(j.saved?.plans || {}).map(plan).filter(Boolean).map(p => [p.id, p])) },
     workouts: map(j.workouts, (k, v) => /^\d+$/.test(k) && D.test(v.date) && Array.isArray(v.ex), v => ({ date: v.date, start: n(v.start), min: n(v.min), name: s(v.name), color: col(v.color), dayId: s(v.dayId), ...(v.x === 0 || v.x === 1 ? { x: v.x } : {}), ...(kindOf(v.kind) ? { kind: v.kind, kcal: n(v.kcal), ...(v.kind === 'sport' ? { sport: s(v.sport), eff: EFF[v.eff] ? +v.eff : 2 } : {}) } : {}), ex: v.ex.map(e => ({ n: s(e.n), ...(UN[e.u] && e.u ? { u: e.u } : {}), sets: (e.sets || []).map(x => ({ kg: n(x.kg), r: n(x.r) })) })) })),
@@ -928,6 +951,12 @@ const F = {
     if (f.dataset.m === 'new') { S.tab = 'plan'; switchPlan({ id: uid(), own: true, name: n, days: [], week: WD.map(() => '') }); } else { editPlan({ ...clone(S.plan), name: n }); closeSheet(); }
   },
   weight() { const kg = num(wg.v), d = $('#w-date').value; if (!wgOk()) return; if (!d || d > iso()) return toast('Das Datum passt nicht.'); const m = milestone(d, kg); put('weights', d, { date: d, kg }); closeSheet(); if (m) { openSheet('feier', m); party(m.big ? 170 : 90); } else toast('Gewicht gespeichert.'); },
+  fav() {
+    if (!ready()) return; const name = $('#v-name').value.trim(); if (!name) return;
+    if ($$('[data-fv]', sheet).some(x => !num(x.value))) return toast('Trag bei jedem Lebensmittel eine Menge ein oder entferne es mit dem ×.');
+    const id = fv.id || favs().find(v => v.name.toLowerCase() === name.toLowerCase())?.id || uid();
+    put('main', 'meals', { list: { ...S.meals?.list, [id]: { name, m: fv.m, items: fv.items.map(({ name, g, kcal, p, c, f }) => ({ name, g, kcal, p, c, f })) } } }); closeSheet(); toast(`${name} gespeichert.`);
+  },
   kmax() {
     if (!ready()) return; const k = kcalIn($('#k-max').value); if (k < 500) return toast('Trag die Kalorien für den ganzen Tag ein, zum Beispiel 2300.');
     document.activeElement?.blur(); put('main', 'settings', { ...S.settings, kcal: Math.round(k) }); render(); toast('Tagesmaximum gespeichert.');
@@ -962,6 +991,9 @@ document.addEventListener('input', e => {
   else if (t.id === 'f-name') { if (!scanned) foodBase = null; search(t.value); if (document.documentElement.classList.contains('kb')) seen(); }
   else if (t.id === 'lg-min' || t.id === 'lg-date') { lg[t.id.slice(3)] = t.value; $('#lgk').textContent = burnTxt(); }
   else if (t.id === 'pq') { pk.q = t.value; drawPick(); }
+  else if (d.fv) {
+    const f = fv.items[d.fv], g = num(t.value), b = f.b ||= { ...f }; if (g) { ['kcal', 'p', 'c', 'f'].forEach(k => f[k] = Math.round(b[k] * g / b.g * 10) / 10); f.g = g; $('#v-k' + d.fv).textContent = fmt(f.kcal) + ' kcal'; $('#v-sum').textContent = favSum(); }
+  }
   else if (t.id === 'z-kcal' || t.dataset.m && t.dataset.u) macInput(t);
   else if (t.id === 'f-g' && foodBase) scale();
   else if (/^f-(kcal|p|c|f)$/.test(t.id)) foodBase = null;
