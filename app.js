@@ -79,6 +79,14 @@ function put(c, id, data) {
   if (c === 'main' && id === 'plan') notePlan();
   render();
 }
+// Zeigt nach dem Eintragen die neue Zeile: hinscrollen und kurz grün aufleuchten
+function showFood(...ids) {
+  setTimeout(() => {
+    const l = $$('.meal li').filter(li => ids.includes($('[data-a=foodedit]', li)?.dataset.v)); if (!l.length) return;
+    const ruhig = matchMedia('(prefers-reduced-motion:reduce)').matches; l[0].scrollIntoView({ block: 'center', behavior: ruhig ? 'auto' : 'smooth' });
+    l.forEach(li => li.animate(['66', '66', '00'].map((x, i) => ({ background: '#2fdc7a' + x, boxShadow: `0 0 0 6px #2fdc7a${x}`, borderRadius: '4px', offset: [0, .55, 1][i] })), { duration: 1900 }));
+  }, 80);
+}
 function putFood(date, id, item) {
   const d = clone(S.food[date] || { date, items: {} }); d.items[id] = item; S.food[date] = d;
   send({ op: 'patch', path: pathOf('food', date), item: id, data: { date, items: { [id]: item } } });
@@ -1164,11 +1172,11 @@ const A = {
   end() { act = null; rest = null; clearTimeout(saveT); closeSheet(); gym.close(); put('main', 'active', null); },
   discard() { const o = act; A.end(); toast('Training verworfen.', 'Rückgängig', () => { act = o; put('main', 'active', clone(o)); openGym(); }); },
   day(v) { S.day = v; render(); snap(); }, foodweek(n) { const d = shift(S.day, +n); A.day(d > iso() ? iso() : d); }, calnav(v) { cal = { m: v, d: '' }; render(); }, calday(v) { cal.d = cal.d === v ? '' : v; cal.m = v.slice(0, 7); render(); },
-  again(i) { const { id, n, m, ...f } = recs[i], k = uid(), d = S.day; putFood(d, k, { ...f, m: fm.m, at: Date.now() }); toast(`${f.name} eingetragen: ${MEALS[fm.m][0]}.`, 'Rückgängig', () => putFood(d, k, null)); },
+  again(i) { const { id, n, m, ...f } = recs[i], k = uid(), d = S.day; putFood(d, k, { ...f, m: fm.m, at: Date.now() }); closeSheet(); showFood(k); toast(`${f.name} eingetragen: ${MEALS[fm.m][0]}.`, 'Rückgängig', () => putFood(d, k, null)); },
   how(n) { if (act?.hi && gym.open) { hiPause(); saveAct(); drawHi(); } openSheet('how', n); },
   fav(id, k) {
     const v = S.meals?.list[id]; if (!v) return; const d = S.day, m = k || fm.m, t = Date.now(), ids = v.items.map(() => uid());
-    if (sheet.open) closeSheet(); v.items.forEach((f, i) => putFood(d, ids[i], { ...f, m, at: t + i })); toast(`${v.name} eingetragen: ${MEALS[m][0]}.`, 'Rückgängig', () => ids.forEach(i => putFood(d, i, null)));
+    if (sheet.open) closeSheet(); v.items.forEach((f, i) => putFood(d, ids[i], { ...f, m, at: t + i })); showFood(...ids); toast(`${v.name} eingetragen: ${MEALS[m][0]}.`, 'Rückgängig', () => ids.forEach(i => putFood(d, i, null)));
   },
   favnew(k) {
     const l = items(S.day).filter(f => mealOf(f) === k), base = { f: 'Mein Frühstück', m: 'Mein Mittagessen', a: 'Mein Abendessen', s: 'Mein Snack' }[k], used = favs().map(v => v.name); let n = base, i = 2; while (used.includes(n)) n = `${base} ${i++}`;
@@ -1278,7 +1286,7 @@ const F = {
   food() { const v = k => (k === 'kcal' ? kcalIn : num)($('#f-' + k).value), n = $('#f-name').value.trim(); if (!n) return; 
     if (scanned && v('g') && S.live) put('main', 'products', { list: { ...S.products?.list, [scanned]: { name: n, g: v('g'), per: foodBase || ['kcal', 'p', 'c', 'f'].map(k => v(k) / v('g') * 100) } } });
     const id = fm.id, o = id && S.food[S.day]?.items[id];
-    putFood(S.day, id || uid(), { name: n, m: fm.m, g: v('g'), kcal: v('kcal'), p: v('p'), c: v('c'), f: v('f'), at: o ? o.at : Date.now() }); closeSheet(); toast(o ? 'Eintrag geändert.' : `${n} eingetragen: ${MEALS[fm.m][0]}.`); },
+    const k = id || uid(); putFood(S.day, k, { name: n, m: fm.m, g: v('g'), kcal: v('kcal'), p: v('p'), c: v('c'), f: v('f'), at: o ? o.at : Date.now() }); closeSheet(); showFood(k); toast(o ? 'Eintrag geändert.' : `${n} eingetragen: ${MEALS[fm.m][0]}.`); },
   ownsport(f) { const n = $('#os').value.trim(); if (n) A.sport(n, f.dataset.m); },
   log() {
     if (!ready()) return; const min = Math.min(1440, Math.round(num(lg.min))), date = $('#lg-date').value; if (!min) return toast('Trag die Dauer in Minuten ein.'); if (!date || date > iso()) return toast('Das Datum passt nicht.');
