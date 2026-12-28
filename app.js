@@ -21,7 +21,7 @@ const view = $('#view'), gym = $('#gym'), sheet = $('#sheet');
 
 // ---------- Daten ----------
 const S = { settings: {}, plan: null, saved: null, products: null, meals: null, notes: null, active: null, workouts: {}, food: {}, weights: {}, body: {}, live: false, mem: false, slow: false, tab: 'heute', day: iso(), lift: '' };
-let db = null, base = '', act = null, open = null, ed = null, foodBase = null, scanned = null;
+let db = null, base = '', act = null, open = null, ed = null, foodBase = null, scanned = null, scanQ = null;
 const KEY = 'gymlog-ausgang', VERSION = document.currentScript?.src.split('?v=')[1] || '';
 let box = {}; const busy = {}; let offline = false;
 const saveBox = () => { try { localStorage.setItem(KEY + base, JSON.stringify(box)); } catch {} };
@@ -856,7 +856,7 @@ const SH = {
       + (window.claude || o ? '' : '<button class="btn two wide scanbtn" data-a="sheet" data-v="scan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4M7 8v8M10.5 8v8M14 8v8M17 8v8"/></svg>Barcode scannen</button>')
       + `<form data-f="food"><div id="prod" role="status" hidden></div>${field('f-name', 'Lebensmittel', o?.name || '', 'placeholder="Suchen oder selbst eintippen" required')}<div id="hits"></div><div id="rec">${recBox()}</div><div class="g2">${field('f-g', 'Menge in g', inp(o?.g))}${field('f-kcal', 'Kalorien', o ? inp(Math.round(o.kcal)) || '0' : '', 'inputmode="decimal" required')}</div><div class="g2 g3">${[['p', 'Eiweiß'], ['c', 'Kohlenhydrate'], ['f', 'Fett']].map(([k, n]) => field('f-' + k, n, o ? inp(Math.round(o[k] * 10) / 10) || '0' : '')).join('')}</div><button class="btn wide">${o ? 'Speichern' : 'Eintragen'}</button>${o ? '' : '<p class="rwt">Vorschläge sind Richtwerte, im Zweifel zählt die Packung.</p>'}</form>`;
   },
-  scan: () => head('Barcode scannen') + `<div class="cam"><video id="cam" playsinline muted></video><i></i><b class="hk">${HAKEN}</b></div><p id="cmsg" role="status">Kamera startet …</p><div class="camb"><button class="btn two" data-a="zoom" id="czoom" hidden></button><button class="btn two" data-a="lens" id="clens" hidden>Andere Linse</button><button class="btn two" data-a="photo">Foto machen</button></div><input id="cfile" type="file" accept="image/*" capture="environment" hidden><form data-f="code">${field('c-code', 'Oder Nummer unter dem Barcode eintippen', '', 'inputmode="numeric" maxlength="14"')}<button class="btn two wide">Produkt suchen</button></form><p style="margin-top:10px"><small>Die Nährwerte kommen von Open Food Facts. Dorthin wird nur die Barcode-Nummer geschickt.</small></p>`,
+  scan: () => head('Barcode scannen') + `<div class="cam"><video id="cam" playsinline muted></video><i></i><b class="hk">${HAKEN}</b></div><p id="cmsg" role="status">Kamera startet …</p><div class="camb"><button class="btn two" data-a="zoom" id="czoom" hidden></button><button class="btn two" data-a="lens" id="clens" hidden>Andere Linse</button><button class="btn two" data-a="photo">Foto machen</button></div><input id="cfile" type="file" accept="image/*" capture="environment" hidden><form data-f="code">${field('c-code', 'Oder Nummer unter dem Barcode eintippen', '', 'inputmode="numeric" maxlength="14"')}<button class="btn two wide">Produkt suchen</button></form><p style="margin-top:10px"><small>Nährwerte und Nutri-Score kommen von Open Food Facts. Dorthin wird nur die Barcode-Nummer geschickt.</small></p>`,
   cal: () => head('In den iPhone-Kalender') + `<p class="mut">Du bekommst eine Kalenderdatei mit jede Woche wiederkehrenden Terminen. Änderst du später den Plan, erstell sie neu und lösche vorher die alten Termine.</p><form data-f="cal"><div class="g2">${field('k-time', 'Uhrzeit', S.settings.time || '18:00', 'type="time" required')}${field('k-min', 'Dauer in Minuten', S.settings.min || 75)}</div><button class="btn wide">Kalenderdatei erstellen</button></form>`,
   finish: () => {
     if (act.kind) { const k = Object.keys(act.hi.ok).length; return head(act.home ? 'Training abschließen' : `${KIND[act.kind]} abschließen`) + (k ? `<p>${k} von ${steps(act).filter(s => s.t === 'work').length} ${act.home ? 'Übungen' : 'Intervallen'} geschafft.</p><button class="btn wide" data-a="finish">Speichern und abschließen</button>` : `<p>Du hast noch ${act.home ? 'keine Übung' : 'kein Intervall'} geschafft.</p>`) + '<button class="btn two wide" data-a="discard" style="margin-top:10px">Training verwerfen</button>'; }
@@ -1024,28 +1024,46 @@ function gotCode() {
   box.classList.add('ok'); if (hiTon()) { sound(); tone(1760, [0], .14); } say('Barcode erkannt');
 }
 const HAKEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg>';
+// Wie gut ist das Produkt? Aus Open Food Facts, klein gespeichert: g = Nutri-Score a–e, n = Verarbeitung 1–4, z/s/l = Zucker, gesättigtes Fett, Salz (0 wenig, 1 mittel, 2 viel), b = viele Ballaststoffe
+const NOTE = { a: 'Sehr gut', b: 'Gut', c: 'In Ordnung', d: 'Lieber selten', e: 'Nur ab und zu' };
+const gutOk = q => { if (!q || typeof q !== 'object') return null; const o = {}; if (NOTE[q.g]) o.g = q.g; if ([1, 2, 3, 4].includes(q.n)) o.n = q.n; ['z', 's', 'l'].forEach(k => { if ([0, 1, 2].includes(q[k])) o[k] = q[k]; }); if (q.b === 1) o.b = 1; return Object.keys(o).length ? o : null; };
+const gutAus = p => { const l = p?.nutrient_levels || {}, st = k => ({ low: 0, moderate: 1, high: 2 })[l[k]]; return gutOk({ g: p?.nutriscore_grade, n: Number(p?.nova_group), z: st('sugars'), s: st('saturated-fat'), l: st('salt'), b: Number(p?.nutriments?.fiber_100g) >= 6 ? 1 : 0 }); };
+// Gründe: höchstens vier. Bei schlechter Note zählen die Nachteile, sonst auch, was wenig drin ist
+function gruende(q, per) {
+  const minus = [q.z === 2 && 'Viel Zucker', q.s === 2 && 'Viel gesättigtes Fett', q.l === 2 && 'Viel Salz', q.n === 4 && 'Stark verarbeitet'].filter(Boolean).map(t => [t, 'mi']);
+  const plus = [per && per[1] >= 3 && per[1] * 4 >= per[0] * .2 && 'Viel Eiweiß', q.b && 'Viele Ballaststoffe', ...(/[de]/.test(q.g || '') ? [] : [q.n === 1 && 'Kaum verarbeitet', q.z === 0 && 'Wenig Zucker', q.l === 0 && 'Wenig Salz'])].filter(Boolean).map(t => [t, 'pl']);
+  return (/[ab]/.test(q.g || '') ? [...plus.slice(0, 4 - Math.min(2, minus.length)), ...minus] : [...minus, ...plus]).slice(0, 4);
+}
+const gutBox = (q, per) => { if (!q) return ''; const g = gruende(q, per);
+  return (q.g ? `<button type="button" class="nsc" data-a="qinfo" aria-expanded="false" aria-label="Nutri-Score ${q.g.toUpperCase()}: ${NOTE[q.g]}. Was heißt das?"><span class="nst" aria-hidden="true">${Object.keys(NOTE).map(k => `<i class="n${k} ${k === q.g ? 'an' : ''}">${k.toUpperCase()}</i>`).join('')}</span><span><small>Nutri-Score</small><strong>${NOTE[q.g]}</strong></span><em aria-hidden="true">?</em></button><p class="nwi" hidden>Der Nutri-Score geht von A bis E und hilft vor allem, ähnliche Produkte zu vergleichen. Er gilt für 100 g, nicht für deine Portion. Auch ein E ist ab und zu völlig in Ordnung.</p>` : '')
+    + (g.length ? `<ul class="gru">${g.map(([t, c]) => `<li class="${c}">${t}</li>`).join('')}</ul>` : ''); };
+const offUrl = code => `https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_de,brands,serving_quantity,nutriments,nutriscore_grade,nova_group,nutrient_levels`;
+// Früher gespeicherte Produkte haben noch keine Bewertung: im Hintergrund nachladen
+async function gutNach(code, per) {
+  try { const r = await fetch(offUrl(code), { signal: AbortSignal.timeout(10000), credentials: 'omit' }); if (!r.ok) return; const q = gutAus((await r.json()).product); if (!q || scanned !== code || open?.name !== 'food' || !$('#gut')) return; scanQ = q; $('#gut').innerHTML = gutBox(q, per); } catch {}
+}
 async function lookup(code) {
   gotCode(); stopScan(); const me = scan; await new Promise(r => setTimeout(r, 550)); if (me !== scan) return;
   const own = S.products?.list[code]; if (own) return fillProduct(code, own);
   if (/^2\d{12}$/.test(code)) return fillProduct(code, { name: '', per: null, shop: true }); // im Markt abgepackt, Nummer nicht eindeutig
   say('Barcode erkannt, Produkt wird gesucht …');
   try {
-    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_de,brands,serving_quantity,nutriments`, { signal: AbortSignal.timeout(10000), credentials: 'omit' });
+    const r = await fetch(offUrl(code), { signal: AbortSignal.timeout(10000), credentials: 'omit' });
     if (!r.ok && r.status !== 404) throw 0;
     const p = (await r.json()).product; if (me !== scan) return;
     const n = p?.nutriments || {}, val = k => Math.max(0, Number(n[k]) || 0), kcal = val('energy-kcal_100g') || val('energy_100g') / 4.184;
     const title = String(p?.product_name_de || p?.product_name || '').trim(), brand = String(p?.brands || '').split(',')[0].trim();
     const name = (brand && !title.toLowerCase().includes(brand.toLowerCase()) ? `${title} (${brand})` : title).slice(0, 80);
     const known = n['energy-kcal_100g'] != null || n.energy_100g != null;
-    fillProduct(code, { name, g: Math.min(2000, num(p?.serving_quantity)), per: known ? [kcal, val('proteins_100g'), val('carbohydrates_100g'), val('fat_100g')] : null });
+    fillProduct(code, { name, g: Math.min(2000, num(p?.serving_quantity)), per: known ? [kcal, val('proteins_100g'), val('carbohydrates_100g'), val('fat_100g')] : null, q: known ? gutAus(p) : null });
   } catch { if (me === scan) { $('.cam').classList.remove('ok'); say('Die Datenbank ist gerade nicht erreichbar. Versuch es gleich nochmal.'); $('#c-code').value = code; } }
 }
 function fillProduct(code, p) {
-  openSheet('food'); $('#rec').innerHTML = ''; scanned = p.shop ? null : code; foodBase = p.per; $('#f-name').value = p.name || '';
+  openSheet('food'); $('#rec').innerHTML = ''; scanned = p.shop ? null : code; scanQ = gutOk(p.q); foodBase = p.per; $('#f-name').value = p.name || '';
   const i = $('#prod'), b = $('.scanbtn', sheet), nein = !p.per; i.hidden = false; i.className = nein ? 'nix' : ''; if (b) b.hidden = true;
-  i.innerHTML = `<div class="tref"><b class="hk">${nein ? '!' : HAKEN}</b><span><small>${nein ? (p.shop ? 'Barcode aus dem Markt' : p.name ? 'Nährwerte fehlen' : 'Nicht in der Datenbank') : 'Produkt erkannt'}</small><strong>${esc(p.name || 'Unbekanntes Produkt')}</strong></span></div>`
-    + (p.per ? `<div class="per">${[[fmt(p.per[0]), 'Kalorien'], [fmt(p.per[1], 1) + ' g', 'Eiweiß'], [fmt(p.per[2], 1) + ' g', 'Kohlenhydrate'], [fmt(p.per[3], 1) + ' g', 'Fett']].map(([a, t]) => `<div><b>${a}</b><small>${t}</small></div>`).join('')}</div>` : `<p>${p.shop ? 'Er stammt zum Beispiel von der Fleischtheke und steht in keiner Datenbank. Trag die Werte von der Packung ein.' : 'Trag die Angaben von der Packung ein. Beim nächsten Scan sind sie da.'}</p>`)
-    + `<div class="row"><small>${p.per ? (p.g ? 'Werte pro 100 g' : 'Werte pro 100 g. Trag noch die Menge ein.') : ''}</small><button type="button" class="link" data-a="sheet" data-v="scan">Neu scannen</button></div>`;
+  i.innerHTML = `<div class="tref"><b class="hk">${nein ? '!' : HAKEN}</b><span><small>${nein ? (p.shop ? 'Barcode aus dem Markt' : p.name ? 'Nährwerte fehlen' : 'Nicht in der Datenbank') : 'Produkt erkannt'}</small><strong>${esc(p.name || 'Unbekanntes Produkt')}</strong></span><button type="button" class="link" data-a="sheet" data-v="scan">Neu scannen</button></div>`
+    + (p.per ? `<div id="gut">${gutBox(scanQ, p.per)}</div><p class="p100">${p.g ? 'Pro 100 g' : 'Pro 100 g. Trag noch die Menge ein.'}</p><div class="per">${[[fmt(p.per[0]), 'Kalorien'], [fmt(p.per[1], 1) + ' g', 'Eiweiß'], [fmt(p.per[2], 1) + ' g', 'Kohlenhydrate'], [fmt(p.per[3], 1) + ' g', 'Fett']].map(([a, t]) => `<div><b>${a}</b><small>${t}</small></div>`).join('')}</div>` : `<p>${p.shop ? 'Er stammt zum Beispiel von der Fleischtheke und steht in keiner Datenbank. Trag die Werte von der Packung ein.' : 'Trag die Angaben von der Packung ein. Beim nächsten Scan sind sie da.'}</p>`);
+  if (p.per && !scanQ && scanned) gutNach(code, p.per);
   if (p.per && p.g) { $('#f-g').value = inp(p.g); scale(); }
   if (p.per) (p.g ? ['name', 'g', 'kcal', 'p', 'c', 'f'] : ['name']).forEach(k => $('#f-' + k).classList.add('gef'));
 }
@@ -1306,6 +1324,7 @@ const A = {
   favdel(i) { if (fv.items.length < 2) return toast('Ein Lebensmittel muss mindestens drin bleiben.'); fv.name = $('#v-name').value; fv.items.splice(i, 1); redraw(); },
   favkill() { const l = { ...S.meals.list }, id = fv.id, o = l[id]; delete l[id]; put('main', 'meals', { list: l }); closeSheet(); toast(`${o.name} gelöscht.`, 'Rückgängig', () => put('main', 'meals', { list: { ...S.meals?.list, [id]: o } })); },
   delfood(v) { const d = S.day, o = S.food[d].items[v]; putFood(d, v, null); toast('Eintrag gelöscht.', 'Rückgängig', () => putFood(d, v, o)); },
+  qinfo() { const b = $('.nsc', sheet), p = $('.nwi', sheet); p.hidden = !p.hidden; b.setAttribute('aria-expanded', !p.hidden); },
   hit(i) { const f = hits[i]; if (!$('#prod').hidden) { scanned = null; $('#prod').hidden = true; const b = $('.scanbtn', sheet); if (b) b.hidden = false; } $('#f-name').value = f.name; foodBase = f.per; $('#f-g').value = inp(f.g); if (f.per) scale(); else ['kcal', 'p', 'c', 'f'].forEach(k => $('#f-' + k).value = inp(f[k])); $('#hits').innerHTML = ''; $('#f-g').focus(); $('#f-g').select(); },
   delweight(v) { const o = S.weights[v]; put('weights', v, null); redraw(); toast('Wert gelöscht.', 'Rückgängig', () => { put('weights', v, o); if (open?.name === 'weights') redraw(); }); },
   delwork(v) { const o = S.workouts[v]; put('workouts', v, null); toast('Training gelöscht.', 'Rückgängig', () => put('workouts', v, o)); },
@@ -1350,7 +1369,7 @@ function parseBackup(txt) {
   return {
     crew: crewParse(j.crew),
     meals: { list: map(j.meals?.list, (k, v) => /^\w+$/.test(k) && Array.isArray(v?.items) && v.items.length, v => ({ name: s(v.name).slice(0, 40) || 'Mahlzeit', m: MEALS[v.m] ? v.m : 's', items: v.items.slice(0, 40).map(f => ({ name: s(f?.name), g: n(f?.g), kcal: n(f?.kcal), p: n(f?.p), c: n(f?.c), f: n(f?.f) })) })) },
-    products: { list: map(j.products?.list, (k, v) => /^\d{8,14}$/.test(k) && Array.isArray(v.per), v => ({ name: s(v.name), g: n(v.g), per: [0, 1, 2, 3].map(i => n(v.per[i])) })) },
+    products: { list: map(j.products?.list, (k, v) => /^\d{8,14}$/.test(k) && Array.isArray(v.per), v => ({ name: s(v.name), g: n(v.g), per: [0, 1, 2, 3].map(i => n(v.per[i])), ...(gutOk(v.q) ? { q: gutOk(v.q) } : {}) })) },
     settings, plan: plan(j.plan), saved: { plans: Object.fromEntries(Object.values(j.saved?.plans || {}).map(plan).filter(Boolean).map(p => [p.id, p])) },
     workouts: map(j.workouts, (k, v) => /^\d+$/.test(k) && D.test(v.date) && Array.isArray(v.ex), v => ({ date: v.date, start: n(v.start), min: n(v.min), name: s(v.name), color: col(v.color), dayId: s(v.dayId), ...(v.x === 0 || v.x === 1 ? { x: v.x } : {}), ...(kindOf(v.kind) ? { kind: v.kind, kcal: n(v.kcal), ...(v.home ? { home: 1 } : {}), ...(v.kind === 'sport' ? { sport: s(v.sport), eff: EFF[v.eff] ? +v.eff : 2 } : {}) } : {}), ex: v.ex.map(e => ({ n: s(e.n), ...(UN[e.u] && e.u ? { u: e.u } : {}), sets: (e.sets || []).map(x => ({ kg: n(x.kg), r: n(x.r) })) })) })),
     notes: { list: Object.fromEntries(Object.entries(j.notes?.list || {}).filter(([k, v]) => k && k !== '__proto__' && typeof v === 'string' && v.trim()).slice(0, 500).map(([k, v]) => [s(k), v.trim().slice(0, 80)])) },
@@ -1411,7 +1430,7 @@ const F = {
     closeSheet(); toast('Ziele gespeichert.');
   },
   food() { const v = k => (k === 'kcal' ? kcalIn : num)($('#f-' + k).value), n = $('#f-name').value.trim(); if (!n) return; 
-    if (scanned && v('g') && S.live) put('main', 'products', { list: { ...S.products?.list, [scanned]: { name: n, g: v('g'), per: foodBase || ['kcal', 'p', 'c', 'f'].map(k => v(k) / v('g') * 100) } } });
+    if (scanned && v('g') && S.live) put('main', 'products', { list: { ...S.products?.list, [scanned]: { name: n, g: v('g'), per: foodBase || ['kcal', 'p', 'c', 'f'].map(k => v(k) / v('g') * 100), ...(scanQ ? { q: scanQ } : {}) } } });
     const id = fm.id, o = id && S.food[S.day]?.items[id];
     const k = id || uid(); putFood(S.day, k, { name: n, m: fm.m, g: v('g'), kcal: v('kcal'), p: v('p'), c: v('c'), f: v('f'), at: o ? o.at : Date.now() }); closeSheet(); showFood(k); toast(o ? 'Eintrag geändert.' : `${n} eingetragen: ${MEALS[fm.m][0]}.`); },
   ownsport(f) { const n = $('#os').value.trim(); if (n) A.sport(n, f.dataset.m); },
