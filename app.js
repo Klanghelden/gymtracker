@@ -1380,8 +1380,8 @@ function parseBackup(txt) {
 }
 let hits = [];
 function search(q) {
-  q = q.trim().toLowerCase(); const seen = {}, words = q.split(/\s+/), has = n => words.every(w => n.includes(w));
-  hits = !q ? [] : [...recents().map(f => ({ ...f, per: f.g ? ['kcal', 'p', 'c', 'f'].map(k => f[k] / f.g * 100) : null })), ...Object.values(S.products?.list || {}).map(p => ({ ...p, kcal: p.per[0] * p.g / 100 })), ...FOODS.map(f => ({ name: f[0], kcal: f[1] * f[5] / 100, g: f[5], per: f.slice(1, 5) }))].filter(f => has(f.name.toLowerCase()) && !seen[f.name] && (seen[f.name] = 1)).sort((a, b) => b.name.toLowerCase().startsWith(q) - a.name.toLowerCase().startsWith(q)).slice(0, 25);
+  q = q.trim().toLowerCase(); const seen = {}, words = q.split(/\s+/), has = n => words.every(w => n.includes(w) || n.includes(w.replace(/eiwei(ß|ss)/, 'protein')));
+  hits = !q ? [] : [...recents().map(f => ({ ...f, per: f.g ? ['kcal', 'p', 'c', 'f'].map(k => f[k] / f.g * 100) : null })), ...Object.values(S.products?.list || {}).map(p => ({ ...p, kcal: p.per[0] * p.g / 100 })), ...FOODS.map(f => ({ name: f[0], kcal: f[1] * f[5] / 100, g: f[5], per: f.slice(1, 5) }))].filter(f => has(f.name.toLowerCase()) && !seen[f.name] && (seen[f.name] = 1)).sort((a, b) => b.name.toLowerCase().startsWith(q) - a.name.toLowerCase().startsWith(q)).slice(0, 100);
   $('#rec').innerHTML = q ? '' : recBox();
   $('#hits').innerHTML = hits.length ? `<div class="hits">${hits.map((f, i) => `<button type="button" data-a="hit" data-v="${i}">${esc(f.name)}<small>${f.g ? fmt(f.g) + ' g, ' : ''}${fmt(f.kcal)} kcal</small></button>`).join('')}</div>` : '';
 }
