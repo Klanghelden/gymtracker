@@ -24,17 +24,17 @@ const DAYS = {
 };
 // Woche: Montag bis Sonntag, '' = Pause
 const SPLITS = [
-  ['Push Pull Beine, 6 Tage', 'Jeder Muskel zweimal pro Woche, hohes Volumen', ['push', 'pull', 'legs', 'push', 'pull', 'legs', '']],
-  ['Arnold-Split, 6 Tage', 'Brust mit Rücken, Schultern mit Armen, dann Beine. Alles zweimal pro Woche', ['chestback', 'shoulderarms', 'legs', 'chestback', 'shoulderarms', 'legs', '']],
-  ['Push Pull Beine, 3 Tage', 'Kompakt, mit einem Pausentag dazwischen', ['push', '', 'pull', '', 'legs', '', '']],
-  ['Oberkörper Unterkörper, 4 Tage', 'Zweimal pro Woche, gut in der Diät machbar', ['upper', 'lower', '', 'upper', 'lower', '', '']],
-  ['PPL plus OK/UK, 5 Tage', 'Mischung aus Volumen und Frequenz', ['push', 'pull', 'legs', '', 'upper', 'lower', '']],
-  ['Fit und stark, 6 Tage', 'Kraft, HIIT und Mobilität gemischt', ['fullA', 'hiitB', 'mobAll', 'fullB', 'hiitA', 'fullC', '']],
-  ['Fit und stark, 4 Tage', 'Zweimal Kraft, einmal HIIT, einmal Mobilität', ['fullA', 'hiitA', '', 'fullB', '', 'mobAll', '']],
-  ['Fit in den Alltag, 3 Tage', 'Kraft, HIIT und Mobilität je einmal', ['fullA', '', 'hiitA', '', 'mobAll', '', '']],
-  ['Ganzkörper, 2 Tage', 'Der einfachste Einstieg', ['fullA', '', '', 'fullB', '', '', '']],
-  ['5er-Split', 'Eine Muskelgruppe pro Tag', ['chest', 'back', 'legs', 'shoulders', 'arms', '', '']],
-  ['Ganzkörper, 3 Tage', 'Wenig Zeit, große Übungen', ['fullA', '', 'fullB', '', 'fullC', '', '']]
+  ['Push Pull Beine, 6 Tage', 'Jeder Muskel kommt zweimal pro Woche dran.', ['push', 'pull', 'legs', 'push', 'pull', 'legs', '']],
+  ['Arnold-Split, 6 Tage', 'Jeder Muskel kommt zweimal pro Woche dran.', ['chestback', 'shoulderarms', 'legs', 'chestback', 'shoulderarms', 'legs', '']],
+  ['Push Pull Beine, 3 Tage', 'Jeder Muskel einmal pro Woche, dazwischen Pause.', ['push', '', 'pull', '', 'legs', '', '']],
+  ['Oberkörper Unterkörper, 4 Tage', 'Jeder Muskel zweimal pro Woche, auch in der Diät gut machbar.', ['upper', 'lower', '', 'upper', 'lower', '', '']],
+  ['Kraft-Mix, 5 Tage', 'Jeder Muskel kommt zweimal pro Woche dran.', ['push', 'pull', 'legs', '', 'upper', 'lower', '']],
+  ['Fit und stark, 6 Tage', 'Dreimal Kraft, zweimal HIIT, einmal Mobilität.', ['fullA', 'hiitB', 'mobAll', 'fullB', 'hiitA', 'fullC', '']],
+  ['Fit und stark, 4 Tage', 'Zweimal Kraft, einmal HIIT, einmal Mobilität.', ['fullA', 'hiitA', '', 'fullB', '', 'mobAll', '']],
+  ['Fit in den Alltag, 3 Tage', 'Kraft, HIIT und Mobilität je einmal.', ['fullA', '', 'hiitA', '', 'mobAll', '', '']],
+  ['Ganzkörper, 2 Tage', 'Der einfachste Einstieg.', ['fullA', '', '', 'fullB', '', '', '']],
+  ['5er-Split, 5 Tage', 'Jeden Tag eine andere Muskelgruppe.', ['chest', 'back', 'legs', 'shoulders', 'arms', '', '']],
+  ['Ganzkörper, 3 Tage', 'Wenig Zeit, große Übungen.', ['fullA', '', 'fullB', '', 'fullC', '', '']]
 ];
 // Richtwerte pro 100 g: Name, kcal, Eiweiß, Kohlenhydrate, Fett, übliche Portion in g
 const FOODS = [

@@ -186,9 +186,18 @@ const recBox = () => {
 // ---------- Ansichten ----------
 const bar = (v, goal) => `<div class="bar ${goal && v > goal ? 'over' : ''}"><b style="width:${goal ? Math.min(100, v / goal * 100) : 0}%"></b></div>`;
 const unpack = k => DAYS[k][2].map(x => { const [n, a, r, b] = x.split('|'); return { n, s: +a, r, b: !!b }; });
-const planItem = (name, sub, week, attr) => `<button class="pick" ${attr}><h3>${esc(name)}</h3><small>${esc(sub)}</small><span class="mini">${week.map(c => `<i class="${c}"></i>`).join('')}</span></button>`;
+// Woche als Leiste: Farbe und Zeichen je Trainingstag, Strich für Pause
+const strip = week => `<ul class="week">${week.map((d, i) => `<li aria-label="${WDL[i]}: ${esc(d ? d.name : 'Pause')}"><i class="${d ? col(d.color) : 'off'}">${d ? kIcon(d) : ''}</i><span>${WD[i]}</span></li>`).join('')}</ul>`;
+const planCard = (name, sub, week, attr, extra = '') => `<button class="pcard" ${attr}>${extra}<span class="row"><b>${esc(name)}</b><small>${esc(sub)}</small></span>${strip(week)}</button>`;
+const tDay = k => ({ id: k, name: DAYS[k][0], color: DAYS[k][1], ex: unpack(k), ...DAYS[k][3] }), tWeek = s => s[2].map(k => k ? tDay(k) : null), tName = s => s[0].replace(/, \d Tage$/, ''), tLen = s => s[2].filter(Boolean).length;
+const tKind = s => s[2].some(k => k && DAYS[k][3]) ? 'Kraft und Fitness' : 'Nur Kraft';
+let tDays = 0;
 const ownPlans = () => Object.values(S.saved?.plans || {});
-const splitList = () => `<button class="btn wide own" data-a="sheet" data-v="planname" data-x="new">Eigenen Plan erstellen</button>${ownPlans().length ? `<h2 class="lh">Deine Pläne</h2><ul class="splits">${ownPlans().map(p => `<li class="row"><div style="flex:1">${planItem(p.name, p.days.map(d => d.name).join(', ') || 'Noch ohne Trainingstage', p.week.map(w => { const d = p.days.find(d => d.id === w); return d ? col(d.color) : ''; }), `data-a="load" data-v="${esc(p.id)}"`)}</div><button class="ico" data-a="delplan" data-v="${esc(p.id)}" aria-label="${esc(p.name)} löschen">×</button></li>`).join('')}</ul>` : ''}<h2 class="lh">Vorlagen</h2><ul class="splits">${SPLITS.map((s, i) => `<li>${planItem(s[0], s[1], s[2].map(k => k ? DAYS[k][1] : ''), `data-a="split" data-v="${i}"`)}</li>`).join('')}</ul>`;
+const splitList = () => {
+  tDays ||= Math.min(6, Math.max(2, S.plan?.week.filter(Boolean).length || 3)); const own = ownPlans();
+  return `${own.length ? `<h2 class="lh">Deine Pläne</h2><ul class="cards">${own.map(p => `<li>${planCard(p.name, '', p.week.map(w => p.days.find(d => d.id === w)), `data-a="load" data-v="${esc(p.id)}"`)}<button class="ico" data-a="delplan" data-v="${esc(p.id)}" aria-label="${esc(p.name)} löschen">×</button></li>`).join('')}</ul><h2 class="lh">Vorlagen</h2>` : ''}<p class="fl">Wie viele Tage pro Woche?</p><div class="tdays" role="group" aria-label="Tage pro Woche">${[2, 3, 4, 5, 6].map(n => `<button data-a="tdays" data-v="${n}" aria-pressed="${n === tDays}">${n}</button>`).join('')}</div>
+<ul class="cards">${SPLITS.map((s, i) => tLen(s) === tDays ? `<li>${planCard(tName(s), tKind(s), tWeek(s), `data-a="tpl" data-v="${i}"`)}</li>` : '').join('')}</ul><button class="btn two wide own" data-a="sheet" data-v="planname" data-x="new">Eigenen Plan erstellen</button>`;
+};
 
 // ---------- Bestleistungen, Serie, Meilensteine ----------
 // Vergleicht eine Übung mit allen früheren Trainings: gehaltene Zeit oder Strecke, geschätztes Maximalgewicht oder, ganz ohne Gewicht, Wiederholungen
@@ -317,7 +326,7 @@ const OB = {
   goal: () => `<h1>Was möchtest du erreichen${onb.name ? ', ' + esc(onb.name) : ''}?</h1><p class="ot">Du kannst mehrere Ziele antippen.</p><div class="ogo">${Object.entries(GOALS).map(([k, g]) => `<button class="rw" data-a="ogoal" data-v="${k}" aria-pressed="${onb.goals.includes(k)}">${exIcon(g[1])}<span>${g[0]}</span><i></i></button>`).join('')}</div><button class="btn wide" data-a="onext" ${onb.goals.length ? '' : 'disabled'}>${onb.st.length > 2 ? 'Weiter' : 'Fertig'}</button>`,
   days: () => `<h1>Wie oft willst du trainieren?</h1><p class="ot">Lieber realistisch als perfekt. Du kannst es jederzeit ändern.</p><div class="onum" role="group" aria-label="Tage pro Woche">${[2, 3, 4, 5, 6].map(n => `<button data-a="oset" data-v="days" data-x="${n}" aria-pressed="${onb.days === n}">${n}</button>`).join('')}</div><p class="mut" style="text-align:center;margin-top:8px">Tage pro Woche</p><h2 style="margin-top:30px">Wie viel Erfahrung hast du?</h2><div class="ogo">${[['Ich fange gerade an'], ['Ich trainiere ab und zu'], ['Ich bin schon lange dabei']].map(([t], k) => `<button class="rw" data-a="oset" data-v="exp" data-x="${k}" aria-pressed="${onb.exp === k}"><span>${t}</span><i></i></button>`).join('')}</div><button class="btn wide" data-a="onext">Weiter</button>`,
   body: () => `<h1>Wo startest du?</h1><p class="ot">So siehst du später, wie weit du gekommen bist. Beides ist freiwillig und bleibt auf deinem Handy.</p><form data-f="onb"><div class="g2">${field('o-kg', 'Dein Gewicht in kg', onb.kg)}${field('o-ziel', 'Dein Wunschgewicht in kg', onb.ziel)}</div><button class="btn wide">Weiter</button></form>`,
-  plan: () => { const l = suggest(); return `<h1>${onb.name ? esc(onb.name) + ', das' : 'Das'} passt zu dir</h1><p class="ot">Nimm einen Vorschlag oder bau dir deinen eigenen Plan. Alles lässt sich später ändern.</p><div class="opl">${l.map(({ s, i }, k) => `<button class="${k ? '' : 'top1'}" data-a="oplan" data-v="${i}">${k ? '' : '<em>Empfohlen</em>'}<h3>${s[0]}</h3><small>${s[1]}</small><span class="mini">${s[2].map(c => `<i class="${c ? DAYS[c][1] : ''}"></i>`).join('')}</span></button>`).join('')}</div><button class="btn wide" data-a="oown">Eigenen Plan erstellen</button><button class="btn two wide" style="margin-top:10px" data-a="oall">Alle Pläne ansehen</button>`; }
+  plan: () => { const l = suggest(); return `<h1>${onb.name ? esc(onb.name) + ', das' : 'Das'} passt zu dir</h1><p class="ot">Tippe einen Plan an, um ihn dir anzusehen.</p><div class="cards">${l.map(({ s, i }, k) => planCard(tName(s), `${tLen(s)} Tage`, tWeek(s), `data-a="tpl" data-v="${i}"`, k ? '' : '<em>Empfohlen</em>')).join('')}</div><button class="btn two wide" data-a="oall">Alle Pläne ansehen</button><button class="link obk" data-a="oown">Eigenen Plan erstellen</button>`; }
 };
 function onbView() {
   onb ||= newOnb(); const k = onb.st[onb.i];
@@ -353,7 +362,7 @@ const V = {
     return h + backupHint() + foodHead(t, `<button class="btn two wide" style="margin-top:18px" data-a="food">Essen eintragen</button>`) + weightRow();
   },
   plan() {
-    if (!S.plan) return `<div class="top"><h1>Dein Split</h1><p class="mut">Alles lässt sich später anpassen.</p></div><section class="sec">${splitList()}</section>`;
+    if (!S.plan) return `<div class="top"><h1>Plan wählen</h1></div><section class="sec">${splitList()}</section>`;
     return `<div class="top"><h1>${esc(S.plan.name)}</h1><button class="link" data-a="sheet" data-v="splits">Plan wechseln</button> <button class="link" data-a="sheet" data-v="planname" data-x="rename">Umbenennen</button></div>
 ${S.plan.days.length ? '' : '<section class="sec"><p class="empty">Dein Plan ist noch leer. Leg einen Trainingstag an und wähle dabei gleich die Wochentage.</p><button class="btn wide" style="margin-top:14px" data-a="edit" data-v="">Trainingstag anlegen</button></section>'}${!S.plan.days.length ? '' : `<section class="sec" style="padding-top:12px">${WDL.map((w, i) => { const d = byId(S.plan.week[i]); return `<button class="wk" data-a="sheet" data-v="weekday" data-x="${i}"><b>${WD[i]}</b><span class="dot ${d ? col(d.color) : ''}" ${d ? '' : 'style="visibility:hidden"'}></span><span class="${d ? '' : 'mut'}" style="margin:0">${esc(d ? d.name : 'Pause')}</span><span class="mut">Ändern</span></button>`; }).join('')}
 <button class="btn two wide" style="margin-top:18px" data-a="sheet" data-v="cal">In den iPhone-Kalender</button></section>
@@ -520,7 +529,8 @@ const SH = {
       + `<button class="btn wide" data-a="close">Fertig</button>${undo ? '<p style="text-align:center;margin-top:8px"><button class="link" data-a="sumundo">Eintrag wieder löschen</button></p>' : ''}`;
   },
   feier: m => head(m.title) + `<div class="feier">${BOLT}<p>${m.text}</p><p><b>${m.more}</b></p></div><button class="btn wide" data-a="close">Weiter</button>`,
-  splits: () => head('Plan wechseln') + `<p class="mut" style="margin-bottom:14px">${S.plan?.own ? 'Dein jetziger Plan bleibt unter „Deine Pläne“ gespeichert.' : 'Deine bisherigen Trainings bleiben erhalten.'}</p>` + splitList(),
+  splits: () => head('Plan wechseln') + splitList(),
+  tpl: ({ i, back }) => { const s = SPLITS[i]; return head(tName(s)) + `<p class="mut">${s[1]}</p>${strip(tWeek(s))}<div class="tdl">${[...new Set(s[2].filter(Boolean))].map(tDay).map(d => `<details><summary><i class="kd ${col(d.color)}">${kIcon(d)}</i><b class="t">${esc(d.name)}</b><small>${d.ex.length} Übungen</small></summary><ul>${d.ex.map(e => `<li>${exIcon(e.n)}<span>${esc(e.n)}</span></li>`).join('')}</ul></details>`).join('')}</div><div class="pbot"><button class="btn wide" data-a="tuse" data-v="${i}">Diesen Plan nehmen</button>${back ? '<button class="btn two wide" data-a="sheet" data-v="splits">Zurück</button>' : ''}</div>`; },
   planname: m => head(m === 'new' ? 'Eigener Plan' : 'Plan umbenennen') + `<form data-f="planname" data-m="${esc(m)}">${field('p-name', 'Name', m === 'new' ? '' : S.plan.name, 'maxlength="60" placeholder="Zum Beispiel: Mein Plan 2027" required')}<button class="btn wide">${m === 'new' ? 'Plan anlegen' : 'Speichern'}</button></form>`,
   weekday: i => head(WDL[i]) + `<ul class="list">${[...S.plan.days, { id: '', name: 'Pause' }].map(d => `<li><button class="pick" data-a="setday" data-v="${esc(d.id)}" data-x="${i}" style="display:flex;gap:12px;align-items:center"><span class="dot ${d.id ? col(d.color) : ''}" ${d.id ? '' : 'style="visibility:hidden"'}></span>${esc(d.name)}${S.plan.week[i] === d.id ? '<small style="margin-left:auto">Aktuell</small>' : ''}</button></li>`).join('')}</ul>`,
   other: () => head('Was trainierst du?') + `<ul class="list">${(S.plan?.days || []).map(d => `<li>${row('start', d.id, `<span class="dot ${col(d.color)}"></span>`, d.name, about(d))}</li>`).join('')}<li>${row('start', '', '<span class="dot w"></span>', 'Freies Training')}</li></ul><h3 class="lh">Ohne Plan loslegen</h3><ul class="list"><li>${row('course', '', sIcon(HK), 'HIIT-Kurs eintragen', 'Im Gym, du trägst nur die Zeit ein')}</li><li>${row('sports', 'log', sIcon('Fußball'), 'Sport eintragen', 'Fußball, Tennis, Laufen und mehr')}</li>${Object.entries(DAYS).filter(([, d]) => d[3]).map(([k, d]) => `<li>${row('quick', k, exIcon(d[2][0].split('|')[0]), d[0], about({ ...d[3], ex: d[2] }))}</li>`).join('')}</ul>`,
@@ -807,15 +817,18 @@ const A = {
   oset(k, v) { onb[k] = +v; render(); },
   oplan(i) { const n = onb.name; onb = null; S.tab = 'heute'; A.split(i); toast(n ? `Dein Plan steht, ${n}. Los geht’s!` : 'Dein Plan steht. Los geht’s!'); },
   oown() { onb = null; S.tab = 'plan'; render(); openSheet('planname', 'new'); },
-  oall() { onb = null; S.tab = 'plan'; render(); scrollTo(0, 0); },
+  oall() { tDays = onb.days; onb = null; S.tab = 'plan'; render(); scrollTo(0, 0); },
   tab(v) { S.tab = v; cal = { m: '', d: '' }; if (v === 'essen') S.day = iso(); render(); scrollTo(0, 0); snap(); },
   sheet(v, x) { openSheet(v, x); }, close: closeSheet, other() { openSheet('other'); }, food(v) { if (S.tab !== 'essen') S.day = iso(); fm = { m: v || mealAt(new Date()), id: '' }; openSheet('food'); },
   foodedit(v) { const f = S.food[S.day]?.items[v]; if (!f) return; fm = { m: mealOf(f), id: v }; openSheet('food'); },
   macro(v) { zi.own = !!v; if (!v) Object.assign(zi, autoPct()); $('#mbox').innerHTML = macBox(); },
   macfill() { let c = 100 - zi.p - zi.f; if (c < 0) return toast('Eiweiß und Fett sind zusammen schon über 100 %. Mach davon eins kleiner.'); zi.c = c; $('#mbox').innerHTML = macBox(); },
   meal(k) { fm.m = k; $$('.meals button', sheet).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === k)); $('#rec').innerHTML = $('#f-name').value ? '' : recBox(); },
+  tdays(n) { tDays = +n; if (sheet.open) redraw(); else render(); },
+  tpl(i) { openSheet('tpl', { i: +i, back: open?.name === 'splits' && sheet.open }); },
+  tuse(i) { closeSheet(); if (onb) A.oplan(i); else A.split(i); },
   split(v) {
-    const t = SPLITS[v], days = [...new Set(t[2].filter(Boolean))].map(k => ({ id: k, name: DAYS[k][0], color: DAYS[k][1], ex: unpack(k), ...DAYS[k][3] }));
+    const t = SPLITS[v], days = [...new Set(t[2].filter(Boolean))].map(tDay);
     switchPlan({ id: uid(), name: t[0], days, week: [...t[2]] });
   },
   load(v) { const p = S.saved?.plans[v]; if (p) switchPlan(clone(p)); },

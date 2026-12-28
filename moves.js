@@ -9,12 +9,12 @@ const MOVES = (() => {
   const air = { p: [31, 23], t: 2, a: [34, -10], b: [34, -10], f: [30, 47.5, 55], e: [30, 47.5, 55] };
   const guard = { a: [41, 17], b: [43, 19] };
   return {
-    'Burpees': { k: [[160, { ...stand, p: [32, 33], f: [32, G, 0], e: [32, G, 0], a: [35, 35], b: [35, 35] }], [420, {}], [400, crouch], [260, plank], [400, {}], [360, crouch], [90, air], [260, {}], [220, { ...stand, p: [30, 37], t: 12, f: [32, G, 0], e: [32, G, 0], a: [37, 38], b: [37, 38] }]] },
+    'Burpees': { k: [[160, { ...stand, p: [32, 33], f: [32, G, 0], e: [32, G, 0], a: [35, 35], b: [35, 35] }], [420, {}], [400, crouch], [260, plank], [400, {}], [230, crouch], [190, { p: [30, 35], t: 22, a: [46, 21], b: [46, 21], f: [32, 56.6, 12], e: [32, 56.6, 12] }], [120, air], [190, {}], [150, { p: [30.5, 29.5], t: 5, a: [46, 14], b: [46, 14], f: [31, 54.5, 25], e: [31, 54.5, 25] }], [240, { ...stand, p: [30, 37], t: 12, f: [32, G, 0], e: [32, G, 0], a: [37, 38], b: [37, 38] }]] },
     'Liegestütze': { vb: '-2 -2 68 68', k: [[250, plank], [800, {}], [150, { p: [31, 52], t: 85.5, a: [46.5, 57.6], b: [46.5, 57.6] }], [650, {}]] },
     'Mountain Climbers': { vb: '-2 -2 68 68', k: [[330, { ...plank, p: [31, 44], t: 66, f: [7.5, 54.5, 78], e: [36, 54.5, 60] }], [90, { f: [36, 54.5, 60], e: [7.5, 54.5, 78] }], [330, {}], [90, { f: [7.5, 54.5, 78], e: [36, 54.5, 60] }]] },
     'Plank': { vb: '-2 -2 68 68', k: [[1400, { p: [29.5, 50.6], t: 81.5, a: [55, 57.6], b: [55, 57.6], f: [5, 54.5, 78], e: [5, 54.5, 78] }], [1400, { p: [29.5, 49.7], t: 82.5 }]] },
     'Kniebeuge ohne Gewicht': { k: [[250, stand], [950, {}], [250, { p: [20, 46], t: 34, a: [46, 29], b: [46, 29] }], [800, {}]] },
-    'Squat Jumps': { k: [[160, { ...stand, p: [21, 45], t: 38, a: [20, 42], b: [20, 42] }], [330, {}], [100, { ...air, p: [31, 22], f: [30, 46.5, 55], e: [30, 46.5, 55] }], [300, {}], [260, { ...stand, p: [28, 37], t: 14, a: [36, 36], b: [36, 36] }]] },
+    'Squat Jumps': { k: [[160, { ...stand, p: [21, 45], t: 38, a: [20, 42], b: [20, 42] }], [230, {}], [190, { p: [28, 34], t: 18, a: [44, 24], b: [44, 24], f: [30, 56.6, 12], e: [30, 56.6, 12] }], [130, { ...air, p: [31, 22], f: [30, 46.5, 55], e: [30, 46.5, 55] }], [180, {}], [170, { p: [30, 29.5], t: 5, a: [46, 13], b: [46, 13], f: [30, 54.5, 25], e: [30, 54.5, 25] }], [260, { ...stand, p: [28, 37], t: 14, a: [36, 36], b: [36, 36] }]] },
     'Ausfallsprünge': { k: [[240, { ...stand, p: [30, 41], t: 4, f: [43, G, 0], e: [15, 54.5, 72], a: [23, 38], b: [43, 27] }], [280, {}], [280, { p: [30, 26], f: [33, 48.5, 30], e: [28, 48.5, 40], a: [34, 24], b: [34, 24] }], [240, { p: [30, 41], f: [15, 54.5, 72], e: [43, G, 0], a: [43, 27], b: [23, 38] }], [280, {}], [280, { p: [30, 26], f: [28, 48.5, 40], e: [33, 48.5, 30], a: [34, 24], b: [34, 24] }]] },
     'Kniehebelauf': { k: [[230, { ...stand, p: [30, 32.4], t: 2, f: [41, 43.5, 12], e: [29, G, 5], a: [23, 30], b: [42, 14] }], [230, { p: [30, 29.5], f: [36, 51, 10], e: [32, 52, 25], a: [30, 28], b: [36, 25] }], [230, { p: [30, 32.4], f: [29, G, 5], e: [41, 43.5, 12], a: [42, 14], b: [23, 30] }], [230, { p: [30, 29.5], f: [32, 52, 25], e: [36, 51, 10], a: [36, 25], b: [30, 28] }]] },
     'Sprints': { k: [[170, { ...stand, p: [30, 33.5], t: 14, f: [44, 44.5, 5], e: [18, 54.5, 60], a: [24, 32], b: [47, 17] }], [170, { p: [30, 31], f: [41, 54, -5], e: [16, 42, 95], a: [31, 30], b: [40, 27] }], [170, { p: [30, 33.5], f: [18, 54.5, 60], e: [44, 44.5, 5], a: [47, 17], b: [24, 32] }], [170, { p: [30, 31], f: [16, 42, 95], e: [41, 54, -5], a: [40, 27], b: [31, 30] }]] },
@@ -22,7 +22,27 @@ const MOVES = (() => {
     'Hampelmann': { v: 1, k: [[110, { p: [32, 33.9], r: [35.6, 57.8], l: [28.4, 57.8], ar: [14, 6], al: [14, 6] }], [200, {}], [200, { p: [32, 30.5], r: [41, 54], l: [23, 54], ar: [85, 90], al: [85, 90] }], [110, { p: [32, 35.6], r: [46, 57.8], l: [18, 57.8], ar: [152, 168], al: [152, 168] }], [200, {}], [200, { p: [32, 30.5], r: [41, 54], l: [23, 54], ar: [85, 90], al: [85, 90] }]] },
     'Skater Jumps': { v: 1, k: [[190, { p: [43, 38], r: [47, 57.8], l: [23, 53], ar: [40, 110], al: [-30, -70], n: [-2.5, 0] }], [230, {}], [230, { p: [32, 30], r: [40, 51.5], l: [24, 51.5], ar: [30, 40], al: [30, 40], n: [0, 0] }], [190, { p: [21, 38], r: [41, 53], l: [17, 57.8], ar: [-30, -70], al: [40, 110], n: [2.5, 0] }], [230, {}], [230, { p: [32, 30], r: [40, 51.5], l: [24, 51.5], ar: [30, 40], al: [30, 40], n: [0, 0] }]] },
     'Plank Jacks': { v: 1, back: 1, top: 1, k: [[160, { p: [32, 35], r: [35, 58.9], l: [29, 58.9], ar: [172, 180], al: [172, 180] }], [280, {}], [160, { r: [47.5, 56.6], l: [16.5, 56.6] }], [280, {}]] },
-    'Seilspringen': { v: 1, rope: 1, k: [[250, { p: [32, 34.3], r: [35.4, 57.8], l: [28.6, 57.8], ar: [22, 62], al: [22, 62] }], [250, { p: [32, 29.5], r: [35.4, 53], l: [28.6, 53], ar: [20, 56], al: [20, 56] }]] }
+    'Seilspringen': { v: 1, rope: 1, k: [[250, { p: [32, 34.3], r: [35.4, 57.8], l: [28.6, 57.8], ar: [22, 62], al: [22, 62] }], [250, { p: [32, 29.5], r: [35.4, 53], l: [28.6, 53], ar: [20, 56], al: [20, 56] }]] },
+    'Box Jumps': { g: 'M-3 60.8H67M39 49H61V60H39Z', k: [[250, { ...stand, p: [17, 33], f: [17, G, 0], e: [17, G, 0], a: [20, 35], b: [20, 35] }], [450, {}], [130, { p: [8, 45], t: 38, a: [7, 42], b: [7, 42] }], [200, {}], [170, { p: [20, 32], t: 24, a: [32, 32], b: [32, 32], f: [21, 54, 20], e: [21, 54, 20] }], [230, { p: [31, 19], t: 14, f: [35, 36, 10], e: [35, 36, 10], a: [46, 0], b: [46, 0] }], [200, { p: [41, 34.5], t: 34, f: [49, 45.4, 0], e: [49, 45.4, 0], a: [63, 18], b: [63, 18] }], [450, {}], [350, { p: [49, 21], t: 3, a: [52, 23], b: [52, 23] }], [450, {}], [350, { p: [34, 26], t: 12, f: [47, 45.4, 0], e: [19, 47, 20], a: [36, 27], b: [42, 24] }], [300, { p: [22, 33.5], t: 8, f: [32, 48, 10], e: [17, G, 0], a: [24, 35], b: [27, 34] }]] },
+    'Battle Ropes': { raw: 'ropes', ropes: 1, k: [[260, { a: [[33, 27, 42, 20], [36, 32, 42, 39]] }], [260, { a: [[33, 32, 41, 39], [36, 28, 43, 20]] }]] },
+    // Dehnübungen: ganze Haltungen aus POSE, q rundet den Rücken
+    'Katze-Kuh': { raw: 'cat', vb: '-2 -2 68 68', k: [[900, { h: [49.5, 41.5], n: [43, 34], p: [25, 36], q: 5.5 }], [1500, {}], [900, { h: [52.8, 27.5], n: [44.5, 33], p: [25, 34.5], q: -3 }], [1500, {}]] },
+    'Kindhaltung': { raw: 'child', vb: '-2 -2 68 68', k: [[500, { h: [54, 38], n: [47, 36], p: [30, 37], a: [[52, 46, 57, 55]] }], [1500, {}], [2200, { h: [46, 50], n: [38, 47], p: [20, 45], a: [[48, 54, 59, 55]] }], [1400, {}]] },
+    'Kobra': { raw: 'cobra', vb: '-2 -2 68 68', k: [[500, { h: [51, 46], n: [43, 49], p: [26, 51], a: [[37, 45, 45, 54]] }], [1500, {}], [1900, { h: [45, 25], n: [41, 34], p: [28, 49], a: [[43, 44, 45, 54]] }], [1500, {}]] },
+    'Herabschauender Hund': { raw: 'pike', vb: '-2 -2 68 68', k: [[500, { h: [52, 40], n: [45, 36], p: [25, 36], a: [[47, 46, 47, 55]], l: [[26, 53, 12, 53]] }], [1400, {}], [2000, { h: [44, 46], n: [40, 38], p: [28, 20], a: [[48, 44, 47, 55]], l: [[19, 37, 12, 53]] }], [1400, {}]] },
+    'Hüftbeuger dehnen': { raw: 'hipflex', k: [[500, { h: [24, 13], n: [23, 22], p: [22, 37], a: [[29, 31, 38, 35]], l: [[37, 40, 41, 56, 46, 56], [22, 53, 9, 55]] }], [1400, {}], [1900, { h: [34, 14.5], n: [32, 23.5], p: [30, 38.5], a: [[37, 32, 43, 39]], l: [[44, 42, 41, 56, 46, 56], [24, 53, 9, 55]] }], [1400, {}]] },
+    'Weltbeste Dehnung': { raw: 'world', k: [[600, { a: [[39, 41, 38, 53], [42, 41, 43, 53]], h: [46, 31] }], [700, {}], [700, { a: [[39, 41, 38, 53], [48, 33, 57, 29]], h: [45.5, 29] }], [1800, { a: [[39, 41, 38, 53], [38, 19, 39, 9]], h: [43, 26] }], [700, {}], [700, { a: [[39, 41, 38, 53], [48, 33, 57, 29]], h: [45.5, 29] }]] },
+    'Tiefe Hocke halten': { raw: 'deepsq', k: [[400, { h: [32, 9], n: [32, 18], p: [32, 33], a: [[41, 27, 33, 24]], l: [[41, 45, 44, 57]] }], [1400, {}], [900, { h: [32, 20], n: [32, 29], p: [32, 46], a: [[41, 41, 33, 37]], l: [[46, 42, 44, 57]] }], [900, { l: [[48, 43, 44, 57]] }], [900, { l: [[46, 42, 44, 57]] }], [1300, {}]] },
+    'Vorbeuge': { raw: 'fold', k: [[500, { h: [29, -2], n: [28, 7], p: [27, 23], a: [[28, 17, 30, 27]] }], [900, {}], [900, { h: [51, 18], n: [42, 19], p: [25, 23], a: [[43, 29, 43, 39]] }], [2000, { h: [43, 40], n: [37, 34], p: [27, 23], a: [[38, 43, 36, 53]] }], [900, {}], [900, { h: [51, 18], n: [42, 19], p: [25, 23], a: [[43, 29, 43, 39]] }]] },
+    'Taube': { raw: 'pigeon', k: [[600, {}], [1500, {}], [2000, { h: [44, 26.5], n: [38, 33], p: [27, 44.5], a: [[45, 42, 49, 52]] }], [1500, {}]] },
+    'Schmetterling': { raw: 'bfly', k: [[1300, { l: [[49, 46, 36, 55]] }], [900, { l: [[51, 52, 36, 55]] }], [1300, {}]] },
+    'Beinrückseite dehnen': { raw: 'hamst', vb: '-2 -2 68 68', k: [[400, { a: [[28, 46, 38, 43]], l: [[48, 41, 60, 31], [47, 52, 59, 53]] }], [1400, {}], [2000, { a: [[26, 42, 34, 35]], l: [[38, 35, 38, 19], [47, 52, 59, 53]] }], [1400, {}]] },
+    'Waden dehnen': { raw: 'calfst', k: [[500, { h: [31, 13], n: [28, 22], p: [23, 37], a: [[39, 24, 51, 21]], l: [[33, 46, 37, 57, 42, 57], [17, 47, 11, 56]] }], [1300, {}], [2000, { h: [40, 15], n: [36, 24], p: [30, 38.5], a: [[42, 31, 52, 23]], l: [[41, 47, 37, 57, 42, 57], [21, 47.5, 11, 56]] }], [1300, {}]] },
+    'Brust dehnen': { raw: 'door', k: [[500, { h: [28, 11], n: [27, 20], p: [25, 36], a: [[21, 18, 22, 8]], l: [[34, 46, 38, 57, 43, 57], [22, 47, 16, 56]] }], [1300, {}], [2000, { h: [37, 12], n: [35, 21], p: [31, 36.5], a: [[26, 18, 22, 8]], l: [[39, 46, 38, 57, 43, 57], [25, 47, 16, 56]] }], [1300, {}]] },
+    'Schultern mit Stab': { raw: 'stick', stick: 1, k: [[400, { a: [[44, 36, 52, 43]] }], [1000, {}], [1000, { a: [[46, 28, 56, 27]] }], [900, { a: [[45, 21, 52, 11]] }], [1000, {}], [1000, { a: [[46, 28, 56, 27]] }]] },
+    'Brustwirbelsäule drehen': { raw: 'trot', vb: '-2 -2 68 68', k: [[500, { h: [49.5, 39], a: [[40, 46, 40, 54], [43, 46, 44, 54]] }], [800, {}], [800, { h: [49.5, 36], a: [[40, 46, 40, 54], [52, 39, 61, 35]] }], [1700, { h: [47.5, 32], a: [[40, 46, 40, 54], [43, 24, 43, 13]] }], [800, {}], [800, { h: [49.5, 36], a: [[40, 46, 40, 54], [52, 39, 61, 35]] }]] },
+    'Faszienrolle Rücken': { raw: 'roll', vb: '-2 -2 68 68', k: [[1300, { h: [10, 40], n: [17, 44], p: [31, 47], a: [[21, 35, 12, 34]], l: [[42, 38.5, 47, 56, 52, 56]], w: [22, 53] }], [200, {}], [1300, { h: [17, 40], n: [24, 44], p: [38, 47], a: [[28, 35, 19, 34]], l: [[46.5, 37.5, 47, 56, 52, 56]], w: [25.5, 53] }], [200, {}]] },
+    'Baum': { raw: 'tree', g: 'M8 63H56', k: [[600, { a: [[41, 36, 34, 33]], l: [[37, 51, 37, 60], [28, 51, 28, 60]] }], [1000, {}], [500, { a: [[41, 36, 34, 33]], l: [[46, 45, 36, 51], [28, 51, 28, 60]] }], [700, {}], [700, { a: [[45, 26, 34, 19]] }], [1900, { a: [[41, 18, 34, 7]] }], [700, {}], [700, { a: [[45, 26, 34, 19]] }], [900, { a: [[41, 36, 34, 33]] }]] }
   };
 })();
 const MV = (() => {
@@ -33,15 +53,27 @@ const MV = (() => {
     const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)), ux = dx / d, uy = dy / d;
     return [a[0] + ux * x + uy * h * s, a[1] + uy * x - ux * h * s, a[0] + dx, a[1] + dy];
   };
-  const mix = (x, y, q) => Array.isArray(x) ? x.map((v, i) => v + (y[i] - v) * q) : x + (y - x) * q;
-  Object.values(MOVES).forEach(m => { let c = {}; m.k = m.k.map(([ms, o]) => [ms, c = { hd: 0, n: [0, 0], ...c, ...o }]); m.len = m.k.reduce((a, k) => a + k[0], 0); });
+  // Weicher Verlauf durch die Schritte: Zwischenschritte werden ohne Abbremsen durchlaufen, nur an Umkehrpunkten und beim Halten steht die Figur
+  const tan = (a, b, h, k) => a * b <= 0 ? 0 : 3 * (h + k) / ((2 * k + h) / a + (k + 2 * h) / b);
+  const mix = (o, a, b, c, h0, h, h1, q) => {
+    if (Array.isArray(a)) return a.map((v, i) => mix(o[i], v, b[i], c[i], h0, h, h1, q));
+    const d = (b - a) / h, m0 = tan((a - o) / h0, d, h0, h), m1 = tan(d, (c - b) / h1, h, h1), t = q * q, u = t * q;
+    return a * (2 * u - 3 * t + 1) + h * m0 * (u - 2 * t + q) + b * (3 * t - 2 * u) + h * m1 * (u - t);
+  };
+  Object.values(MOVES).forEach(m => { let c = {}; if (m.raw) { const { h, n, p, a, l } = POSE[m.raw]; c = { h, n, p, a, l, q: 0 }; } m.k = m.k.map(([ms, o]) => [ms, c = { hd: 0, n: [0, 0], ...c, ...o }]); m.len = m.k.reduce((a, k) => a + k[0], 0); });
   function at(m, ms) {
     ms %= m.len; let i = 0; while (ms >= m.k[i][0]) ms -= m.k[i++][0];
-    const [d, a] = m.k[i], b = m.k[(i + 1) % m.k.length][1], q = (1 - Math.cos(ms / d * Math.PI)) / 2;
-    return Object.fromEntries(Object.keys(a).map(k => [k, mix(a[k], b[k], q)]));
+    const N = m.k.length, [h, a] = m.k[i], [h0, o] = m.k[(i + N - 1) % N], [h1, b] = m.k[(i + 1) % N], c = m.k[(i + 2) % N][1];
+    return Object.fromEntries(Object.keys(a).map(k => [k, mix(o[k], a[k], b[k], c[k], h0, h, h1, ms / h)]));
   }
   function pose(m, ms) {
-    const o = at(m, ms), p = o.p, g = m.top ? '' : 'M-3 60.8H67';
+    const o = at(m, ms), p = o.p, g = m.g || (m.top ? '' : 'M-3 60.8H67');
+    if (m.raw) {
+      const { v, g: g0 } = POSE[m.raw], r = { ...o, v, g: m.g || g0, w: o.w ? [['d', ...o.w]] : 0 };
+      if (m.stick) { const y = o.a[0][3], d = `M6 ${y}H58`; if (y < 20) r.g = d; else { r.g = ''; r.x = FIG.P('g', d); } }
+      if (m.ropes) r.c = o.a.map(([, , x, y], i) => { const k = (y - 29.5) * .9, e = i ? 47 : 43; return `M${x} ${y}C${x + 5} ${y - k * .4} ${x + 6} ${e - 8 - k} ${x + 11} ${e - 4 - k * .5}S${x + 17} ${e + 10} 67 ${e + 12}`; }).join('');
+      return r;
+    }
     if (m.v) {
       const n = [p[0] + o.n[0], p[1] - 15], arm = ([a, b], z) => { const x = n[0] + 7 * z, y = n[1] + 1.5, ex = x + Math.sin(a * rad) * U * z, ey = y + Math.cos(a * rad) * U; return [ex, ey, ex + Math.sin(b * rad) * F * z, ey + Math.cos(b * rad) * F]; };
       const leg = (f, z) => ik([p[0] + 3.6 * z, p[1]], f, 12, 12, z), A = [arm(o.ar, 1), arm(o.al, -1)]; let c = '';
@@ -55,10 +87,10 @@ const MV = (() => {
   const draw = (name, ms) => figure(pose(MOVES[name], ms), {});
   const calm = matchMedia('(prefers-reduced-motion:reduce)');
   let raf = 0, last = 0;
-  // Zeichnet alle sichtbaren bewegten Bilder neu, etwa 30-mal pro Sekunde, und hält an, wenn keines mehr da ist
+  // Zeichnet alle sichtbaren bewegten Bilder neu, bis zu 60-mal pro Sekunde, und hält an, wenn keines mehr da ist
   function loop(now) {
     const l = document.querySelectorAll('svg[data-mv]'); if (!l.length || calm.matches) { raf = 0; return; }
-    if (now - last > 30) { last = now; l.forEach(s => { s.innerHTML = draw(s.dataset.mv, now); }); }
+    if (now - last > 12) { last = now; l.forEach(s => { s.innerHTML = draw(s.dataset.mv, now); }); }
     raf = requestAnimationFrame(loop);
   }
   const run = () => { if (!raf) raf = requestAnimationFrame(loop); };
@@ -94,10 +126,11 @@ Tiefe Hocke halten|Tief hocken, Fersen am Boden, Brust auf|Stell dich etwas brei
 Vorbeuge|Oberkörper locker nach unten hängen lassen|Stell dich hüftbreit hin.;Beug dich langsam aus der Hüfte nach vorn.;Lass Kopf und Arme locker hängen.|Beug die Knie leicht, das schont den Rücken.
 Taube|Ein Bein angewinkelt vorn, das andere lang hinten|Bring aus dem Vierfüßlerstand ein Knie nach vorn zwischen die Hände.;Streck das andere Bein lang nach hinten.;Lass die Hüfte sinken. Nach der Hälfte die Seite wechseln.|Hör auf, wenn es im Knie zieht.
 Schmetterling|Fußsohlen zusammen, Knie nach außen sinken lassen|Setz dich hin und leg die Fußsohlen aneinander.;Halt die Füße fest und mach den Rücken lang.;Lass die Knie locker nach außen sinken.|Setz dich auf ein Kissen, wenn der Rücken rund wird.
-Beinrückseite dehnen|Bein strecken, mit geradem Rücken vorbeugen|Streck ein Bein nach vorn aus.;Beug dich mit geradem Rücken aus der Hüfte nach vorn.;Halte, bis du ein leichtes Ziehen spürst. Nach der Hälfte die Seite wechseln.|Es soll ziehen, aber nicht wehtun.
+Beinrückseite dehnen|Rückenlage, gestrecktes Bein zu dir ziehen|Leg dich auf den Rücken, ein Bein bleibt lang am Boden.;Heb das andere Bein gestreckt an und fass es hinten am Oberschenkel.;Zieh es sanft zu dir, bis du ein leichtes Ziehen spürst. Nach der Hälfte die Seite wechseln.|Leichter: Beug das Knie etwas oder leg ein Handtuch um den Fuß.
 Waden dehnen|Hinteres Bein gestreckt, Ferse am Boden|Stütz dich an einer Wand ab.;Stell ein Bein gestreckt nach hinten, die Ferse bleibt am Boden.;Lehn dich nach vorn. Nach der Hälfte die Seite wechseln.|Beide Füße zeigen gerade nach vorn.
 Brust dehnen|Unterarm an den Türrahmen, Brust nach vorn|Leg den Unterarm auf Schulterhöhe an einen Türrahmen.;Dreh den Oberkörper langsam davon weg.;Halte und wechsle nach der Hälfte die Seite.|Lass die Schulter dabei unten.
 Schultern mit Stab|Stab mit gestreckten Armen über den Kopf führen|Fass einen Stab oder ein Handtuch sehr breit.;Führ ihn mit gestreckten Armen langsam über den Kopf nach hinten.;Führ ihn genauso langsam wieder nach vorn.|Greif breiter, wenn es klemmt.
-Brustwirbelsäule drehen|Oberkörper langsam aufdrehen, Hüfte bleibt ruhig|Geh in den Vierfüßlerstand und leg eine Hand an den Hinterkopf.;Dreh den Ellenbogen langsam nach oben und schau ihm nach.;Dreh wieder zurück. Nach der Hälfte die Seite wechseln.|Beweg nur den Oberkörper, nicht die Hüfte.
-Faszienrolle Rücken|Langsam über den oberen Rücken rollen|Leg dich mit dem oberen Rücken auf die Rolle, die Füße stehen auf.;Heb den Po leicht an.;Roll langsam zwischen Schultern und Rippen vor und zurück.|Roll nicht über den unteren Rücken.
-Baum|Auf einem Bein stehen, Fuß ans andere Bein|Stell dich auf ein Bein.;Setz den anderen Fuß an Wade oder Oberschenkel, aber nicht ans Knie.;Schau auf einen festen Punkt. Nach der Hälfte die Seite wechseln.|Leichter: Halt dich an einer Wand fest.`.split('\n').map(l => { const [n, cue, st, tip] = l.split('|'); return [n, { cue, st: st.split(';'), tip }]; }));
+Brustwirbelsäule drehen|Vierfüßlerstand, einen Arm zur Decke drehen|Geh in den Vierfüßlerstand.;Führ einen Arm zur Seite und nach oben und dreh den Oberkörper mit auf.;Schau der Hand nach und dreh langsam wieder zurück. Nach der Hälfte die Seite wechseln.|Beweg nur den Oberkörper, die Hüfte bleibt ruhig.
+Faszienrolle Rücken|Langsam über den oberen Rücken rollen|Leg dich mit dem oberen Rücken auf die Rolle, die Füße stehen auf.;Nimm die Hände an den Hinterkopf und heb den Po leicht an.;Roll langsam zwischen Schultern und Rippen vor und zurück.|Roll nicht über den unteren Rücken.
+Baum|Auf einem Bein stehen, Arme nach oben|Stell dich auf ein Bein.;Setz den anderen Fuß an Wade oder Oberschenkel, aber nicht ans Knie.;Leg die Hände vor der Brust zusammen und streck sie dann nach oben.;Schau auf einen festen Punkt. Nach der Hälfte die Seite wechseln.|Leichter: Halt dich an einer Wand fest.
+Box Jumps|Auf die Box springen, oben aufrichten|Stell dich kurz vor die Box.;Geh leicht in die Hocke und schwing die Arme nach hinten.;Spring hoch und lande weich mit beiden Füßen ganz auf der Box.;Richte dich oben auf und steig einzeln wieder runter.|Leichter: Nimm eine niedrige Box oder steig einfach hinauf.`.split('\n').map(l => { const [n, cue, st, tip] = l.split('|'); return [n, { cue, st: st.split(';'), tip }]; }));
