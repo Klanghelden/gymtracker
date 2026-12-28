@@ -76,6 +76,7 @@ addEventListener('online', flush);
 function put(c, id, data) {
   if (c === 'main') S[id] = data; else if (data) S[c][id] = data; else delete S[c][id];
   send(data ? { op: 'set', path: pathOf(c, id), data } : { op: 'del', path: pathOf(c, id) });
+  if (c === 'main' && id === 'plan') notePlan();
   render();
 }
 function putFood(date, id, item) {
@@ -206,12 +207,44 @@ function sortWeek() {
   const kc = num(S.settings.kcal); if (kc && kc < 10) put('main', 'settings', { ...S.settings, kcal: Math.round(kc * 1000) });
   const l = Object.entries(S.workouts).filter(([, w]) => w.x === undefined && monday(w.date) === monday(iso())).sort((a, b) => a[1].start - b[1].start);
   l.forEach(([id, w]) => { S.workouts[id] = { ...w, x: extra(w) }; }); if (l.length) persist();
+  notePlan();
+}
+// Merkt sich je Woche, welche Wochentage Trainingstage waren (z. B. „1101010“), damit der Kalender alte Wochen richtig zeigt. Gespeichert wird nur bei einer Änderung.
+const planBits = m => { const t = S.settings.tage || {}, k = Object.keys(t).filter(x => x <= m).sort().at(-1); return k ? t[k] : ''; };
+function notePlan() {
+  if (!S.plan) return; const m = monday(iso()), b = S.plan.week.map(x => x ? 1 : 0).join('');
+  if (planBits(m) !== b) put('main', 'settings', { ...S.settings, tage: { ...S.settings.tage, [m]: b } });
+}
+// ---------- Monatskalender ----------
+let cal = { m: '', d: '' };
+const TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4L18 8"/></svg>';
+function calendar() {
+  const t = iso(), now = monday(t), month = cal.m || t.slice(0, 7), first = month + '-01', next = shift(first, 32).slice(0, 8) + '01', st = streak(), wk = Object.fromEntries(st.list.map(x => [x.m, x]));
+  const used = [...Object.values(S.workouts).map(w => w.date), ...Object.keys(S.food), ...Object.keys(S.weights)].sort()[0] || t, by = {}; history().forEach(w => (by[w.date] ||= []).push(w));
+  // geplant laut heutigem Plan, für frühere Wochen laut damaligem Plan
+  const plan = d => monday(d) >= now ? !!S.plan?.week[wd(d)] : planBits(monday(d))[wd(d)] === '1';
+  const state = d => by[d] ? 'done' : !plan(d) ? 'off' : d >= t ? 'todo' : d < used || wk[monday(d)]?.ok ? 'off' : 'miss';
+  const TXT = { done: 'Training geschafft', off: 'Pause', todo: 'Training geplant', miss: 'Training nicht gemacht' };
+  let h = '', nd = 0, nf = 0;
+  for (let m = monday(first); m < next; m = shift(m, 7)) {
+    for (let i = 0; i < 7; i++) {
+      const d = shift(m, i); if (d < first || d >= next) { h += '<i></i>'; continue; }
+      const s = state(d), f = items(d).length > 0; if (s === 'done') nd++; if (f) nf++;
+      h += `<button class="cd ${s} ${d === t ? 'now' : ''}" data-a="calday" data-v="${d}" aria-pressed="${cal.d === d}" aria-label="${day(d).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}: ${d > t && s === 'off' ? 'frei' : TXT[s]}${f ? ', Essen eingetragen' : ''}"><small>${+d.slice(8)}</small><b>${s === 'done' ? TICK : ''}</b><u class="${f ? 'f' : ''}"></u></button>`;
+    }
+    const x = wk[m]; h += `<span class="cw">${x?.ok ? BOLT.replaceAll('"bl"', `"bl${m}"`).replaceAll('#bl', `#bl${m}`) : ''}</span>`;
+  }
+  const d = cal.d && cal.d.startsWith(month) ? cal.d : '', kc = d ? sum(d, 'kcal') : 0, s = d && state(d);
+  const oldest = used.slice(0, 7), nav = (v, off, l, p) => `<button class="ico" data-a="calnav" data-v="${v}" aria-label="${l}" ${off ? 'disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg></button>`;
+  return `<div class="cal"><div class="row">${nav(shift(first, -1).slice(0, 7), month <= oldest, 'Vorheriger Monat', 'M15 5l-7 7 7 7')}<h3>${day(first).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}</h3>${nav(next.slice(0, 7), month >= t.slice(0, 7), 'Nächster Monat', 'M9 5l7 7-7 7')}</div><div class="cg"><em>${WD.join('</em><em>')}</em><em></em>${h}</div>`
+    + (d ? `<p class="cinfo"><b>${nice(d)}</b><br>${by[d] ? by[d].map(w => `${esc(w.name)}, ${w.min} ${w.min === 1 ? 'Minute' : 'Minuten'}`).join('<br>') : d > t && s === 'off' ? 'Trainingsfrei' : s === 'todo' ? `Geplant: ${esc(byId(S.plan.week[wd(d)])?.name || 'Training')}` : TXT[s]}${kc ? `<br>${fmt(kc)} kcal eingetragen` : ''}</p>` : '')
+    + `<p class="csum">${nd} ${nd === 1 ? 'Trainingstag' : 'Trainingstage'} geschafft${nf ? `, an ${nf} ${nf === 1 ? 'Tag' : 'Tagen'} Essen eingetragen` : ''}</p><div class="cleg"><span class="cd done"><b>${TICK}</b>Geschafft</span><span class="cd todo"><b></b>Geplant</span><span class="cd miss"><b></b>Nicht gemacht</span><span class="cd off"><b></b>Pause</span><span class="cd"><u class="f"></u>Essen eingetragen</span><span class="cd cw">${BOLT.replaceAll('"bl"', '"blg"').replaceAll('#bl', '#blg')}Wochenziel</span></div></div>`;
 }
 // Eine Woche zählt, wenn alle geplanten Einheiten geschafft sind. Das Ziel wird je Woche gemerkt, ein neuer Plan ändert alte Wochen nicht.
 function streak() {
   const n = {}; let plus = 0; const now = monday(iso());
   history().forEach(w => { const m = monday(w.date); if (w.x) { n[m] ||= 0; if (m === now) plus++; } else n[m] = (n[m] || 0) + 1; });
-  const first = Object.keys(n).sort()[0], ok = m => (n[m] || 0) >= (m !== now && S.settings.weeks?.[m] || soll()), list = [];
+  const first = Object.keys(n).sort()[0], ok = m => (n[m] || 0) >= (m !== now && (S.settings.weeks?.[m] || planBits(m).replaceAll('0', '').length) || soll()), list = [];
   for (let m = first; m && m <= now; m = shift(m, 7)) list.push({ m, n: n[m] || 0, ok: ok(m) });
   let max = 0, run = 0, cur = 0; list.forEach(x => { run = x.ok ? run + 1 : 0; max = Math.max(max, run); if (x.ok || x.m !== now) cur = run; });
   return { cur, max, list, now: { n: n[now] || 0, plus, ok: ok(now) } };
@@ -347,9 +380,9 @@ ${S.plan.days.length ? '' : '<section class="sec"><p class="empty">Dein Plan ist
     if (!names.includes(S.lift)) S.lift = names[0] || '';
     const w = view.clientWidth - 36, lp = h.filter(x => !x.kind && x.ex.some(e => e.n === S.lift)).reverse(), lu = lp.flatMap(x => x.ex).find(e => e.n === S.lift && e.u)?.u || '', bw = !!lu || !lp.some(x => x.ex.some(e => e.n === S.lift && best(e.sets)));
     const lift = lp.map(x => { const e = x.ex.find(e => e.n === S.lift); return { d: x.date, v: bw ? Math.max(...e.sets.map(s => s.r)) : best(e.sets) }; });
-    const st = streak(), wks = st.list.slice(-8);
+    const st = streak();
     return `<div class="top"><h1>Verlauf</h1></div>
-${h.length ? `<section class="sec"><h2>Deine Serie</h2><p><span class="num big">${st.cur}</span> ${st.cur === 1 ? 'Woche' : 'Wochen'} am Stück</p><div class="srs" role="img" aria-label="${st.now.ok ? 'Wochenziel geschafft' : 'Wochenziel noch offen'}, längste Serie ${wochen(st.max)}">${wks.map(x => `<i class="${x.ok ? 'ok' : ''} ${x.m === monday(t) ? 'now' : ''}">${x.ok ? BOLT.replaceAll('"bl"', `"bl${x.m}"`).replaceAll('#bl', `#bl${x.m}`) : x.n}</i>`).join('')}</div><p class="mut" style="font-size:14px">Eine Woche zählt, wenn du alle geplanten Einheiten schaffst. Diese Woche: ${st.now.n} von ${soll()}${st.now.plus ? `, dazu ${st.now.plus} zusätzlich` : ''}.${st.max > st.cur ? ` Deine längste Serie: ${wochen(st.max)}.` : ''}</p></section>` : ''}
+<section class="sec"><h2>Deine Serie</h2><p><span class="num big">${st.cur}</span> ${st.cur === 1 ? 'Woche' : 'Wochen'} am Stück</p>${calendar()}<p class="mut" style="font-size:14px">Eine Woche zählt, wenn du alle geplanten Einheiten schaffst. Pausentage gehören dazu und unterbrechen nichts. Diese Woche: ${st.now.n} von ${soll()}${st.now.plus ? `, dazu ${st.now.plus} zusätzlich` : ''}.${st.max > st.cur ? ` Deine längste Serie: ${wochen(st.max)}.` : ''}</p></section>
 <section class="sec"><div class="row"><h2>Körpergewicht</h2>${ws.length ? `<button class="link" data-a="sheet" data-v="weights">Alle Werte</button>` : ''}</div>${ws.length > 1 ? chart('kg', ws.slice(-120).map(x => ({ d: x.date, v: x.kg })), w, { goal: num(S.settings.goal), unit: 'kg' }) + `<small>Rechts steht dein letzter Eintrag, ${nice(ws.at(-1).date).replace(/^(Heute|Gestern)$/, x => x.toLowerCase())}: ${fmt(ws.at(-1).kg, 1)} kg.</small>` : `<p class="empty">${ws.length ? 'Ab dem zweiten Eintrag siehst du hier deine Kurve.' : 'Trag dein Gewicht ein, am besten morgens nüchtern.'}</p>`}
 <button class="btn two wide" style="margin-top:14px" data-a="sheet" data-v="weight">Gewicht eintragen</button></section>
 <section class="sec"><h2>Kraft</h2>${names.length ? `<select id="lift" aria-label="Übung" style="margin-top:12px">${names.map(n => `<option ${n === S.lift ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>${lift.length > 1 ? chart('lift', lift, w, { unit: bw ? UN[lu] : 'kg' }) : `<p class="empty">Nach dem zweiten Training mit dieser Übung erscheint die Kurve. Bisher: ${fmt(lift[0].v, 1)} ${bw ? UN[lu] : 'kg'}.</p>`}<small>${lu ? 'Bester Wert in einem Satz.' : bw ? 'Meiste Wiederholungen in einem Satz.' : 'Geschätztes Maximalgewicht für eine Wiederholung, berechnet aus deinem besten Satz.'}</small>` : `<p class="empty">Nach deinem ersten Training siehst du hier, wie du stärker wirst.</p>`}</section>
@@ -768,7 +801,7 @@ const A = {
   oplan(i) { const n = onb.name; onb = null; S.tab = 'heute'; A.split(i); toast(n ? `Dein Plan steht, ${n}. Los geht’s!` : 'Dein Plan steht. Los geht’s!'); },
   oown() { onb = null; S.tab = 'plan'; render(); openSheet('planname', 'new'); },
   oall() { onb = null; S.tab = 'plan'; render(); scrollTo(0, 0); },
-  tab(v) { S.tab = v; if (v === 'essen') S.day = iso(); render(); scrollTo(0, 0); snap(); },
+  tab(v) { S.tab = v; cal = { m: '', d: '' }; if (v === 'essen') S.day = iso(); render(); scrollTo(0, 0); snap(); },
   sheet(v, x) { openSheet(v, x); }, close: closeSheet, other() { openSheet('other'); }, food(v) { if (S.tab !== 'essen') S.day = iso(); fm = { m: v || mealAt(new Date()), id: '' }; openSheet('food'); },
   foodedit(v) { const f = S.food[S.day]?.items[v]; if (!f) return; fm = { m: mealOf(f), id: v }; openSheet('food'); },
   macro(v) { zi.own = !!v; if (!v) Object.assign(zi, autoPct()); $('#mbox').innerHTML = macBox(); },
@@ -859,7 +892,7 @@ const A = {
   sumundo() { put('workouts', String(sm.w.start), null); closeSheet(); toast('Eintrag gelöscht.'); },
   end() { act = null; rest = null; clearTimeout(saveT); closeSheet(); gym.close(); put('main', 'active', null); },
   discard() { const o = act; A.end(); toast('Training verworfen.', 'Rückgängig', () => { act = o; put('main', 'active', clone(o)); openGym(); }); },
-  day(v) { S.day = v; render(); snap(); },
+  day(v) { S.day = v; render(); snap(); }, calnav(v) { cal = { m: v, d: '' }; render(); }, calday(v) { cal.d = cal.d === v ? '' : v; cal.m = v.slice(0, 7); render(); },
   again(i) { const { id, n, m, ...f } = recs[i], k = uid(), d = S.day; putFood(d, k, { ...f, m: fm.m, at: Date.now() }); toast(`${f.name} eingetragen: ${MEALS[fm.m][0]}.`, 'Rückgängig', () => putFood(d, k, null)); },
   fav(id, k) {
     const v = S.meals?.list[id]; if (!v) return; const d = S.day, m = k || fm.m, t = Date.now(), ids = v.items.map(() => uid());
@@ -908,7 +941,7 @@ async function save(filename, data, msg) {
 function parseBackup(txt) {
   const j = JSON.parse(txt); if (j?.app !== 'gym-log') throw 0;
   const D = /^\d{4}-\d\d-\d\d$/, n = v => typeof v === 'number' && isFinite(v) ? v : 0, s = v => String(v ?? '').slice(0, 120), map = (o, ok, f) => Object.fromEntries(Object.entries(o || {}).filter(([k, v]) => v && ok(k, v)).map(([k, v]) => [k, f(v, k)]));
-  const st = j.settings || {}, settings = { kcal: n(st.kcal), protein: n(st.protein), ...(st.macro === 0 || st.macro === 1 ? { macro: st.macro, carbs: n(st.carbs), fat: n(st.fat) } : {}), goal: n(st.goal), rest: n(st.rest) || 120, time: /^\d\d:\d\d$/.test(st.time) ? st.time : '18:00', min: n(st.min) || 75, ...(st.name ? { name: s(st.name).slice(0, 30) } : {}), ...(Array.isArray(st.goals) ? { goals: st.goals.filter(k => GOALS[k]) } : {}), ...(st.onb ? { onb: 1 } : {}), ...(st.weeks && typeof st.weeks === 'object' ? { weeks: Object.fromEntries(Object.entries(st.weeks).filter(([k, v]) => D.test(k) && v >= 1 && v <= 7).map(([k, v]) => [k, Math.round(+v)])) } : {}) };
+  const st = j.settings || {}, settings = { kcal: n(st.kcal), protein: n(st.protein), ...(st.macro === 0 || st.macro === 1 ? { macro: st.macro, carbs: n(st.carbs), fat: n(st.fat) } : {}), goal: n(st.goal), rest: n(st.rest) || 120, time: /^\d\d:\d\d$/.test(st.time) ? st.time : '18:00', min: n(st.min) || 75, ...(st.name ? { name: s(st.name).slice(0, 30) } : {}), ...(Array.isArray(st.goals) ? { goals: st.goals.filter(k => GOALS[k]) } : {}), ...(st.onb ? { onb: 1 } : {}), ...(st.tage && typeof st.tage === 'object' ? { tage: Object.fromEntries(Object.entries(st.tage).filter(([k, v]) => D.test(k) && /^[01]{7}$/.test(v))) } : {}), ...(st.weeks && typeof st.weeks === 'object' ? { weeks: Object.fromEntries(Object.entries(st.weeks).filter(([k, v]) => D.test(k) && v >= 1 && v <= 7).map(([k, v]) => [k, Math.round(+v)])) } : {}) };
   const lim = (v, [a, b], d) => Math.min(b, Math.max(a, Math.round(n(v)) || (v === 0 ? 0 : d)));
   const more = d => d.kind === 'sport' ? { kind: 'sport', sport: s(d.sport), min: lim(d.min, LIM.min, 60), ...(/^\d\d:\d\d$/.test(d.at) ? { at: d.at } : {}) } : timed(d) ? { kind: d.kind, work: lim(d.work, LIM.work, 40), rest: lim(d.rest, LIM.rest, 20), rounds: lim(d.rounds, LIM.rounds, 3) } : {};
   const plan = p => {
