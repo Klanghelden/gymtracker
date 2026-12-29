@@ -1,8 +1,11 @@
 // ---------- Neu in der App ----------
 // Bei jedem Update oben ergänzen: Version und höchstens drei kurze Punkte.
+// still: 1 = kein Fenster beim Öffnen, steht nur unter „Was ist neu?“. Das ist der Normalfall für kleine Verbesserungen.
+// Ohne still erscheint das Fenster, höchstens alle drei Tage und mit höchstens drei Punkten. Nur für Sachen, die sich für alle lohnen.
 // Punkt: Bild (Kennung eines Rezepts oder ein Symbol aus NEUBILD), Überschrift, ein Satz, [was sich beim Antippen öffnet]
 const NEUES = [
-  { v: 73, t: [
+  { v: 74, still: 1, t: [] },
+  { v: 73, still: 1, t: [
     ['suche', 'Rezepte suchen', 'Such nach einem Gericht oder einer Zutat, zum Beispiel Hähnchen.', 'ropen'],
     ['stern', 'Gemerkte Rezepte', 'Sie liegen jetzt direkt auf der Essen-Seite.']
   ] },

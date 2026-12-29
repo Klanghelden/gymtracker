@@ -102,14 +102,15 @@ function askSex() {
   if (!S.settings.onb || S.settings.sex || S.settings.sexq) return;
   setTimeout(() => { if (sheet.open || gym.open || act || onb || $('.jub') || document.hidden) return; put('main', 'settings', { ...S.settings, sexq: 1 }); openSheet('sex'); }, 1200);
 }
-// Nach einem Update einmal kurz zeigen, was neu ist. Wer die App gerade erst einrichtet, sieht nichts davon.
+// Nach einem Update einmal kurz zeigen, was neu ist: nur Wichtiges, höchstens alle drei Tage und dann gesammelt. Wer die App gerade erst einrichtet, sieht nichts davon.
 const NEU = 'gymlog-neu';
 const neuGesehen = () => { try { localStorage.setItem(NEU, NEUES[0].v); } catch {} };
+const neuSeit = ab => NEUES.filter(n => n.v > ab && !n.still).flatMap(n => n.t).slice(0, 3);
 function zeigNeues(n = 0) {
   if (!S.settings.onb) return neuGesehen();
   let ab; try { ab = +localStorage.getItem(NEU) || 0; } catch { return; }
-  if (ab >= NEUES[0].v || !S.settings.sex && !S.settings.sexq) return;
-  setTimeout(() => { if ($('.jub') || document.hidden) return n < 5 && zeigNeues(n + 1); if (sheet.open || gym.open || act || onb) return; neuGesehen(); openSheet('neu', ab); }, n ? 3000 : 900);
+  if (!neuSeit(ab).length || shift(localStorage.getItem(NEU + '-am') || '2000-01-01', 3) > iso() || !S.settings.sex && !S.settings.sexq) return;
+  setTimeout(() => { if ($('.jub') || document.hidden) return n < 5 && zeigNeues(n + 1); if (sheet.open || gym.open || act || onb) return; openSheet('neu', ab); neuGesehen(); try { localStorage.setItem(NEU + '-am', iso()); } catch {} }, n ? 3000 : 900);
 }
 async function boot(hot) {
   if (hot?.tab) { S.tab = hot.tab; S.day = hot.day || S.day; }
@@ -873,7 +874,7 @@ const CREW_F = {
 const SH = {
   ...CREW_SH,
   rez: () => `<div class="ptop rzkopf"><div class="row"><h2>Rezepte</h2><input id="rq" type="search" value="${esc(rz.q)}" placeholder="Suchen" autocomplete="off" autocorrect="off" enterkeyhint="search" aria-label="Rezept oder Zutat suchen"><button class="ico" data-a="close" aria-label="Schließen">×</button></div><div class="meals" role="group" aria-label="Mahlzeit">${Object.entries(MEALS).map(([k, [n]]) => `<button type="button" data-a="rmeal" data-v="${k}" aria-pressed="${rz.m === k}">${mealSvg(k)}${n}</button>`).join('')}</div><div class="pf rzf" role="group" aria-label="Filter">${[['me', 'Gemerkt'], ...Object.entries(RFILTER).map(([k, [n]]) => [k, n])].map(([k, n]) => `<button data-a="rfil" data-v="${k}" aria-pressed="${rz.f.includes(k)}">${k === 'me' ? STAR : ''}${n}</button>`).join('')}</div></div><div id="rgrid">${rGrid()}</div>`,
-  neu: ab => `${head('Neu in der App')}<div class="nwl">${NEUES.filter(n => n.v > (+ab || 0)).flatMap(n => n.t).slice(0, 6).map(([b, t, s, a, v]) => { const k = a ? 'button' : 'div', i = NEUBILD[b]; return `<${k}${a ? ` data-a="${a}" data-v="${v || ''}"` : ''}><span class="nwb" style="background:${i ? i[0] : REZBY[b].hg}">${i ? `<svg class="nws" viewBox="0 0 24 24" aria-hidden="true"><path d="${i[1]}"/></svg>` : rPic(REZBY[b])}</span><span><b>${esc(t)}</b><small>${esc(s)}</small></span>${a ? '<svg class="nwp" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>' : ''}</${k}>`; }).join('')}</div><button class="btn wide" data-a="close">Alles klar</button>`,
+  neu: ab => `${head('Neu in der App')}<div class="nwl">${(ab === undefined ? NEUES.flatMap(n => n.t).slice(0, 12) : neuSeit(+ab || 0)).map(([b, t, s, a, v]) => { const k = a ? 'button' : 'div', i = NEUBILD[b]; return `<${k}${a ? ` data-a="${a}" data-v="${v || ''}"` : ''}><span class="nwb" style="background:${i ? i[0] : REZBY[b].hg}">${i ? `<svg class="nws" viewBox="0 0 24 24" aria-hidden="true"><path d="${i[1]}"/></svg>` : rPic(REZBY[b])}</span><span><b>${esc(t)}</b><small>${esc(s)}</small></span>${a ? '<svg class="nwp" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>' : ''}</${k}>`; }).join('')}</div><button class="btn wide" data-a="close">Alles klar</button>`,
   rezept: id => { const r = REZBY[id], me = rMerk().includes(id), tg = Object.keys(RFILTER).filter(k => r.t[k]);
     return `<div class="rzo" style="background:${r.hg}">${rPic(r)}<button class="rzx" data-a="close" aria-label="Schließen">×</button></div><div class="rzh"><h2>${esc(r.n)}</h2><button class="rzm" data-a="rmerk" data-v="${id}" aria-pressed="${me}">${STAR}<span>${me ? 'Gemerkt' : 'Merken'}</span></button></div><p class="mut">${r.min} Minuten${r.plus ? ' ' + r.plus : ''}</p><p class="rzt">${tg.map(k => `<span>${RFILTER[k][0]}</span>`).join('')}</p>
 <div class="per rzw">${[[fmt(r.kcal), 'Kalorien'], [fmt(r.ei) + ' g', 'Eiweiß'], [fmt(r.kh) + ' g', 'Kohlenhydrate'], [fmt(r.fett) + ' g', 'Fett']].map(([a, t]) => `<div><b>${a}</b><small>${t}</small></div>`).join('')}</div><p class="rwt">Richtwerte für eine Portion, aus den Zutaten berechnet</p>
