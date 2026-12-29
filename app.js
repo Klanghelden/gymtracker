@@ -102,9 +102,18 @@ function askSex() {
   if (!S.settings.onb || S.settings.sex || S.settings.sexq) return;
   setTimeout(() => { if (sheet.open || gym.open || act || onb || $('.jub') || document.hidden) return; put('main', 'settings', { ...S.settings, sexq: 1 }); openSheet('sex'); }, 1200);
 }
+// Nach einem Update einmal kurz zeigen, was neu ist. Wer die App gerade erst einrichtet, sieht nichts davon.
+const NEU = 'gymlog-neu';
+const neuGesehen = () => { try { localStorage.setItem(NEU, NEUES[0].v); } catch {} };
+function zeigNeues(n = 0) {
+  if (!S.settings.onb) return neuGesehen();
+  let ab; try { ab = +localStorage.getItem(NEU) || 0; } catch { return; }
+  if (ab >= NEUES[0].v || !S.settings.sex && !S.settings.sexq) return;
+  setTimeout(() => { if ($('.jub') || document.hidden) return n < 5 && zeigNeues(n + 1); if (sheet.open || gym.open || act || onb) return; neuGesehen(); openSheet('neu', ab); }, n ? 3000 : 900);
+}
 async function boot(hot) {
   if (hot?.tab) { S.tab = hot.tab; S.day = hot.day || S.day; }
-  if (!window.claude) { bootLocal(); render(); crewStart(); askSex(); return; }
+  if (!window.claude) { bootLocal(); render(); crewStart(); askSex(); zeigNeues(); return; }
   render();
   const slow = setTimeout(() => { S.slow = true; render(); }, 10000);
   let d = null, id = null;
@@ -211,7 +220,14 @@ let rz = { m: '', f: [], y: 0, p: 1, e: 'f' };
 const rMerk = () => (S.settings.rez || []).filter(id => REZBY[id]);
 const rPic = r => r.foto ? `<img src="rezepte/${r.id}.jpg" alt="" loading="lazy" decoding="async">` : rezBild(r);
 const rList = () => { const k = rMerk(), l = REZ.filter(r => (!rz.m || r.m.includes(rz.m)) && rz.f.every(f => f === 'me' ? k.includes(r.id) : r.t[f])), so = rz.f.map(f => RFILTER[f]?.[1]).filter(Boolean)[0]; return so ? [...l].sort(so) : rz.m ? [...l].sort((a, b) => a.m.indexOf(rz.m) - b.m.indexOf(rz.m)) : l; };
-const rGrid = () => { const l = rList(); return l.length ? `<p class="mut rzn" role="status">${l.length} ${l.length === 1 ? 'Rezept' : 'Rezepte'}</p><div class="rzg">${l.map(r => `<button data-a="rshow" data-v="${r.id}"><span class="rzp" style="background:${r.hg}">${rPic(r)}${rMerk().includes(r.id) ? STAR : ''}<em>${r.min} Minuten</em></span><b>${esc(r.n)}</b><small>${fmt(r.kcal)} Kalorien</small><small>${rz.f[0] === 'lc' ? `${fmt(r.kh)} g Kohlenhydrate` : `${fmt(r.ei)} g Eiweiß`}</small></button>`).join('')}</div>` : `<p class="empty">${rz.f.includes('me') && !rMerk().length ? 'Noch nichts gemerkt. Tippe in einem Rezept auf den Stern.' : 'Dazu gibt es noch kein Rezept. Nimm einen Filter weg.'}</p>`; };
+const rGrid = () => { const l = rList(); return l.length ? `<p class="mut rzn" role="status">${l.length} ${l.length === 1 ? 'Rezept' : 'Rezepte'}</p><div class="rzg">${l.map(r => `<button data-a="rshow" data-v="${r.id}"><span class="rzp" data-b="${r.id}" style="background:${r.hg}">${rMerk().includes(r.id) ? STAR : ''}<em>${r.min} Minuten</em></span><b>${esc(r.n)}</b><small>${fmt(r.kcal)} Kalorien</small><small>${rz.f[0] === 'lc' ? `${fmt(r.kh)} g Kohlenhydrate` : `${fmt(r.ei)} g Eiweiß`}</small></button>`).join('')}</div>` : `<p class="empty">${rz.f.includes('me') && !rMerk().length ? 'Noch nichts gemerkt. Tippe in einem Rezept auf den Stern.' : 'Dazu gibt es noch kein Rezept. Nimm einen Filter weg.'}</p>`; };
+// Bilder in der Übersicht erst zeichnen, wenn sie gleich zu sehen sind
+let rAuge;
+function rSehen() {
+  const l = $$('[data-b]', sheet), mal = el => { el.insertAdjacentHTML('afterbegin', rPic(REZBY[el.dataset.b])); delete el.dataset.b; };
+  rAuge?.disconnect(); if (!window.IntersectionObserver) return l.forEach(mal);
+  rAuge = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { rAuge.unobserve(e.target); if (e.target.dataset.b) mal(e.target); } }), { root: sheet, rootMargin: '700px 0px' }); l.forEach(el => rAuge.observe(el));
+}
 const rBr = n => { const g = Math.floor(n + .01), b = { 0.25: '¼', 0.5: '½', 0.75: '¾' }[Math.round((n - g) * 4) / 4]; return Math.abs(n - g) < .02 ? fmt(g) : b && Math.abs(n * 4 - Math.round(n * 4)) < .05 ? (g || '') + b : fmt(n, 1); };
 const RUN = { EL: ['Esslöffel', 'Esslöffel'], TL: ['Teelöffel', 'Teelöffel'], Scheibe: ['Scheibe', 'Scheiben'], 'Stück': ['Stück', 'Stück'] };
 const rZut = r => r.z.map(x => { const g = x.g * rz.p, e = `${fmt(g)} ${RML.test(x.f) ? 'ml' : 'g'}`, n = x.un && g / x.ug; return `<li><span>${esc(x.n)}</span><b>${n ? `${rBr(n)} ${RUN[x.un][n > 1 ? 1 : 0]}<small>${e}</small>` : e}</b></li>`; }).join('') + (r.dazu ? `<li class="da"><span>Außerdem: ${esc(r.dazu)}</span></li>` : '');
@@ -431,7 +447,7 @@ ${S.plan.days.length ? '' : '<section class="sec"><p class="empty">Dein Plan ist
 ${massView(w)}
 <section class="sec"><h2>Kraft</h2>${names.length ? `<select id="lift" aria-label="Übung" style="margin-top:12px">${names.map(n => `<option ${n === S.lift ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>${lift.length > 1 ? chart('lift', lift, w, { unit: bw ? UN[lu] : 'kg' }) : `<p class="empty">Nach dem zweiten Training mit dieser Übung erscheint die Kurve. Bisher: ${fmt(lift[0].v, 1)} ${bw ? UN[lu] : 'kg'}.</p>`}<small>${lu ? 'Bester Wert in einem Satz.' : bw ? 'Meiste Wiederholungen in einem Satz.' : 'Geschätztes Maximalgewicht für eine Wiederholung, berechnet aus deinem besten Satz.'}</small>` : `<p class="empty">Nach deinem ersten Training siehst du hier, wie du stärker wirst.</p>`}</section>
 ${h.length ? `<section class="sec"><h2>Trainings</h2><p class="mut">Letzte 7 Tage: ${wk.length} ${wk.length === 1 ? 'Einheit' : 'Einheiten'}, ${fmt(wk.reduce((a, x) => a + x.min, 0))} Minuten</p>${h.slice(0, 40).map(x => `<details><summary><span class="dot ${col(x.color)}"></span><span class="t">${esc(x.name)}<small>${nice(x.date)}${x.kind ? `, ${kName(x)}` : `, ${x.min} Min.`}${x.x ? ', zusätzlich' : ''}</small></span><span class="num" style="font-size:22px">${x.kind ? x.min + ' Min.' : fmt(vol(x)) + ' kg'}</span></summary>${x.kind === 'sport' ? `<p>${esc(x.sport)}, ${EFF[x.eff]?.[0].toLowerCase() || 'mittel'}<br><small>${doneTxt(x)}</small></p>` : ''}${x.ex.map(e => `<p>${esc(e.n)}<br><small>${x.kind ? rnd(e.sets.length) + ' je ' + e.sets[0].r + ' Sekunden' : e.sets.map(s => setTxt(s, e.u)).join(', ')}</small></p>`).join('')}${monday(x.date) === monday(t) && S.plan ? `<button class="link" data-a="extra" data-v="${esc(x.id)}">${x.x ? 'Als geplant zählen' : 'Als zusätzlich zählen'}</button><br>` : ''}<button class="link" data-a="delwork" data-v="${esc(x.id)}">Training löschen</button></details>`).join('')}</section>` : ''}
-<section class="sec"><h2>Backup</h2><p class="mut" style="margin:6px 0 14px">${S.local ? 'Deine Daten liegen nur auf diesem Gerät. ' : ''}Sichere alles als Datei, zum Beispiel in iCloud Drive, und lies es auf einem neuen Handy wieder ein.${crew.code ? ' Deine Challenge-Gruppe ist mit drin, gib die Datei deshalb nicht weiter.' : ''}${S.local ? ` Alle 14 Tage erinnert dich die App daran. ${S.settings.backup ? 'Letztes Backup: ' + nice(S.settings.backup) + '.' : ''}` : ''}</p><div class="g2"><button class="btn two" data-a="export">Exportieren</button><button class="btn two" data-a="import">Importieren</button></div><input id="file" type="file" accept=".json,application/json" hidden>${VERSION ? `<p style="margin-top:22px"><small>Version ${VERSION}</small></p>` : ''}</section>`;
+<section class="sec"><h2>Backup</h2><p class="mut" style="margin:6px 0 14px">${S.local ? 'Deine Daten liegen nur auf diesem Gerät. ' : ''}Sichere alles als Datei, zum Beispiel in iCloud Drive, und lies es auf einem neuen Handy wieder ein.${crew.code ? ' Deine Challenge-Gruppe ist mit drin, gib die Datei deshalb nicht weiter.' : ''}${S.local ? ` Alle 14 Tage erinnert dich die App daran. ${S.settings.backup ? 'Letztes Backup: ' + nice(S.settings.backup) + '.' : ''}` : ''}</p><div class="g2"><button class="btn two" data-a="export">Exportieren</button><button class="btn two" data-a="import">Importieren</button></div><input id="file" type="file" accept=".json,application/json" hidden>${VERSION ? `<p class="row" style="margin-top:22px"><small>Version ${VERSION}</small><button class="link" data-a="sheet" data-v="neu">Was ist neu?</button></p>` : ''}</section>`;
   }
 };
 // ---------- Woche beim Essen ----------
@@ -822,6 +838,7 @@ const CREW_F = {
 const SH = {
   ...CREW_SH,
   rez: () => `<div class="ptop">${head('Rezepte')}<div class="meals" role="group" aria-label="Mahlzeit">${Object.entries(MEALS).map(([k, [n]]) => `<button type="button" data-a="rmeal" data-v="${k}" aria-pressed="${rz.m === k}">${mealSvg(k)}${n}</button>`).join('')}</div><div class="pf rzf" role="group" aria-label="Filter">${[...Object.entries(RFILTER).map(([k, [n]]) => [k, n]), ['me', 'Gemerkt']].map(([k, n]) => `<button data-a="rfil" data-v="${k}" aria-pressed="${rz.f.includes(k)}">${k === 'me' ? STAR : ''}${n}</button>`).join('')}</div></div><div id="rgrid">${rGrid()}</div>`,
+  neu: ab => `${head('Neu in der App')}<div class="nwl">${NEUES.filter(n => n.v > (+ab || 0)).flatMap(n => n.t).slice(0, 6).map(([b, t, s, a, v]) => { const k = a ? 'button' : 'div', i = NEUBILD[b]; return `<${k}${a ? ` data-a="${a}" data-v="${v || ''}"` : ''}><span class="nwb" style="background:${i ? i[0] : REZBY[b].hg}">${i ? `<svg class="nws" viewBox="0 0 24 24" aria-hidden="true"><path d="${i[1]}"/></svg>` : rPic(REZBY[b])}</span><span><b>${esc(t)}</b><small>${esc(s)}</small></span>${a ? '<svg class="nwp" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>' : ''}</${k}>`; }).join('')}</div><button class="btn wide" data-a="close">Alles klar</button>`,
   rezept: id => { const r = REZBY[id], me = rMerk().includes(id), tg = Object.keys(RFILTER).filter(k => r.t[k]);
     return `<div class="rzo" style="background:${r.hg}">${rPic(r)}<button class="rzx" data-a="close" aria-label="Schließen">×</button></div><div class="rzh"><h2>${esc(r.n)}</h2><button class="rzm" data-a="rmerk" data-v="${id}" aria-pressed="${me}">${STAR}<span>${me ? 'Gemerkt' : 'Merken'}</span></button></div><p class="mut">${r.min} Minuten${r.plus ? ' ' + r.plus : ''}</p><p class="rzt">${tg.map(k => `<span>${RFILTER[k][0]}</span>`).join('')}</p>
 <div class="per rzw">${[[fmt(r.kcal), 'Kalorien'], [fmt(r.ei) + ' g', 'Eiweiß'], [fmt(r.kh) + ' g', 'Kohlenhydrate'], [fmt(r.fett) + ' g', 'Fett']].map(([a, t]) => `<div><b>${a}</b><small>${t}</small></div>`).join('')}</div><p class="rwt">Richtwerte für eine Portion, aus den Zutaten berechnet</p>
@@ -925,8 +942,8 @@ const heimTag = () => ({ id: '', name: 'Zuhause', color: DAYS.home[1], kind: 'hi
 const heimTxt = () => hm.sel.length ? `${hm.sel.length} ${hm.sel.length === 1 ? 'Übung' : 'Übungen'} ausgewählt` : 'Such dir aus, worauf du heute Lust hast.';
 const drawHeim = () => { $('#pgrid').innerHTML = heimGrid(); $('#hgo').disabled = !hm.sel.length; $('.hmt').textContent = heimTxt(); };
 let imp = null;
-function openSheet(name, arg) { if (!SH[name]) return; if (name === 'weight') wg = { v: '', d: iso() }; if (name === 'mass') ms = { k: arg in MASS ? arg : 'br', t: {}, d: iso(), neu: true }; stopScan(); pullOff(); open = { name, arg }; const y = 0; sheet.innerHTML = SH[name](arg); if (!sheet.open) { sheet.style.animation = ''; sheet.showModal(); sheet.focus(); } sheet.scrollTop = y; if (name === 'planname' || name === 'note') $('input', sheet).focus(); if (name === 'scan') { if (hiTon()) sound(); startScan(); } }
-function redraw() { if (pull) pullOff(); const y = sheet.scrollTop; sheet.innerHTML = SH[open.name](open.arg); sheet.scrollTop = y; snap(); }
+function openSheet(name, arg) { if (!SH[name]) return; if (name === 'weight') wg = { v: '', d: iso() }; if (name === 'mass') ms = { k: arg in MASS ? arg : 'br', t: {}, d: iso(), neu: true }; stopScan(); pullOff(); open = { name, arg }; const y = 0; sheet.innerHTML = SH[name](arg); if (!sheet.open) { sheet.style.animation = ''; sheet.showModal(); sheet.focus(); } sheet.scrollTop = y; if (name === 'rez') rSehen(); if (name === 'planname' || name === 'note') $('input', sheet).focus(); if (name === 'scan') { if (hiTon()) sound(); startScan(); } }
+function redraw() { if (pull) pullOff(); const y = sheet.scrollTop; sheet.innerHTML = SH[open.name](open.arg); if (open.name === 'rez') rSehen(); sheet.scrollTop = y; snap(); }
 const closeSheet = () => sheet.open && sheet.close();
 sheet.addEventListener('close', () => { if (sheet.open) return; stopScan(); // schon wieder geöffnet: das verspätete Signal ignorieren
   open = null; snap(); });
@@ -1353,8 +1370,8 @@ const A = {
   favdel(i) { if (fv.items.length < 2) return toast('Ein Lebensmittel muss mindestens drin bleiben.'); fv.name = $('#v-name').value; fv.items.splice(i, 1); redraw(); },
   favkill() { const l = { ...S.meals.list }, id = fv.id, o = l[id]; delete l[id]; put('main', 'meals', { list: l }); closeSheet(); toast(`${o.name} gelöscht.`, 'Rückgängig', () => put('main', 'meals', { list: { ...S.meals?.list, [id]: o } })); },
   ropen() { rz = { ...rz, m: '', f: [], y: 0 }; openSheet('rez'); },
-  rmeal(k) { rz.m = rz.m === k ? '' : k; $$('.meals button', sheet).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === rz.m)); $('#rgrid').innerHTML = rGrid(); sheet.scrollTop = 0; },
-  rfil(k) { rz.f = rz.f.includes(k) ? rz.f.filter(x => x !== k) : [k, ...rz.f]; $$('.rzf button', sheet).forEach(b => b.setAttribute('aria-pressed', rz.f.includes(b.dataset.v))); $('#rgrid').innerHTML = rGrid(); sheet.scrollTop = 0; },
+  rmeal(k) { rz.m = rz.m === k ? '' : k; $$('.meals button', sheet).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === rz.m)); $('#rgrid').innerHTML = rGrid(); rSehen(); sheet.scrollTop = 0; },
+  rfil(k) { rz.f = rz.f.includes(k) ? rz.f.filter(x => x !== k) : [k, ...rz.f]; $$('.rzf button', sheet).forEach(b => b.setAttribute('aria-pressed', rz.f.includes(b.dataset.v))); $('#rgrid').innerHTML = rGrid(); rSehen(); sheet.scrollTop = 0; },
   rshow(id) { const r = REZBY[id], j = mealAt(new Date()); rz.y = sheet.scrollTop; rz.p = r.p; rz.e = r.m.includes(rz.m) && rz.m ? rz.m : r.m.includes(j) ? j : r.m[0]; openSheet('rezept', id); },
   rback() { openSheet('rez'); sheet.scrollTop = rz.y; },
   rport(n) { rz.p = Math.min(12, Math.max(1, rz.p + +n)); redraw(); }, reat(k) { rz.e = k; redraw(); },

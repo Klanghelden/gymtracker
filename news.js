@@ -1,0 +1,13 @@
+// ---------- Neu in der App ----------
+// Bei jedem Update oben ergänzen: Version und höchstens drei kurze Punkte.
+// Punkt: Bild (Kennung eines Rezepts oder ein Symbol aus NEUBILD), Überschrift, ein Satz, [was sich beim Antippen öffnet]
+const NEUES = [
+  { v: 71, t: [
+    ['hburg', '138 Rezepte', 'Für jede Mahlzeit, mit Filtern wie High Protein, Low Carb oder Vegan.', 'ropen'],
+    ['banbr', 'Banana Bread', 'Mit Schokolade, Walnüssen und Cranberrys.', 'rshow', 'banbr'],
+    ['scan', 'Bewertung beim Scannen', 'Du siehst sofort den Nutri-Score oder wie viel Eiweiß drinsteckt.']
+  ] }
+];
+const NEUBILD = {
+  scan: ['#1f4fa3', 'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8v8M11 8v8M13.5 8v8M16 8v8']
+};
