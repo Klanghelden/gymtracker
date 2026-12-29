@@ -2,6 +2,9 @@
 // Bei jedem Update oben ergänzen: Version und höchstens drei kurze Punkte.
 // Punkt: Bild (Kennung eines Rezepts oder ein Symbol aus NEUBILD), Überschrift, ein Satz, [was sich beim Antippen öffnet]
 const NEUES = [
+  { v: 72, t: [
+    ['feuer', 'Anfeuern kommt sofort an', 'Feuert dich jemand in der Challenge an, siehst du es nach wenigen Sekunden.', 'crewneu']
+  ] },
   { v: 71, t: [
     ['hburg', '138 Rezepte', 'Für jede Mahlzeit, mit Filtern wie High Protein, Low Carb oder Vegan.', 'ropen'],
     ['banbr', 'Banana Bread', 'Mit Schokolade, Walnüssen und Cranberrys.', 'rshow', 'banbr'],
@@ -9,5 +12,6 @@ const NEUES = [
   ] }
 ];
 const NEUBILD = {
+  feuer: ['#d3142b', 'M12 3c.5 3.500 5.500 5.500 5.500 11a5.500 5.500 0 0 1-11 0c0-2 .9-3.500 2-4.500.2 1.500.9 2.300 1.700 2.500C9.800 9 10.300 5.500 12 3z'],
   scan: ['#1f4fa3', 'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8v8M11 8v8M13.5 8v8M16 8v8']
 };

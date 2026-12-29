@@ -694,8 +694,9 @@ function jubel(ks, txt = '') {
   (sheet.open ? sheet : document.body).append(b); setTimeout(() => b.remove(), txt ? 4600 : 2600);
 }
 function cheerTell() {
-  const l = cheerNew(), k = l.map(c => c.from + c.v).join(), n = l.map(c => c.name); if (!l.length || k === crew.told || gym.open || sheet.open || document.hidden) return;
-  crew.told = k; crewSave(); jubel([...new Set(l.flatMap(c => [c.k, ...Object.keys(FIRE).filter(k => c.ct[k])]))], n.length === 1 ? `${n[0]} feuert dich${cheerMal(l[0].sum)} an!` : n.length === 2 ? `${n[0]} und ${n[1]} feuern dich an!` : `${n.length} aus deiner Gruppe feuern dich an!`);
+  const l = cheerNew(), k = l.map(c => c.from + c.v).join(), n = l.map(c => c.name); if (!l.length || k === crew.told || sheet.open && open?.name !== 'crew' || document.hidden) return;
+  const ks = [...new Set(l.flatMap(c => [c.k, ...Object.keys(FIRE).filter(k => c.ct[k])]))], txt = n.length === 1 ? `${n[0]} feuert dich${cheerMal(l[0].sum)} an!` : n.length === 2 ? `${n[0]} und ${n[1]} feuern dich an!` : `${n.length} aus deiner Gruppe feuern dich an!`;
+  crew.told = k; crewSave(); if (gym.open) toast(ks.map(k => FIRE[k][0]).join('') + ' ' + txt); else jubel(ks, txt); // im Training nur eine kleine Meldung
 }
 function crewMe() {
   const st = streak(), m = monday(iso()), prev = st.list.find(x => x.m === shift(m, -7)), days = history().map(w => w.date).filter(d => d <= iso()).sort();
@@ -709,12 +710,36 @@ const crewList = () => {
 const crewLast = () => { const l = crewList(), top = Math.max(0, ...l.map(x => x.last)); return l.length > 1 && top ? l.filter(x => x.last === top).map(x => x.me ? 'du' : x.n) : []; };
 
 function crewGone() { const { rt, uid, name } = crew; crew = { rt, uid, name }; crewSave(); if (/^crew/.test(open?.name)) closeSheet(); render(); toast('Du bist nicht mehr in der Gruppe.'); }
+const crewDoc = d => { const x = dec(d), n = v => Math.max(0, Math.round(+v || 0)); return { id: d.name.split('/').pop(), n: (x.n || 'Ohne Namen').slice(0, 30), w: x.w || '', d: n(x.d), g: Math.max(1, n(x.g)), t: x.t || '', s: n(x.s), l: Math.min(100, n(x.l)), c: String(x.c || '').slice(0, 4000), at: n(x.at) }; };
 async function crewPull() {
   if (!crew.code) return; const code = crew.code, j = await fb('GET', `/groups/${code}/members?pageSize=100`); if (crew.code !== code) return;
-  const n = v => Math.max(0, Math.round(+v || 0)), list = (j.documents || []).map(d => { const x = dec(d); return { id: d.name.split('/').pop(), n: (x.n || 'Ohne Namen').slice(0, 30), w: x.w || '', d: n(x.d), g: Math.max(1, n(x.g)), t: x.t || '', s: n(x.s), l: Math.min(100, n(x.l)), c: String(x.c || '').slice(0, 4000) }; });
+  const list = (j.documents || []).map(crewDoc);
   cAt = Date.now(); if (!list.some(x => x.id === crew.uid)) return crewGone();
   crew.list = list; crewSave(); render(); if (open?.name === 'crew') redraw(); cheerTell();
 }
+// Live: Solange die App offen ist, alle paar Sekunden nur nach geänderten Einträgen fragen. Wird die App nicht benutzt oder läuft ein Training, seltener.
+// Alle drei Minuten kommt die ganze Gruppe, damit auch auffällt, wenn jemand gegangen ist oder eine Uhr falsch geht.
+let lT, lErr = 0, lTouch = Date.now(), lBusy = false;
+function crewLive(ms) {
+  clearTimeout(lT); if (!crew.code || !S.local || document.hidden) return;
+  lT = setTimeout(crewTick, ms ?? (lErr ? Math.min(60000, 5000 * 2 ** lErr) : gym.open ? 12000 : Date.now() - lTouch > 180000 ? 20000 : 4000));
+}
+async function crewTick() {
+  if (lBusy) return; if (cBusy) return crewLive(1000); lBusy = true;
+  try { if (Date.now() - cAt > 180000 || !crew.list?.length) await crewPull(); else await crewNews(); lErr = 0; } catch { lErr = Math.min(5, lErr + 1); }
+  lBusy = false; cheerTell(); crewLive();
+}
+async function crewNews() {
+  const code = crew.code, ab = Math.max(0, Math.min(Date.now(), Math.max(...crew.list.map(x => x.at || 0))) - 30000);
+  const r = await fetch(`${FB.db}/groups/${code}:runQuery`, { method: 'POST', headers: { Authorization: 'Bearer ' + await crewTok(), 'Content-Type': 'application/json' }, body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'members' }], where: { fieldFilter: { field: { fieldPath: 'at' }, op: 'GREATER_THAN', value: { integerValue: String(ab) } } }, limit: 100 } }) });
+  if (!r.ok) throw Object.assign(new Error('Fehler'), { status: r.status }); const j = await r.json(); if (crew.code !== code) return;
+  let neu = false; const list = [...crew.list];
+  j.filter(x => x.document).map(x => crewDoc(x.document)).forEach(x => { const i = list.findIndex(y => y.id === x.id); if (i < 0) list.push(x); else if (JSON.stringify(list[i]) === JSON.stringify(x)) return; else list[i] = x; neu = true; });
+  if (!neu) return; crew.list = list; crewSave(); render(); if (open?.name === 'crew') redraw();
+}
+document.addEventListener('pointerdown', () => { const lang = Date.now() - lTouch > 180000; lTouch = Date.now(); if (lang) crewLive(300); }, { passive: true, capture: true });
+document.addEventListener('visibilitychange', () => { if (document.hidden) clearTimeout(lT); else { lTouch = Date.now(); lErr = 0; crewLive(200); } });
+addEventListener('online', () => { lErr = 0; crewLive(500); });
 // Eigenen Stand senden, wenn sich etwas geändert hat, danach die Gruppe neu laden
 async function crewSync(force) {
   if (!crew.code || cBusy) return; const me = crewMe(), k = JSON.stringify(me); if (!force && k === crew.sent && Date.now() - cAt < 60000) return;
@@ -748,7 +773,7 @@ const crewCan = c => !!c && S.local && (!crew.code || crew.code === c.code && cr
 async function crewBack(c) {
   if (!crewCan(c)) return; for (let i = 0; cBusy && i < 80; i++) await new Promise(r => setTimeout(r, 100));
   cBusy = true; if (crew.code) try { await fb('DELETE', `/groups/${crew.code}/members/${crew.uid}`); } catch {}
-  crew = { ...c, list: [], sent: '' }; cTok = ''; cEnd = 0; cAt = 0; crewSave(); cBusy = false; render(); crewSync(true);
+  crew = { ...c, list: [], sent: '' }; cTok = ''; cEnd = 0; cAt = 0; crewSave(); cBusy = false; render(); crewSync(true); crewLive();
 }
 const crewErr = e => toast(e?.status === 404 ? 'Diese Gruppe gibt es nicht. Prüf den Code.' : e?.status === 429 ? 'Gerade ist zu viel los. Versuch es später nochmal.' : navigator.onLine === false || !e?.status ? 'Keine Verbindung. Versuch es gleich nochmal.' : 'Das hat nicht geklappt. Versuch es gleich nochmal.');
 async function crewEnter(code, name, title) {
@@ -758,12 +783,12 @@ async function crewEnter(code, name, title) {
   const g = dec(await fb('GET', '/groups/' + code)), me = crewMe();
   await fb('PATCH', `/groups/${code}/members/${crew.uid}`, { ...me, at: Date.now() });
   Object.assign(crew, { code, title: (g.name || 'Challenge').slice(0, 40), owner: g.owner, sent: JSON.stringify(me), list: [] }); crewSave(); cInv = '';
-  await crewPull().catch(() => {});
+  await crewPull().catch(() => {}); crewLive();
 }
 function crewStart() {
   if (!S.local) return;
   const look = () => { const c = /gruppe=/i.test(location.hash) && codeIn(location.hash); if (!c) return; window.history.replaceState(null, '', location.pathname + location.search); if (crew.code === c) return; cInv = c; if (!gym.open) openSheet(crew.code ? 'crew' : 'crewjoin'); };
-  addEventListener('hashchange', look); look(); crewSync(true);
+  addEventListener('hashchange', look); look(); crewSync(true); crewLive();
 }
 
 const CUPI = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 5.500H3.500C3.500 9 5 10.500 7.300 10.800M17 5.500h3.500c0 3.500-1.500 5-3.800 5.300M12 14v4M8 20.500h8M9.500 20.500c0-1.500 1-2.500 2.500-2.500s2.500 1 2.500 2.500"/></svg>';
@@ -798,7 +823,7 @@ const CREW_SH = {
 };
 const cheerSeen = id => { const o = {}; cheers().filter(c => c.to === crew.uid && c.from !== crew.uid).forEach(c => { if (!id || c.from === id) o[c.from] = c.v; else if (crew.seen?.[c.from]) o[c.from] = crew.seen[c.from]; }); crew.seen = o; crewSave(); render(); };
 const CREW_A = {
-  crewopen() { openSheet('crew'); crewSync(); },
+  crewopen() { openSheet('crew'); crewSync(); }, crewneu() { if (crew.code) CREW_A.crewopen(); else openSheet('crewnew'); },
   crewseen() { cheerSeen(); if (open?.name === 'crew') redraw(); },
   crewback(id) { cheerSeen(id); openSheet('crewfire', id); },
   crewfire(id, k) {
