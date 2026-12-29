@@ -75,8 +75,7 @@ main{min-height:100%;max-width:760px;margin:auto;padding-bottom:calc(96px + var(
 .day li span:last-child{white-space:nowrap}
 .day ul{margin-top:8px}
 .day .link{color:inherit}
-.wk{width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:0;border-bottom:1px solid var(--line);min-height:52px}
-.wk b{width:2.2em;font-weight:600}.wk span:last-child{margin-left:auto}
+.wkb li{display:block}.wkb button{width:100%;min-height:44px;padding:0 1px;display:grid;justify-items:center;align-content:start;text-align:center;color:var(--mut)}.wkb b{margin-top:6px;font-size:14px;font-weight:600;color:var(--ink)}.wkb span{max-width:100%;font-size:12px;line-height:1.2;-webkit-hyphens:auto;hyphens:auto;-webkit-hyphenate-limit-after:4;hyphenate-limit-chars:6 3 4;overflow-wrap:anywhere}.wkh{margin-top:12px;font-size:14px;color:var(--mut)}
 
 /* Essen */
 /* Woche beim Essen */
