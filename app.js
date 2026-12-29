@@ -216,11 +216,19 @@ const recBox = () => {
 
 // ---------- Rezepte ----------
 // Auswahl in der Übersicht: Mahlzeit, Filter, Scrollstand; dazu Portionen und Mahlzeit im offenen Rezept
-let rz = { m: '', f: [], y: 0, p: 1, e: 'f' };
+let rz = { m: '', f: [], q: '', y: 0, p: 1, e: 'f' };
 const rMerk = () => (S.settings.rez || []).filter(id => REZBY[id]);
 const rPic = r => r.foto ? `<img src="rezepte/${r.id}.jpg" alt="" loading="lazy" decoding="async">` : rezBild(r);
-const rList = () => { const k = rMerk(), l = REZ.filter(r => (!rz.m || r.m.includes(rz.m)) && rz.f.every(f => f === 'me' ? k.includes(r.id) : r.t[f])), so = rz.f.map(f => RFILTER[f]?.[1]).filter(Boolean)[0]; return so ? [...l].sort(so) : rz.m ? [...l].sort((a, b) => a.m.indexOf(rz.m) - b.m.indexOf(rz.m)) : l; };
-const rGrid = () => { const l = rList(); return l.length ? `<p class="mut rzn" role="status">${l.length} ${l.length === 1 ? 'Rezept' : 'Rezepte'}</p><div class="rzg">${l.map(r => `<button data-a="rshow" data-v="${r.id}"><span class="rzp" data-b="${r.id}" style="background:${r.hg}">${rMerk().includes(r.id) ? STAR : ''}<em>${r.min} Minuten</em></span><b>${esc(r.n)}</b><small>${fmt(r.kcal)} Kalorien</small><small>${rz.f[0] === 'lc' ? `${fmt(r.kh)} g Kohlenhydrate` : `${fmt(r.ei)} g Eiweiß`}</small></button>`).join('')}</div>` : `<p class="empty">${rz.f.includes('me') && !rMerk().length ? 'Noch nichts gemerkt. Tippe in einem Rezept auf den Stern.' : 'Dazu gibt es noch kein Rezept. Nimm einen Filter weg.'}</p>`; };
+// Suche über Name, Zutaten und Eigenschaften, mit ein paar geläufigen anderen Wörtern. Kurze Wörter wie „Ei“ zählen nur am Wortanfang.
+const rNorm = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss');
+const RAUCH = [[/hahnchen/, 'huhn huhnchen chicken geflugel'], [/pute/, 'geflugel truthahn'], [/nudel|spatzle|gnocchi/, 'pasta spaghetti'], [/lachs|kabeljau|thunfisch/, 'fisch'], [/garnelen/, 'shrimps meeresfruchte'], [/rind|hack/, 'fleisch beef'], [/magerquark/, 'topfen'], [/kartoffel/, 'pommes'], [/suppe/, 'eintopf'], [/smoothie|shake|lassi|eiskaffee/, 'getrank drink']];
+const rWort = {}, rText = r => rWort[r.id] ||= [r.n, r.z.map(x => x.n).join(' '), r.dazu, Object.keys(RFILTER).filter(k => r.t[k]).map(k => RFILTER[k][0]).join(' ')].map(t => { const n = rNorm(t); return ' ' + n.replace(/[^a-z0-9]+/g, ' ') + ' ' + RAUCH.filter(([x]) => x.test(n)).map(x => x[1]).join(' '); });
+const rHit = (t, w) => w === 'ei' ? / ei(er)? /.test(t) : t.includes(w.length < 4 ? ' ' + w : w);
+// 0 = alles im Namen, 1 = in den Zutaten, 2 = passt nicht
+const rRang = (r, ws) => { const t = rText(r); return ws.every(w => rHit(t[0], w)) ? 0 : ws.every(w => t.some(x => rHit(x, w))) ? 1 : 2; };
+const rList = () => { const l = rFilter(), ws = rNorm(rz.q).split(/[^a-z0-9]+/).filter(Boolean); return ws.length ? l.map(r => [r, rRang(r, ws)]).filter(x => x[1] < 2).sort((a, b) => a[1] - b[1]).map(x => x[0]) : l; };
+const rFilter = () => { const k = rMerk(), l = REZ.filter(r => (!rz.m || r.m.includes(rz.m)) && rz.f.every(f => f === 'me' ? k.includes(r.id) : r.t[f])), so = rz.f.map(f => RFILTER[f]?.[1]).filter(Boolean)[0]; return so ? [...l].sort(so) : rz.m ? [...l].sort((a, b) => a.m.indexOf(rz.m) - b.m.indexOf(rz.m)) : l; };
+const rGrid = () => { const l = rList(); return l.length ? `<p class="mut rzn" role="status">${l.length} ${l.length === 1 ? 'Rezept' : 'Rezepte'}</p><div class="rzg">${l.map(r => `<button data-a="rshow" data-v="${r.id}"><span class="rzp" data-b="${r.id}" style="background:${r.hg}">${rMerk().includes(r.id) ? STAR : ''}<em>${r.min} Minuten</em></span><b>${esc(r.n)}</b><small>${fmt(r.kcal)} Kalorien</small><small>${rz.f[0] === 'lc' ? `${fmt(r.kh)} g Kohlenhydrate` : `${fmt(r.ei)} g Eiweiß`}</small></button>`).join('')}</div>` : `<p class="empty">${rz.f.includes('me') && !rMerk().length ? 'Noch nichts gemerkt. Tippe in einem Rezept auf den Stern.' : rz.q.trim() ? `Nichts gefunden für „${esc(rz.q.trim())}“${rz.m || rz.f.length ? ' mit dieser Auswahl' : ''}.` : 'Dazu gibt es noch kein Rezept. Nimm einen Filter weg.'}</p>${rz.q.trim() && (rz.m || rz.f.length) ? '<button class="btn two wide" data-a="rfrei">In allen Rezepten suchen</button>' : ''}`; };
 // Bilder in der Übersicht erst zeichnen, wenn sie gleich zu sehen sind
 let rAuge;
 function rSehen() {
@@ -231,6 +239,8 @@ function rSehen() {
 const rBr = n => { const g = Math.floor(n + .01), b = { 0.25: '¼', 0.5: '½', 0.75: '¾' }[Math.round((n - g) * 4) / 4]; return Math.abs(n - g) < .02 ? fmt(g) : b && Math.abs(n * 4 - Math.round(n * 4)) < .05 ? (g || '') + b : fmt(n, 1); };
 const RUN = { EL: ['Esslöffel', 'Esslöffel'], TL: ['Teelöffel', 'Teelöffel'], Scheibe: ['Scheibe', 'Scheiben'], 'Stück': ['Stück', 'Stück'] };
 const rZut = r => r.z.map(x => { const g = x.g * rz.p, e = `${fmt(g)} ${RML.test(x.f) ? 'ml' : 'g'}`, n = x.un && g / x.ug; return `<li><span>${esc(x.n)}</span><b>${n ? `${rBr(n)} ${RUN[x.un][n > 1 ? 1 : 0]}<small>${e}</small>` : e}</b></li>`; }).join('') + (r.dazu ? `<li class="da"><span>Außerdem: ${esc(r.dazu)}</span></li>` : '');
+// Gemerkte Rezepte liegen direkt auf der Essen-Seite, das neueste zuerst
+const rFavs = () => { const l = rMerk().reverse(); return l.length ? `<div class="rzv" role="group" aria-label="Gemerkte Rezepte">${l.slice(0, 12).map(id => { const r = REZBY[id]; return `<button data-a="rshow" data-v="${id}"><span class="rzp" style="background:${r.hg}">${rPic(r)}${STAR}</span><b>${esc(r.n)}</b></button>`; }).join('')}${l.length > 12 ? '<button class="rzva" data-a="rfavs">Alle ansehen</button>' : ''}</div>` : ''; };
 const rCard = () => `<button class="rzk" data-a="ropen"><span class="rzp">${rPic(REZBY.hreis)}</span><span><b>Rezepte</b><small>${REZ.length} Ideen für jede Mahlzeit</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>`;
 
 // ---------- Ansichten ----------
@@ -428,7 +438,7 @@ ${S.plan.days.length ? '' : '<section class="sec"><p class="empty">Dein Plan ist
     const l = items(S.day);
     return `<div class="top"><h1>Essen</h1>${foodWeek()}</div>`
       + foodHead(S.day, '')
-      + `<section class="sec rzs">${rCard()}</section>`
+      + `<section class="sec rzs">${rCard()}${rFavs()}</section>`
       + `<section class="sec"><h2>${nice(S.day)}</h2>${Object.entries(MEALS).map(([k, [name]]) => {
         const e = l.filter(f => mealOf(f) === k), t = x => e.reduce((a, f) => a + (f[x] || 0), 0), z = Math.round(g * SHARE[k] / 10) * 10, kc = Math.round(t('kcal')), mhit = !isCap() && z && kc >= z * .9 && kc <= z * 1.05, frei = Math.min(z - kc, Math.round(g - sum(S.day, 'kcal')));
         return `<article class="meal"><div class="mh">${mealSvg(k)}<div><h3>${name}</h3><small>${e.length ? `${fmt(t('p'))} g Eiweiß` : 'Noch nichts eingetragen'}</small></div>${e.length ? `<span><b class="num">${fmt(t('kcal'))}</b> kcal</span>` : ''}<button class="plus" data-a="food" data-v="${k}" aria-label="${name}: Essen hinzufügen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>${z ? `<div class="kb2">${goalBar(kc, z, mhit, kc > z, isCap())}</div><p class="bl"><span>${mhit ? CHECK + 'Richtwert erreicht' : kc > z ? `${fmt(kc - z)} kcal über dem Richtwert` : frei > 0 ? `Noch ${fmt(frei)} kcal frei` : 'Tagesmaximum erreicht'}</span><span>Richtwert ${fmt(z)}</span></p>` : ''}${e.length ? `<ul>${e.map(f => `<li><button data-a="foodedit" data-v="${esc(f.id)}"><span>${esc(f.name)}<small>${[f.at && iso(new Date(f.at)) === S.day ? new Date(f.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : '', f.g ? fmt(f.g) + ' g' : ''].filter(Boolean).join(', ')}</small></span><span class="kz"><b class="num">${fmt(f.kcal)}</b> kcal</span></button><button class="ico" data-a="delfood" data-v="${esc(f.id)}" aria-label="${esc(f.name)} löschen">×</button></li>`).join('')}</ul>${favs().some(v => favKey(v.items) === favKey(e)) ? '' : `<button class="fvs" data-a="favnew" data-v="${k}">${STAR}Als Lieblingsmahlzeit speichern</button>`}` : favs(k).filter(v => v.m === k).slice(0, 4).map(v => `<button class="fvs add" data-a="fav" data-v="${v.id}" data-x="${k}">${STAR}<span>${esc(v.name)}</span><b class="num">${fmt(tot(v.items, 'kcal'))}</b><small>kcal</small></button>`).join('')}</article>`;
@@ -862,7 +872,7 @@ const CREW_F = {
 
 const SH = {
   ...CREW_SH,
-  rez: () => `<div class="ptop">${head('Rezepte')}<div class="meals" role="group" aria-label="Mahlzeit">${Object.entries(MEALS).map(([k, [n]]) => `<button type="button" data-a="rmeal" data-v="${k}" aria-pressed="${rz.m === k}">${mealSvg(k)}${n}</button>`).join('')}</div><div class="pf rzf" role="group" aria-label="Filter">${[...Object.entries(RFILTER).map(([k, [n]]) => [k, n]), ['me', 'Gemerkt']].map(([k, n]) => `<button data-a="rfil" data-v="${k}" aria-pressed="${rz.f.includes(k)}">${k === 'me' ? STAR : ''}${n}</button>`).join('')}</div></div><div id="rgrid">${rGrid()}</div>`,
+  rez: () => `<div class="ptop rzkopf"><div class="row"><h2>Rezepte</h2><input id="rq" type="search" value="${esc(rz.q)}" placeholder="Suchen" autocomplete="off" autocorrect="off" enterkeyhint="search" aria-label="Rezept oder Zutat suchen"><button class="ico" data-a="close" aria-label="Schließen">×</button></div><div class="meals" role="group" aria-label="Mahlzeit">${Object.entries(MEALS).map(([k, [n]]) => `<button type="button" data-a="rmeal" data-v="${k}" aria-pressed="${rz.m === k}">${mealSvg(k)}${n}</button>`).join('')}</div><div class="pf rzf" role="group" aria-label="Filter">${[['me', 'Gemerkt'], ...Object.entries(RFILTER).map(([k, [n]]) => [k, n])].map(([k, n]) => `<button data-a="rfil" data-v="${k}" aria-pressed="${rz.f.includes(k)}">${k === 'me' ? STAR : ''}${n}</button>`).join('')}</div></div><div id="rgrid">${rGrid()}</div>`,
   neu: ab => `${head('Neu in der App')}<div class="nwl">${NEUES.filter(n => n.v > (+ab || 0)).flatMap(n => n.t).slice(0, 6).map(([b, t, s, a, v]) => { const k = a ? 'button' : 'div', i = NEUBILD[b]; return `<${k}${a ? ` data-a="${a}" data-v="${v || ''}"` : ''}><span class="nwb" style="background:${i ? i[0] : REZBY[b].hg}">${i ? `<svg class="nws" viewBox="0 0 24 24" aria-hidden="true"><path d="${i[1]}"/></svg>` : rPic(REZBY[b])}</span><span><b>${esc(t)}</b><small>${esc(s)}</small></span>${a ? '<svg class="nwp" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>' : ''}</${k}>`; }).join('')}</div><button class="btn wide" data-a="close">Alles klar</button>`,
   rezept: id => { const r = REZBY[id], me = rMerk().includes(id), tg = Object.keys(RFILTER).filter(k => r.t[k]);
     return `<div class="rzo" style="background:${r.hg}">${rPic(r)}<button class="rzx" data-a="close" aria-label="Schließen">×</button></div><div class="rzh"><h2>${esc(r.n)}</h2><button class="rzm" data-a="rmerk" data-v="${id}" aria-pressed="${me}">${STAR}<span>${me ? 'Gemerkt' : 'Merken'}</span></button></div><p class="mut">${r.min} Minuten${r.plus ? ' ' + r.plus : ''}</p><p class="rzt">${tg.map(k => `<span>${RFILTER[k][0]}</span>`).join('')}</p>
@@ -1234,7 +1244,7 @@ function keyboard() {
   if (kb && sheet.open) seen();
 }
 function seen() {
-  const f = document.activeElement; if (!f || !sheet.contains(f) || f.id === 'pq') return;
+  const f = document.activeElement; if (!f || !sheet.contains(f) || f.id === 'pq' || f.id === 'rq') return;
   const a = f.getBoundingClientRect(), b = sheet.getBoundingClientRect(), low = f.id === 'f-name' && $('.hits') ? $('.hits').getBoundingClientRect().bottom : a.bottom;
   if (low > b.bottom - 16) sheet.scrollTop += Math.min(low - b.bottom + 16, a.top - b.top - 40); else if (a.top < b.top + 30) sheet.scrollTop -= b.top + 30 - a.top;
 }
@@ -1394,13 +1404,13 @@ const A = {
   favmeal(k) { fv.m = k; $$('.meals button', sheet).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === k)); },
   favdel(i) { if (fv.items.length < 2) return toast('Ein Lebensmittel muss mindestens drin bleiben.'); fv.name = $('#v-name').value; fv.items.splice(i, 1); redraw(); },
   favkill() { const l = { ...S.meals.list }, id = fv.id, o = l[id]; delete l[id]; put('main', 'meals', { list: l }); closeSheet(); toast(`${o.name} gelöscht.`, 'Rückgängig', () => put('main', 'meals', { list: { ...S.meals?.list, [id]: o } })); },
-  ropen() { rz = { ...rz, m: '', f: [], y: 0 }; openSheet('rez'); },
+  ropen() { rz = { ...rz, m: '', f: [], q: '', y: 0 }; openSheet('rez'); }, rfavs() { rz = { ...rz, m: '', f: ['me'], q: '', y: 0 }; openSheet('rez'); }, rfrei() { rz.m = ''; rz.f = []; redraw(); sheet.scrollTop = 0; },
   rmeal(k) { rz.m = rz.m === k ? '' : k; $$('.meals button', sheet).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === rz.m)); $('#rgrid').innerHTML = rGrid(); rSehen(); sheet.scrollTop = 0; },
   rfil(k) { rz.f = rz.f.includes(k) ? rz.f.filter(x => x !== k) : [k, ...rz.f]; $$('.rzf button', sheet).forEach(b => b.setAttribute('aria-pressed', rz.f.includes(b.dataset.v))); $('#rgrid').innerHTML = rGrid(); rSehen(); sheet.scrollTop = 0; },
-  rshow(id) { const r = REZBY[id], j = mealAt(new Date()); rz.y = sheet.scrollTop; rz.p = r.p; rz.e = r.m.includes(rz.m) && rz.m ? rz.m : r.m.includes(j) ? j : r.m[0]; openSheet('rezept', id); },
+  rshow(id) { const r = REZBY[id], j = mealAt(new Date()); if (sheet.open) rz.y = sheet.scrollTop; else rz = { ...rz, m: '', f: [], q: '', y: 0 }; rz.p = r.p; rz.e = r.m.includes(rz.m) && rz.m ? rz.m : r.m.includes(j) ? j : r.m[0]; openSheet('rezept', id); },
   rback() { openSheet('rez'); sheet.scrollTop = rz.y; },
   rport(n) { rz.p = Math.min(12, Math.max(1, rz.p + +n)); redraw(); }, reat(k) { rz.e = k; redraw(); },
-  rmerk(id) { if (!ready()) return; const l = rMerk(), an = !l.includes(id); put('main', 'settings', { ...S.settings, rez: an ? [...l, id] : l.filter(x => x !== id) }); redraw(); toast(an ? 'Gemerkt. Du findest es unter „Gemerkt“.' : 'Nicht mehr gemerkt.'); },
+  rmerk(id) { if (!ready()) return; const l = rMerk(), an = !l.includes(id); put('main', 'settings', { ...S.settings, rez: an ? [...l, id] : l.filter(x => x !== id) }); redraw(); toast(an ? 'Gemerkt. Es liegt jetzt auf der Essen-Seite.' : 'Nicht mehr gemerkt.'); },
   rlog(id) { if (!ready()) return; const r = REZBY[id], k = uid(), d = S.day || iso(), z = v => Math.round(v * 10) / 10; putFood(d, k, { name: r.n, m: rz.e, g: 0, kcal: Math.round(r.kcal), p: z(r.ei), c: z(r.kh), f: z(r.fett), at: Date.now() }); closeSheet(); showFood(k); toast(`${r.n} eingetragen: ${MEALS[rz.e][0]}.`, 'Rückgängig', () => putFood(d, k, null)); },
   delfood(v) { const d = S.day, o = S.food[d].items[v]; putFood(d, v, null); toast('Eintrag gelöscht.', 'Rückgängig', () => putFood(d, v, o)); },
   qinfo() { const b = $('.nsc', sheet), p = $('.nwi', sheet); p.hidden = !p.hidden; b.setAttribute('aria-expanded', !p.hidden); },
@@ -1531,6 +1541,7 @@ document.addEventListener('input', e => {
   else if (t.id === 'f-name') { if (!scanned) foodBase = null; search(t.value); if (document.documentElement.classList.contains('kb')) seen(); }
   else if (t.id === 'lg-min' || t.id === 'lg-date') { lg[t.id.slice(3)] = t.value; $('#lgk').textContent = burnTxt(); }
   else if (t.id === 'pq') { pk.q = t.value; drawPick(); }
+  else if (t.id === 'rq') { rz.q = t.value; $('#rgrid').innerHTML = rGrid(); rSehen(); sheet.scrollTop = 0; }
   else if (d.fv) {
     const f = fv.items[d.fv], g = num(t.value), b = f.b ||= { ...f }; if (g) { ['kcal', 'p', 'c', 'f'].forEach(k => f[k] = Math.round(b[k] * g / b.g * 10) / 10); f.g = g; $('#v-k' + d.fv).textContent = fmt(f.kcal) + ' kcal'; $('#v-sum').textContent = favSum(); }
   }
@@ -1550,6 +1561,7 @@ document.addEventListener('change', async e => {
 document.addEventListener('click', e => { if (e.target.id === 'w-date') try { e.target.showPicker?.(); } catch {} });
 // Am Computer geht auch die normale Tastatur
 document.addEventListener('keydown', e => {
+  if (e.target.id === 'rq' && e.key === 'Enter') { e.preventDefault(); e.target.blur(); return; }
   if (open?.name === 'mass' && sheet.open && !e.metaKey && !e.ctrlKey && e.target.id !== 'm-date') { const k = e.key === 'Backspace' ? 'del' : e.key === '.' ? ',' : e.key; if (/^(\d|,|del)$/.test(k)) { e.preventDefault(); mKey(k); } return; }
   if (open?.name !== 'weight' || !sheet.open || e.metaKey || e.ctrlKey || e.target.id === 'w-date') return;
   const k = e.key === 'Backspace' ? 'del' : e.key === '.' ? ',' : e.key; if (/^(\d|,|del)$/.test(k)) { e.preventDefault(); A.key(k); } else if (e.key === 'Enter' && wgOk() && e.target.id !== 'wgb' && e.target.dataset.a !== 'close') { e.preventDefault(); $('#sheet form').requestSubmit(); }
