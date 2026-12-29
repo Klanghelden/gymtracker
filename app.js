@@ -105,7 +105,7 @@ function askSex() {
 // Nach einem Update einmal kurz zeigen, was neu ist: nur Wichtiges, höchstens alle drei Tage und dann gesammelt. Wer die App gerade erst einrichtet, sieht nichts davon.
 const NEU = 'gymlog-neu';
 const neuGesehen = () => { try { localStorage.setItem(NEU, NEUES[0].v); } catch {} };
-const neuSeit = ab => NEUES.filter(n => n.v > ab && !n.still).flatMap(n => n.t).slice(0, 3);
+const neuSeit = ab => NEUES.filter(n => n.v > ab).flatMap(n => n.t).slice(0, 3);
 function zeigNeues(n = 0) {
   if (!S.settings.onb) return neuGesehen();
   let ab; try { ab = +localStorage.getItem(NEU) || 0; } catch { return; }
