@@ -398,3 +398,5 @@ i.mp,.mc-p .bar b{background:var(--mp)}i.mc,.mc-c .bar b{background:var(--mk)}i.
 .ekl span{hyphens:auto;-webkit-hyphens:auto}
 .ekl .ekc{flex:none;width:41px;min-height:54px;padding:0 13px 0 0;display:grid;place-items:center start}#sheet .ekp input{margin:2px 0 10px}
 .rzbt.rzbt{grid-template-columns:auto 1fr}#sheet .rzbt .btn.two{padding:0 18px}
+.ekz{font-size:14px;opacity:.7}.ekwer{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 2px;margin-top:8px;text-align:left;font-weight:500}.ekwer span{flex:1;min-width:0;overflow-wrap:anywhere}.ekwer svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.ekwer+*{margin-top:4px}
+.ekl span .ekv{display:block;margin-top:1px;font-size:14px;font-weight:400;color:var(--mut)}.ekl .ok span .ekv{text-decoration:none;display:inline-block;width:100%}.liw{margin-top:12px}.liw li{padding:13px 0;border-bottom:1px solid var(--line);font-size:18px;font-weight:600;overflow-wrap:anywhere}.liw small{color:var(--mut);font-weight:400;margin-left:4px}

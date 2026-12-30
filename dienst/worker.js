@@ -1,3 +1,4 @@
+// Zwei Aufgaben: gemeinsame Einkaufslisten (Klasse Liste, ganz unten) und Nachrichten aufs Handy.
 // Schickt Nachrichten aufs Handy: wenn jemand in der Challenge angefeuert wird, und abends, wenn eine Serie zu reißen droht. Läuft kostenlos bei Cloudflare Workers.
 // Braucht nur den KV-Speicher ABO: darin liegen die Adressen der Handys und der Absender-Schlüssel, den der Dienst beim ersten Aufruf selbst erzeugt.
 // Jede Anfrage bringt die Anmeldung aus der App mit. Gespeichert werden je Person die Push-Adresse (verfällt nach 120 Tagen ohne Nutzung)
@@ -75,6 +76,11 @@ async function abends(env, jetzt = new Date()) {
   return n;
 }
 const WEGE = {
+  // Gemeinsame Einkaufsliste: c = Code, a = was passieren soll. Jede Liste hat ihren eigenen Speicher.
+  async liste(req, env, d) {
+    const { uid } = await wer(req); if (typeof d.c !== 'string' || !/^[A-HJ-NP-Z2-9]{8}$/.test(d.c) || !['neu', 'dazu', 'sync', 'weg'].includes(d.a)) throw new Nein(400);
+    const r = await env.LISTE.get(env.LISTE.idFromName(d.c)).fetch('https://liste/', { method: 'POST', body: JSON.stringify({ ...d, uid }) }); if (!r.ok) throw new Nein(r.status); return r.json();
+  },
   async schluessel(req, env) { return { pub: pubVon(await schluessel(env)) }; }, // nur der öffentliche Teil
   async an(req, env, d) {
     const { uid } = await wer(req), s = d.sub || {}, p = s.keys?.p256dh, a = s.keys?.auth;
@@ -105,6 +111,50 @@ const WEGE = {
   }
 };
 export { abends };
+
+// ---------- Eine gemeinsame Einkaufsliste ----------
+// Wer den Code hat, kann beitreten. Gespeichert: t = Name, m = Personen { Kennung: [Name, dabei] }, x = Einträge, v = Stand, tot = von wem Gelöschtes war (fürs Rückgängigmachen).
+// Schlüssel der Einträge: "o:Kennung" selbst aufgeschrieben, "r:Rezept" Portionen, "k:Zutat" schon im Korb. w = wer es dazugetan hat, das setzt immer der Dienst.
+// Geht die letzte Person, ist alles weg. Ein Jahr lang nichts geändert: ebenso.
+const JAHR = 365 * 864e5, kurz = (t, n) => typeof t === 'string' ? t.trim().slice(0, n) : '';
+function eintrag(k, v) {
+  if (!v || typeof v !== 'object') return null; const zahl = (z, a, b) => typeof z === 'number' && z >= a && z <= b;
+  if (/^r:\w{1,20}$/.test(k)) return Number.isInteger(v.p) && zahl(v.p, 1, 12) ? { p: v.p } : null;
+  if (/^k:.{1,60}$/.test(k)) return zahl(v.g, 0, 1e6) ? { g: v.g } : null;
+  const t = /^o:\w{1,40}$/.test(k) && kurz(v.t, 80); if (!t) return null;
+  return { t, ...(zahl(v.q, .001, 99999) && /^[a-z]{1,2}$/.test(v.u) ? { q: v.q, u: v.u } : {}), ...(v.ok ? { ok: 1 } : {}) };
+}
+export class Liste {
+  constructor(ctx) { this.sp = ctx.storage; }
+  async alarm() { await this.sp.deleteAll(); }
+  async fetch(req) {
+    const d = await req.json(), { uid } = d, nein = status => new Response('', { status }); let l = await this.sp.get('l'), neu = false;
+    if (d.a === 'neu') {
+      const t = kurz(d.t, 40), n = kurz(d.n, 30); if (l) return nein(409); if (!t || !n) return nein(400);
+      l = { t, v: 1, m: { [uid]: [n, 1] }, x: {}, tot: {} }; neu = true;
+    }
+    if (!l) return nein(404);
+    if (d.a === 'dazu') {
+      const n = kurz(d.n, 30), alt = l.m[uid]; if (!n) return nein(400); if (!alt?.[1] && Object.values(l.m).filter(x => x[1]).length >= 20) return nein(409);
+      if (!alt?.[1] || alt[0] !== n) { l.m[uid] = [n, 1]; neu = true; }
+    }
+    if (!l.m[uid]?.[1]) return nein(d.a === 'weg' ? 200 : 403);
+    if (d.a === 'weg') {
+      l.m[uid][1] = 0; l.v++; if (Object.values(l.m).some(x => x[1])) await this.sp.put('l', l); else { await this.sp.deleteAlarm(); await this.sp.deleteAll(); }
+      return Response.json({ ok: 1 });
+    }
+    let voll = 0;
+    for (const o of (Array.isArray(d.o) ? d.o : []).slice(0, 60)) {
+      if (!Array.isArray(o) || typeof o[0] !== 'string') continue; const [k, v, frisch] = o, da = Object.hasOwn(l.x, k) && l.x[k];
+      if (v === null) { if (da) { l.tot = Object.fromEntries([...Object.entries(l.tot).filter(([a]) => a !== k), [k, da.w]].slice(-100)); delete l.x[k]; neu = true; } continue; }
+      if (!da && !frisch) continue; // inzwischen von jemand anderem gelöscht
+      const e = eintrag(k, v); if (!e) continue; if (!da && Object.keys(l.x).length >= 400) { voll = 1; continue; }
+      const w = { ...e, w: da ? da.w : Object.hasOwn(l.tot, k) ? l.tot[k] : uid }; if (JSON.stringify(w) !== JSON.stringify(da)) { l.x[k] = w; neu = true; }
+    }
+    if (neu) { if (d.a !== 'neu') l.v++; if (!(l.am > Date.now() - 7 * 864e5)) { l.am = Date.now(); await this.sp.setAlarm(l.am + JAHR); } await this.sp.put('l', l); }
+    return Response.json({ v: l.v, ...(voll ? { voll } : {}), ...(d.v === l.v ? {} : { t: l.t, m: l.m, x: l.x }) });
+  }
+}
 export default {
   async scheduled(ev, env) { await abends(env); },
   async fetch(req, env) {
@@ -114,7 +164,7 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: kopf });
     const weg = Object.hasOwn(WEGE, new URL(req.url).pathname.slice(1)) && WEGE[new URL(req.url).pathname.slice(1)];
     if (!weg || req.method !== 'POST') return sag({ ok: 0 }, 404);
-    try { const txt = await req.text(); if (txt.length > 4000) throw new Nein(413); let d; try { d = JSON.parse(txt); } catch { throw new Nein(400); } return sag(await weg(req, env, d || {})); }
+    try { const txt = await req.text(); if (txt.length > (weg === WEGE.liste ? 12000 : 4000)) throw new Nein(413); let d; try { d = JSON.parse(txt); } catch { throw new Nein(400); } return sag(await weg(req, env, d || {})); }
     catch (e) { return sag({ ok: 0 }, e instanceof Nein ? e.status : 500); }
   }
 };

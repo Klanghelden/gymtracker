@@ -3,6 +3,9 @@
 // Neues oben ergänzen: Version und höchstens drei kurze Punkte. Das Fenster erscheint höchstens alle drei Tage.
 // Punkt: Bild (Kennung eines Rezepts oder ein Symbol aus NEUBILD), Überschrift, ein Satz, [was sich beim Antippen öffnet]
 const NEUES = [
+  { v: 92, t: [
+    ['korb', 'Zusammen einkaufen', 'Lade jemanden zu einer gemeinsamen Einkaufsliste ein. Ihr schreibt beide drauf und seht, von wem was ist.', 'sheet', 'shop']
+  ] },
   { v: 85, t: [
     ['korb', 'Einkaufsliste', 'Zutaten aus deinen Rezepten, zusammengerechnet und zum Abhaken. Eigene Sachen kannst du dazuschreiben.', 'sheet', 'shop']
   ] },

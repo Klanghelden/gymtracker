@@ -244,7 +244,8 @@ const RUN = { EL: ['Esslöffel', 'Esslöffel'], TL: ['Teelöffel', 'Teelöffel']
 const rZut = r => r.z.map(x => { const g = x.g * rz.p, e = `${fmt(g)} ${RML.test(x.f) ? 'ml' : 'g'}`, n = x.un && g / x.ug; return `<li><span>${esc(x.n)}</span><b>${n ? `${rBr(n)} ${RUN[x.un][n > 1 ? 1 : 0]}<small>${e}</small>` : e}</b></li>`; }).join('') + (r.dazu ? `<li class="da"><span>Außerdem: ${esc(r.dazu)}</span></li>` : '');
 // ---------- Einkaufsliste ----------
 // Gespeichert: r = Rezepte mit Portionen, ok = schon im Korb (Zutat: Menge), own = selbst dazugeschrieben, alt = zuletzt selbst aufgeschrieben
-const shop = () => ({ r: {}, ok: {}, own: [], alt: [], ...S.shop });
+// Die offene Liste ist entweder die eigene (S.shop) oder eine gemeinsame, die über den Dienst läuft (siehe „Gemeinsame Einkaufslisten“).
+const meinShop = () => ({ r: {}, ok: {}, own: [], alt: [], ...S.shop }), shop = () => { const L = liJetzt(); return L ? { ...liShop(L), alt: meinShop().alt } : meinShop(); };
 const EKB = { o: 'Obst und Gemüse', b: 'Brot und Backwaren', f: 'Fleisch und Fisch', k: 'Kühlregal', v: 'Vorrat', t: 'Tiefkühl', g: 'Getränke', h: 'Haushalt und Drogerie', s: 'Sonstiges' };
 const EKR = [
   ['h', /papier|spül|wasch|putz|reiniger|müll|beutel|folie|seife|shampoo|dusch|zahn|deo\b|creme\b|windel|taschent|küchenrolle|schwamm|batterie|rasier|kerze|serviette|watte|pflaster/],
@@ -302,23 +303,24 @@ function mgEnde() {
   if (t !== alt || x.q) ekSave({ own: shop().own.map(o => o.id === id ? { ...o, t, ...(x.t && x.q ? { q: x.q, u: x.u } : {}) } : o), alt: t === alt ? shop().alt : [t, ...shop().alt.filter(a => a !== alt && a !== t)] });
 }
 // Alle Zutaten der gewählten Rezepte zusammengerechnet, dazu die eigenen Sachen
-function ekAlle() {
-  const s = shop(), m = {}, l = [];
-  Object.entries(s.r).forEach(([id, p]) => { const x = REZBY[id]; if (x) x.z.forEach(z => { const [n, k] = EKK[z.n] || [z.n, 1]; (m[n] ||= { g: 0, f: z.f }).g += z.g * k * p; }); });
-  Object.keys(s.r).forEach(id => REZBY[id]?.dazu && ekDazu(REZBY[id].dazu).forEach(n => m[n] ||= { g: 0, f: '' }));
-  Object.entries(m).forEach(([n, x]) => { const da = s.ok[n], ok = da !== undefined && da >= x.g - .5, rest = !ok && da ? x.g - da : x.g; l.push({ k: 'r:' + n, n: n === 'Ei' ? 'Eier' : n, ok, m: x.g ? ekMenge(n, rest, x.f) : ['', ''], b: EKD.test(n) || !x.g && !EKF.test(n) ? 'z' : ekBereich(n) }); });
-  s.own.forEach(o => l.push({ k: 'o:' + o.id, n: o.t, ok: !!o.ok, m: [ekQ(o.q, o.u), ''], b: mg.id === o.id ? mg.b : ekBereich(o.t), s: mg.id === o.id ? mg.s : o.t, own: 1 }));
+function ekAlle(s = shop()) {
+  const m = {}, l = [];
+  Object.entries(s.r).forEach(([id, p]) => { const x = REZBY[id]; if (x) x.z.forEach(z => { const [n, k] = EKK[z.n] || [z.n, 1]; const o = m[n] ||= { g: 0, f: z.f, w: [] }; o.g += z.g * k * p; o.w.push(s.rw?.[id]); }); });
+  Object.keys(s.r).forEach(id => REZBY[id]?.dazu && ekDazu(REZBY[id].dazu).forEach(n => (m[n] ||= { g: 0, f: '', w: [] }).w.push(s.rw?.[id])));
+  Object.entries(m).forEach(([n, x]) => { const da = s.ok[n], ok = da !== undefined && da >= x.g - .5, rest = !ok && da ? x.g - da : x.g; l.push({ k: 'r:' + n, n: n === 'Ei' ? 'Eier' : n, ok, m: x.g ? ekMenge(n, rest, x.f) : ['', ''], b: EKD.test(n) || !x.g && !EKF.test(n) ? 'z' : ekBereich(n), w: x.w }); });
+  s.own.forEach(o => l.push({ k: 'o:' + o.id, n: o.t, ok: !!o.ok, m: [ekQ(o.q, o.u), ''], b: mg.id === o.id ? mg.b : ekBereich(o.t), s: mg.id === o.id ? mg.s : o.t, own: 1, w: [o.w] }));
   return l.sort((a, b) => (a.s || a.n).localeCompare(b.s || b.n, 'de'));
 }
-const ekOffen = () => ekAlle().filter(x => !x.ok && x.b !== 'z').length;
-const ekSave = x => put('main', 'shop', { ...shop(), ...x });
+const ekOffen = s => ekAlle(s).filter(x => !x.ok && x.b !== 'z').length;
+// Speichert und gibt zurück, wie man es rückgängig macht
+function ekSave(x) { const L = liJetzt(); if (L) return liSave(L, x); const alt = S.shop; put('main', 'shop', { ...meinShop(), ...x }); return () => { put('main', 'shop', alt); ekZeig(); }; }
 const ekPort = p => `${p} ${p === 1 ? 'Portion' : 'Portionen'}`;
-const ekZeile = x => { const an = x.own && !x.ok && mg.id === x.k.slice(2), t = an ? `${mg.v || '0'} ${EKE[mg.u][num(mg.v) > 1 ? 1 : 0]}` : x.m[0]; return `<li class="${x.ok ? 'ok' : an ? 'an' : ''}">${x.own && !x.ok ? `<button class="ekc" data-a="shopok" data-v="${esc(x.k)}" aria-pressed="false" aria-label="${esc(x.n)} abhaken"><i>${HAKEN}</i></button><button class="ekn" data-a="shopmenge" data-v="${esc(x.k.slice(2))}" aria-expanded="${!!an}"><span>${esc(x.n)}</span></button>` : `<button class="ekn" data-a="shopok" data-v="${esc(x.k)}" aria-pressed="${x.ok}"><i>${HAKEN}</i><span>${esc(x.n)}</span>${x.m[0] && (!x.own || x.ok) ? `<b>${x.m[0]}${x.m[1] ? `<small>${x.m[1]}</small>` : ''}</b>` : ''}</button>`}${x.own ? `${x.ok ? '' : `<button class="ekmb ${t ? 'da' : ''}" data-a="shopmenge" data-v="${esc(x.k.slice(2))}" aria-expanded="${!!an}" aria-label="Menge für ${esc(x.n)}${t ? ': ' + t : ''}">${t || 'Menge'}</button>`}<button class="ico" data-a="shopweg" data-v="${esc(x.k.slice(2))}" aria-label="${esc(x.n)} löschen">×</button>` : ''}${an ? ekFeld() : ''}</li>`; };
+const ekZeile = x => { const an = x.own && !x.ok && mg.id === x.k.slice(2), t = an ? `${mg.v || '0'} ${EKE[mg.u][num(mg.v) > 1 ? 1 : 0]}` : x.m[0]; return `<li class="${x.ok ? 'ok' : an ? 'an' : ''}">${x.own && !x.ok ? `<button class="ekc" data-a="shopok" data-v="${esc(x.k)}" aria-pressed="false" aria-label="${esc(x.n)} abhaken"><i>${HAKEN}</i></button><button class="ekn" data-a="shopmenge" data-v="${esc(x.k.slice(2))}" aria-expanded="${!!an}"><span>${esc(x.n)}${liVon(x.w)}</span></button>` : `<button class="ekn" data-a="shopok" data-v="${esc(x.k)}" aria-pressed="${x.ok}"><i>${HAKEN}</i><span>${esc(x.n)}${liVon(x.w)}</span>${x.m[0] && (!x.own || x.ok) ? `<b>${x.m[0]}${x.m[1] ? `<small>${x.m[1]}</small>` : ''}</b>` : ''}</button>`}${x.own ? `${x.ok ? '' : `<button class="ekmb ${t ? 'da' : ''}" data-a="shopmenge" data-v="${esc(x.k.slice(2))}" aria-expanded="${!!an}" aria-label="Menge für ${esc(x.n)}${t ? ': ' + t : ''}">${t || 'Menge'}</button>`}<button class="ico" data-a="shopweg" data-v="${esc(x.k.slice(2))}" aria-label="${esc(x.n)} löschen">×</button>` : ''}${an ? ekFeld() : ''}</li>`; };
 function ekListe() {
   const s = shop(), l = ekAlle(), da = l.filter(x => x.ok), of = l.filter(x => !x.ok), ids = Object.keys(s.r).filter(id => REZBY[id]), hat = new Set(s.own.map(o => o.t.toLowerCase())), alt = s.alt.filter(t => !hat.has(t.toLowerCase())).slice(0, 6);
   const gr = (t, x, c = '') => x.length ? `<h3 class="ekh">${t}</h3>${c}<ul class="ekl">${x.map(ekZeile).join('')}</ul>` : '';
   return (alt.length ? `<div class="eka"><small>Zuletzt aufgeschrieben</small><div>${alt.map(t => `<button type="button" data-a="shopalt" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>` : '')
-    + (l.length ? '' : '<p class="empty">Deine Liste ist leer. Schreib oben etwas auf oder nimm die Zutaten aus deinen Rezepten.</p>')
+    + (l.length ? '' : '<p class="empty">' + (liJetzt() ? 'Eure' : 'Deine') + ' Liste ist leer. Schreib oben etwas auf oder nimm die Zutaten aus deinen Rezepten.</p>')
     + `<button class="btn two wide" data-a="sheet" data-v="shoprez">${ids.length ? `${ids.length} ${ids.length === 1 ? 'Rezept' : 'Rezepte'} auf der Liste` : 'Aus Rezepten füllen'}</button>`
     + (l.length && !of.some(x => x.b !== 'z') ? '<p class="ekf1"><b>Alles im Korb!</b></p>' : '')
     + Object.entries(EKB).map(([k, t]) => gr(t, of.filter(x => x.b === k))).join('') + gr('Vielleicht noch zu Hause', of.filter(x => x.b === 'z')) + gr(`Im Korb: ${da.length}`, da)
@@ -334,8 +336,94 @@ function ekDazuTun(neu) {
   const own = s.own.filter(o => !(o.ok && l.some(x => gleich(o, x)))).map(o => { const x = l.find(x => gleich(o, x)); return x?.q ? { ...o, q: x.q, u: x.u } : o; });
   ekSave({ own: [...own, ...l.filter(x => !offen(x)).map(x => ({ id: uid(), ...x }))].slice(-200), alt: [...l.map(x => x.t), ...s.alt.filter(t => !l.some(x => gleich(x, { t })))].slice(0, 30) }); ekZeig();
 }
-const ekZeig = () => { if (open?.name === 'shop' && $('#ekl')) $('#ekl').innerHTML = ekListe(); else if (sheet.open) redraw(); };
-const ekKnopf = () => { const n = ekOffen(); return `<button class="ekk" data-a="sheet" data-v="shop" aria-label="Einkaufsliste${n ? `, ${n} offen` : ''}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.500l2.200 11h10.300l2-8H6.300M9 19.500h.01M16.500 19.500h.01"/></svg><span>Einkaufsliste</span>${n ? `<b>${n}</b>` : ''}</button>`; };
+const ekZeig = () => {
+  if (open?.name !== 'shop' || !$('#ekl')) { if (sheet.open) redraw(); return; }
+  $('#ekl').innerHTML = ekListe(); const k = $('#ekw'), h = ekKopf(); if (k.dataset.h !== h) { const x = $('.pf', k)?.scrollLeft; k.innerHTML = h; k.dataset.h = h; if (x) $('.pf', k).scrollLeft = x; }
+};
+const ekKnopf = () => { const n = [meinShop(), ...li.l.map(liShop)].reduce((a, s) => a + ekOffen(s), 0); return `<button class="ekk" data-a="sheet" data-v="shop" aria-label="Einkaufsliste${n ? `, ${n} offen` : ''}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.500l2.200 11h10.300l2-8H6.300M9 19.500h.01M16.500 19.500h.01"/></svg><span>Einkaufsliste</span>${n ? `<b>${n}</b>` : ''}</button>`; };
+// ---------- Gemeinsame Einkaufslisten ----------
+// Laufen über den Dienst (dienst/worker.js, Klasse Liste). Hier liegt eine Kopie, damit die Liste auch im Laden ohne Netz geht.
+// Je Liste: c = Code, t = Name, m = Personen { Kennung: [Name, dabei] }, x = Einträge, v = Stand, q = eigene Änderungen, die noch raus müssen { Schlüssel: [Wert oder null, neu, von] }
+let li = { an: '', l: [] }, liInv = ''; const LKEY = 'gymlog-listen';
+try { const j = JSON.parse(localStorage.getItem(LKEY)); if (Array.isArray(j?.l)) li = j; } catch {}
+const liMerk = () => { try { localStorage.setItem(LKEY, JSON.stringify(li)); } catch {} };
+const liJetzt = () => S.local && li.l.find(L => L.c === li.an) || null;
+function liShop(L) {
+  const x = { ...L.x }, s = { r: {}, ok: {}, own: [], rw: {} };
+  Object.entries(L.q).forEach(([k, [v, neu, w]]) => { if (!v) delete x[k]; else if (x[k] || neu) x[k] = { ...v, w: x[k]?.w || w || crew.uid }; });
+  Object.entries(x).forEach(([k, v]) => { const n = k.slice(2); if (k[0] === 'o') s.own.push({ id: n, ...v, ...(EKE[v.u] ? {} : { q: 0, u: '' }) }); else if (k[0] === 'k') s.ok[n] = v.g; else if (REZBY[n]) { s.r[n] = v.p; s.rw[n] = v.w; } }); return s;
+}
+const liKarte = s => ({ ...Object.fromEntries(s.own.map(o => ['o:' + o.id, { t: o.t, ...(o.q ? { q: o.q, u: o.u } : {}), ...(o.ok ? { ok: 1 } : {}) }])), ...Object.fromEntries(Object.entries(s.r).map(([k, p]) => ['r:' + k, { p }])), ...Object.fromEntries(Object.entries(s.ok).map(([k, g]) => ['k:' + k, { g: Math.round(g * 10) / 10 }])) });
+// Nur was sich geändert hat, geht raus. So überschreibt niemand, was jemand anderes gerade dazuschreibt.
+function liSave(L, x) {
+  if (x.alt) put('main', 'shop', { ...meinShop(), alt: x.alt }); const s = liShop(L), a = liKarte(s), b = liKarte({ ...s, ...x }), von = Object.fromEntries(s.own.map(o => ['o:' + o.id, o.w]).concat(Object.entries(s.rw).map(([k, w]) => ['r:' + k, w])));
+  const k = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => JSON.stringify(a[k]) !== JSON.stringify(b[k])), los = () => { liMerk(); render(); liBald(L); };
+  k.forEach(k => L.q[k] = [b[k] || null, !a[k] || !!L.q[k]?.[1] && !L.x[k] ? 1 : 0, von[k]]); los();
+  return () => { k.forEach(k => L.q[k] = [a[k] || null, a[k] ? 1 : 0, von[k]]); los(); ekZeig(); };
+}
+async function liRuf(a, c, d = {}) {
+  const r = await fetch(PUSH.url + 'liste', { method: 'POST', headers: { Authorization: 'Bearer ' + await crewTok(), 'Content-Type': 'application/json' }, body: JSON.stringify({ a, c, ...d }) });
+  if (!r.ok) throw Object.assign(new Error('Fehler'), { status: r.status }); return r.json();
+}
+const liName = () => (crew.name || S.settings.name || 'Ohne Namen').slice(0, 30);
+const liTimer = new Map(), liDran = new Set(); let liT, liErr = 0;
+const liBald = (L, ms = 500) => { clearTimeout(liTimer.get(L.c)); liTimer.set(L.c, setTimeout(() => liSync(L), ms)); };
+async function liSync(L) {
+  if (!li.l.includes(L)) return; if (liDran.has(L.c)) return liBald(L); liDran.add(L.c); let gut = false;
+  try {
+    const o = Object.entries(L.q).slice(0, 40), d = { v: L.v, o: o.map(([k, [v, neu]]) => [k, v, neu]) }; let j;
+    try { j = await liRuf('sync', L.c, d); } catch (e) { if (e.status !== 403) throw e; await liRuf('dazu', L.c, { n: liName() }); j = await liRuf('sync', L.c, { ...d, v: -1 }); } // nach einem Backup ist man eine neue Person
+    if (!li.l.includes(L)) return; o.forEach(([k, w]) => { if (L.q[k] === w) delete L.q[k]; });
+    if (j.x) Object.assign(L, { t: String(j.t).slice(0, 40), m: j.m, x: j.x }); L.v = j.v; const da = L.off; delete L.off; if (j.voll) toast('Die Liste ist voll. Räum erst etwas weg.');
+    if (j.x || o.length || da) { liMerk(); liNeu(L); } gut = true; liErr = 0;
+  } catch (e) { liErr = Math.min(5, liErr + 1); if (e.status === 404) { liRaus(L); toast(`Die Liste „${L.t}“ gibt es nicht mehr.`); } else if (Object.keys(L.q).length && !L.off) { L.off = 1; liNeu(L); } } finally { liDran.delete(L.c); }
+  if (Object.keys(L.q).length && li.l.includes(L)) liBald(L, gut ? 300 : 3000 * 2 ** liErr);
+}
+// Neu zeichnen, aber nicht, während jemand gerade einen Namen tippt
+function liNeu(L) { render(); if (open?.name === 'liste' || open?.name === 'shoprez' && li.an === L.c) redraw(); else if (open?.name === 'shop' && document.activeElement?.id !== 'ek-n') ekZeig(); }
+function liRaus(L) { li.l = li.l.filter(x => x !== L); if (li.an === L.c) li.an = ''; liMerk(); if (/^(liste|listleave)$/.test(open?.name)) openSheet('shop'); else if (open?.name === 'shop') ekZeig(); render(); }
+// Solange die Einkaufsliste offen ist, alle paar Sekunden nachsehen, was die anderen tun. Liegt das Handy still, seltener.
+function liLive(ms) {
+  clearTimeout(liT); if (document.hidden || !li.l.length || !/^(shop|shoprez|liste)$/.test(open?.name)) return;
+  liT = setTimeout(async () => { await Promise.all(li.l.filter(L => !Object.keys(L.q).length).map(liSync)); liLive(); }, ms ?? (liErr ? 3000 * 2 ** liErr : Date.now() - lTouch > 120000 ? 20000 : 4000));
+}
+const liAlle = () => { if (S.local && !document.hidden) { liErr = 0; li.l.forEach(L => liSync(L)); liLive(); } };
+const liLeute = L => { const a = Object.entries(L.m || {}).filter(([u, x]) => x[1] && u !== crew.uid).map(([, x]) => String(x[0])); return [...new Set(a)]; };
+const liVon = w => { const L = liJetzt(); if (!L || Object.keys(L.m || {}).length < 2 || !w) return ''; const n = [...new Set(w.filter(Boolean).map(u => u === crew.uid ? 'dir' : String(L.m[u]?.[0] || '')))].filter(Boolean); return n.length ? `<small class="ekv">von ${esc(n.join(' und '))}</small>` : ''; };
+const LEUTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 20c0-3.600 2.900-6 6.500-6s6.500 2.400 6.500 6M16 4.500a3.500 3.500 0 0 1 0 6.200M18.500 14.600c1.900.9 3 2.900 3 5.400"/></svg>';
+// Oben auf der Einkaufsliste: zwischen den Listen wechseln, darunter, mit wem man teilt
+function ekKopf() {
+  if (!S.local) return ''; const J = liJetzt(), z = n => n ? `<b class="ekz">${n}</b>` : '', wer = J ? liLeute(J) : [];
+  return `<div class="pf" role="group" aria-label="Einkaufslisten"><button data-a="listwahl" data-v="" aria-pressed="${!J}">Meine Liste${z(ekOffen(meinShop()))}</button>${li.l.map(L => `<button data-a="listwahl" data-v="${L.c}" aria-pressed="${J === L}">${esc(L.t)}${z(ekOffen(liShop(L)))}</button>`).join('')}<button data-a="sheet" data-v="listneu">${li.l.length ? '+ Neu' : '+ Gemeinsame Liste'}</button></div>`
+    + (J ? `<button class="ekwer" data-a="sheet" data-v="liste">${LEUTE}<span>${J.off ? 'Kein Netz. Deine Änderungen gehen später raus.' : wer.length ? `Mit ${esc(wer.join(', '))}` : 'Lade jemanden ein'}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>` : '');
+}
+const liDazu = (c, j) => { const L = { c, t: String(j.t).slice(0, 40), m: j.m, x: j.x, v: j.v, q: {} }; li.l = [...li.l.filter(x => x.c !== c), L]; li.an = c; liMerk(); return L; };
+const liErrT = e => toast(e?.status === 404 ? 'Diese Liste gibt es nicht. Prüf den Code.' : e?.status === 409 ? 'Auf dieser Liste sind schon 20 Leute.' : navigator.onLine === false || !e?.status ? 'Keine Verbindung. Versuch es gleich nochmal.' : 'Das hat nicht geklappt. Versuch es gleich nochmal.');
+async function liForm(f, a, c, t) {
+  const n = $('#cr-n').value.trim().slice(0, 30), b = $('.btn', f); if (!n || b.disabled) return; b.disabled = true;
+  try { const j = await liRuf(a, c, { n, ...(t ? { t } : {}) }); crew.name ||= n; crewSave(); liDazu(c, j); liInv = ''; render(); openSheet(t ? 'liste' : 'shop'); toast(t ? 'Deine Liste steht. Lade jetzt jemanden ein!' : `Du bist dabei: ${j.t}`); } catch (e) { liErrT(e); }
+  b.disabled = false;
+}
+const LI_SH = {
+  listneu: () => head('Gemeinsame Liste') + `<p class="mut" style="margin-top:6px">Alle schreiben auf dieselbe Liste und haken zusammen ab. Deine eigene Liste bleibt nur bei dir.</p><form data-f="listneu">${field('li-t', 'Name der Liste', '', 'maxlength="40" placeholder="Zum Beispiel: Zuhause" required')}${crewName()}<button class="btn wide">Liste starten</button></form><button class="btn two wide" data-a="sheet" data-v="listjoin">Ich habe einen Code</button>`,
+  listjoin: m => liInv && iosTab() && m !== 'hier' ? head('Du bist eingeladen!') + `<p>Dein Code:</p><p class="num big ccode">${codeTxt(liInv)}</p><button class="btn two wide" data-a="crewcopy" data-v="${liInv}">Code kopieren</button><ol class="steps"><li>Leg die App auf deinen Home-Bildschirm: in Safari auf „Teilen“, dann „Zum Home-Bildschirm“. Hast du sie schon, überspring das.</li><li>Öffne die App dort und tippe unter „Essen“ auf „Einkaufsliste“.</li><li>Tippe auf „Gemeinsame Liste“ (oder „Neu“), dann „Ich habe einen Code“, und gib ihn ein.</li></ol><p style="text-align:center;margin-top:12px"><button class="link" data-a="sheet" data-v="listjoin" data-x="hier">Lieber hier im Browser mitmachen</button></p>`
+    : head(liInv ? 'Du bist eingeladen!' : 'Mitmachen') + `<form data-f="listjoin">${field('cr-c', 'Code aus der Einladung', liInv ? codeTxt(liInv) : '', 'autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="ABCD EFGH" required')}${crewName()}<p class="mut" style="font-size:14px;margin-top:14px">Die anderen sehen deinen Namen und was du auf diese Liste schreibst. Sonst nichts.</p><button class="btn wide">Mitmachen</button></form>`,
+  liste: () => { const L = liJetzt(); if (!L) return head('Gemeinsame Liste'); return head(esc(L.t)) + `<ul class="liw"><li>${esc(liName())} <small>du</small></li>${liLeute(L).map(n => `<li>${esc(n)}</li>`).join('')}</ul><div class="cinv"><small>Code zum Mitmachen</small><p class="num ccode">${codeTxt(L.c)}</p></div><button class="btn wide" data-a="listshare">Einladen</button><button class="btn two wide" data-a="sheet" data-v="shop">Zur Liste</button><p style="text-align:center;margin-top:10px"><button class="link" data-a="sheet" data-v="listleave">Liste verlassen</button></p>`; },
+  listleave: () => { const L = liJetzt(); return head('Liste verlassen?') + `<p>${L && liLeute(L).length ? 'Die anderen behalten die Liste. Mit dem Code kannst du wieder mitmachen.' : 'Du bist allein auf der Liste. Sie wird dann gelöscht.'}</p><button class="btn wide" data-a="listleave">Verlassen</button><button class="btn two wide" data-a="sheet" data-v="liste">Zurück</button>`; }
+};
+const LI_A = {
+  listwahl(c) { mgEnde(); li.an = c; liMerk(); ekZeig(); render(); const b = $('#ekw [aria-pressed=true]'); b?.scrollIntoView({ inline: 'center', block: 'nearest' }); liLive(100); },
+  async listshare() {
+    const L = liJetzt(); if (!L) return; const url = location.origin + location.pathname.replace(/index\.html$/, '') + '#liste=' + L.c, text = `Schreib mit auf unsere Einkaufsliste „${L.t}“!\n${url}\nCode: ${codeTxt(L.c)}`;
+    if (navigator.share) try { await navigator.share({ text }); return; } catch (e) { if (e?.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(text); toast('Einladung kopiert. Jetzt kannst du sie verschicken.'); } catch { toast('Code: ' + codeTxt(L.c)); }
+  },
+  async listleave() { const L = liJetzt(); if (!L) return; try { await liRuf('weg', L.c); } catch (e) { if (e.status !== 404) return liErrT(e); } liRaus(L); toast('Du hast die Liste verlassen.'); }
+};
+const LI_F = {
+  listneu(f) { const t = $('#li-t').value.trim(); if (t) return liForm(f, 'neu', [...crypto.getRandomValues(new Uint8Array(8))].map(n => ABC[n % 32]).join(''), t); },
+  listjoin(f) { const c = codeIn($('#cr-c').value); if (!c) return toast('Der Code hat acht Zeichen, zum Beispiel ABCD EFGH.'); return liForm(f, 'dazu', c); }
+};
 const rCard = () => `<button class="rzk" data-a="ropen"><span class="rzp">${rPic(REZBY.hreis)}</span><span><b>Rezepte</b><small>${REZ.length} Ideen zum Kochen</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>`;
 
 // ---------- Ansichten ----------
@@ -772,15 +860,16 @@ try { crew = JSON.parse(localStorage.getItem(CKEY)) || {}; } catch {}
 const crewSave = () => { try { localStorage.setItem(CKEY, JSON.stringify(crew)); } catch {} };
 const codeTxt = c => c.slice(0, 4) + ' ' + c.slice(4);
 // Nimmt den Code allein oder die ganze Einladung
-const codeIn = t => { const u = String(t || '').toUpperCase(), m = /GRUPPE=([A-Z2-9]{8})/.exec(u) || /CODE:\s*([A-Z2-9]{4}\s?[A-Z2-9]{4})/.exec(u), c = (m ? m[1] : u).replace(/[\s-]/g, ''); return /^[A-HJ-NP-Z2-9]{8}$/.test(c) ? c : ''; };
+const codeIn = t => { const u = String(t || '').toUpperCase(), m = /(?:GRUPPE|LISTE)=([A-Z2-9]{8})/.exec(u) || /CODE:\s*([A-Z2-9]{4}\s?[A-Z2-9]{4})/.exec(u), c = (m ? m[1] : u).replace(/[\s-]/g, ''); return /^[A-HJ-NP-Z2-9]{8}$/.test(c) ? c : ''; };
 const iosTab = () => /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches;
 
 async function fbPost(url, body, form) {
   const r = await fetch(url + '?key=' + FB.key, { method: 'POST', headers: { 'Content-Type': form ? 'application/x-www-form-urlencoded' : 'application/json' }, body: form ? new URLSearchParams(body) : JSON.stringify(body) });
   const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error?.message || 'Fehler'), { status: r.status }); return j;
 }
-async function crewTok() {
-  if (cTok && Date.now() < cEnd) return cTok;
+let cHol = null; // mehrere Anfragen zugleich teilen sich eine Anmeldung
+const crewTok = () => cTok && Date.now() < cEnd ? Promise.resolve(cTok) : cHol ||= crewHol().finally(() => cHol = null);
+async function crewHol() {
   if (crew.rt) { const j = await fbPost('https://securetoken.googleapis.com/v1/token', { grant_type: 'refresh_token', refresh_token: crew.rt }, true); cTok = j.id_token; crew.rt = j.refresh_token; crew.uid = j.user_id; cEnd = Date.now() + (j.expires_in - 120) * 1000; }
   else { const j = await fbPost('https://identitytoolkit.googleapis.com/v1/accounts:signUp', { returnSecureToken: true }); cTok = j.idToken; crew.rt = j.refreshToken; crew.uid = j.localId; cEnd = Date.now() + (j.expiresIn - 120) * 1000; }
   crewSave(); return cTok;
@@ -860,8 +949,8 @@ async function crewNews() {
   if (!neu) return; crew.list = list; crewSave(); render(); if (open?.name === 'crew') redraw();
 }
 document.addEventListener('pointerdown', () => { const lang = Date.now() - lTouch > 180000; lTouch = Date.now(); if (lang) crewLive(300); }, { passive: true, capture: true });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(lT); serieSync(); } else { lTouch = Date.now(); lErr = 0; crewLive(200); pushLook(); } });
-addEventListener('online', () => { lErr = 0; crewLive(500); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(lT); serieSync(); } else { lTouch = Date.now(); lErr = 0; crewLive(200); pushLook(); liAlle(); } });
+addEventListener('online', () => { lErr = 0; crewLive(500); liAlle(); });
 // Eigenen Stand senden, wenn sich etwas geändert hat, danach die Gruppe neu laden
 async function crewSync(force) {
   if (!crew.code || cBusy) return; const me = crewMe(), k = JSON.stringify(me); if (!force && k === crew.sent && Date.now() - cAt < 60000) return;
@@ -967,8 +1056,11 @@ async function crewEnter(code, name, title) {
 }
 function crewStart() {
   if (!S.local) return;
-  const look = () => { const c = /gruppe=/i.test(location.hash) && codeIn(location.hash); if (!c) return; window.history.replaceState(null, '', location.pathname + location.search); if (crew.code === c) return; cInv = c; if (!gym.open) openSheet(crew.code ? 'crew' : 'crewjoin'); };
-  addEventListener('hashchange', look); look(); crewSync(true); crewLive(); pushLook();
+  const look = () => {
+    const c = /(gruppe|liste)=/i.test(location.hash) && codeIn(location.hash); if (!c) return; const l = /liste=/i.test(location.hash); window.history.replaceState(null, '', location.pathname + location.search);
+    if (l) { const da = li.l.some(L => L.c === c); if (da) { li.an = c; liMerk(); } else liInv = c; if (!gym.open) openSheet(da ? 'shop' : 'listjoin'); return; }
+    if (crew.code === c) return; cInv = c; if (!gym.open) openSheet(crew.code ? 'crew' : 'crewjoin'); };
+  addEventListener('hashchange', look); look(); crewSync(true); crewLive(); pushLook(); liAlle();
 }
 
 const CUPI = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 5.500H3.500C3.500 9 5 10.500 7.300 10.800M17 5.500h3.500c0 3.500-1.500 5-3.800 5.300M12 14v4M8 20.500h8M9.500 20.500c0-1.500 1-2.500 2.500-2.500s2.500 1 2.500 2.500"/></svg>';
@@ -1052,10 +1144,10 @@ const CREW_F = {
 };
 
 const SH = {
-  ...CREW_SH,
+  ...CREW_SH, ...LI_SH,
   rez: () => `<div class="ptop rzkopf"><div class="row"><h2>Rezepte</h2><input id="rq" type="search" value="${esc(rz.q)}" placeholder="Suchen" autocomplete="off" autocorrect="off" enterkeyhint="search" aria-label="Rezept oder Zutat suchen"><button class="ico" data-a="close" aria-label="Schließen">×</button></div><div class="meals" role="group" aria-label="Mahlzeit">${Object.entries(MEALS).map(([k, [n]]) => `<button type="button" data-a="rmeal" data-v="${k}" aria-pressed="${rz.m === k}">${mealSvg(k)}${n}</button>`).join('')}</div><div class="pf rzf" role="group" aria-label="Filter">${[['me', 'Gemerkt'], ...Object.entries(RFILTER).map(([k, [n]]) => [k, n])].map(([k, n]) => `<button data-a="rfil" data-v="${k}" aria-pressed="${rz.f.includes(k)}">${k === 'me' ? STAR : ''}${n}</button>`).join('')}</div></div><div id="rgrid">${rGrid()}</div>`,
   neu: ab => `${head('Neu in der App')}<div class="nwl">${(ab === undefined ? NEUES.flatMap(n => n.t).slice(0, 12) : neuSeit(+ab || 0)).map(([b, t, s, a, v]) => { const k = a ? 'button' : 'div', i = NEUBILD[b]; return `<${k}${a ? ` data-a="${a}" data-v="${v || ''}"` : ''}><span class="nwb" style="background:${i ? i[0] : REZBY[b].hg}">${i ? `<svg class="nws" viewBox="0 0 24 24" aria-hidden="true"><path d="${i[1]}"/></svg>` : rPic(REZBY[b])}</span><span><b>${esc(t)}</b><small>${esc(s)}</small></span>${a ? '<svg class="nwp" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>' : ''}</${k}>`; }).join('')}</div><button class="btn wide" data-a="close">Alles klar</button>`,
-  shop: () => (mg.id = '', head('Einkaufsliste')) + `<form data-f="shop" class="ekf"><input id="ek-t" maxlength="200" placeholder="Zum Beispiel: 400 ml Milch" autocomplete="off" enterkeyhint="done" aria-label="Etwas auf die Liste schreiben"><button class="btn" aria-label="Hinzufügen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></form><div id="ekl">${ekListe()}</div>`,
+  shop: () => (mg.id = '', liLive(100), head('Einkaufsliste')) + `<div id="ekw">${ekKopf()}</div><form data-f="shop" class="ekf"><input id="ek-t" maxlength="200" placeholder="Zum Beispiel: 400 ml Milch" autocomplete="off" enterkeyhint="done" aria-label="Etwas auf die Liste schreiben"><button class="btn" aria-label="Hinzufügen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></form><div id="ekl">${ekListe()}</div>`,
   shoprez: () => { const s = shop(), me = rMerk().reverse(), ids = [...new Set([...me, ...Object.keys(s.r).filter(id => REZBY[id])])]; // feste Reihenfolge, damit beim Antippen nichts verrutscht
     return head('Was willst du kochen?') + (ids.length ? `<p class="mut">Tippe auf ein Rezept, dann kommen die Zutaten auf die Liste.</p><ul class="ekr">${ids.map(id => { const x = REZBY[id], p = s.r[id]; return `<li><button data-a="shoptipp" data-v="${id}" aria-pressed="${!!p}"><i>${HAKEN}</i><span class="rzp" style="background:${x.hg}">${rPic(x)}</span><span>${esc(x.n)}</span></button>${p ? `<div class="stp" role="group" aria-label="Portionen für ${esc(x.n)}"><button data-a="shopport" data-v="${id}" data-x="-1" aria-label="Eine Portion weniger" ${p < 2 ? 'disabled' : ''}>−</button><b>${p}<small>${p === 1 ? 'Portion' : 'Portionen'}</small></b><button data-a="shopport" data-v="${id}" data-x="1" aria-label="Eine Portion mehr" ${p > 11 ? 'disabled' : ''}>+</button></div>` : ''}</li>`; }).join('')}</ul>` : '<p class="empty">Hier stehen deine gemerkten Rezepte. Tippe in einem Rezept auf den Stern, um es zu merken.</p>')
       + `<div class="pbot hbt"><button class="btn two" data-a="ropen">Alle Rezepte</button><button class="btn" data-a="sheet" data-v="shop">Zur Liste</button></div>`; },
@@ -1477,7 +1569,7 @@ function switchPlan(p) {
 }
 const editPlan = p => put('main', 'plan', { ...p, own: true, id: p.id || uid() });
 const A = {
-  ...CREW_A,
+  ...CREW_A, ...LI_A,
   note(i) { openSheet('note', act.ex[i].n); },
   mpick(k) { ms.k = k; ms.neu = true; redraw(); },
   mnext() { const l = Object.keys(MASS); ms.k = l[(l.indexOf(ms.k) + 1) % l.length]; ms.neu = true; redraw(); },
@@ -1639,7 +1731,7 @@ const A = {
     else { const ok = { ...s.ok }; if (x.ok) delete ok[n]; else ok[n] = Object.entries(s.r).reduce((a, [id, p]) => a + (REZBY[id]?.z || []).reduce((b, z) => { const [m, f] = EKK[z.n] || [z.n, 1]; return m === n ? b + z.g * f * p : b; }, 0), 0); ekSave({ ok }); }
     ekZeig();
   },
-  shopweg(id) { mgEnde(); const alt = S.shop, o = shop().own.find(o => o.id === id); if (!o) return; ekSave({ own: shop().own.filter(x => x.id !== id) }); ekZeig(); toast(`${o.t} gelöscht.`, 'Rückgängig', () => { put('main', 'shop', alt); ekZeig(); }); },
+  shopweg(id) { mgEnde(); const o = shop().own.find(o => o.id === id); if (!o) return; const zur = ekSave({ own: shop().own.filter(x => x.id !== id) }); ekZeig(); toast(`${o.t} gelöscht.`, 'Rückgängig', zur); },
   shopalt(t) { ekDazuTun([t]); },
   shopmenge(id) {
     if (!ready()) return; if (mg.id === id) return A.mgzu(); mgEnde(); const o = shop().own.find(o => o.id === id); if (!o) return;
@@ -1654,13 +1746,13 @@ const A = {
   // Was im Korb liegt, verschwindet. Was fehlte, bleibt als eigener Eintrag stehen.
   shopfertig() {
     mgEnde();
-    const alt = S.shop, l = ekAlle(), rest = l.filter(x => !x.ok && x.b !== 'z').map(x => x.own ? shop().own.find(o => 'o:' + o.id === x.k) : { id: uid(), ...(x.m[0] ? ekLies(x.m[0] + ' ' + x.n) : { t: x.n }) });
-    put('main', 'shop', { ...shop(), r: {}, ok: {}, own: rest }); ekZeig(); sheet.scrollTop = 0; toast(rest.length ? 'Erledigt. Was noch fehlt, bleibt auf der Liste.' : 'Einkauf erledigt!', 'Rückgängig', () => { put('main', 'shop', alt); ekZeig(); });
+    const l = ekAlle(), rest = l.filter(x => !x.ok && x.b !== 'z').map(x => x.own ? shop().own.find(o => 'o:' + o.id === x.k) : { id: uid(), ...(x.m[0] ? ekLies(x.m[0] + ' ' + x.n) : { t: x.n }) });
+    const zur = ekSave({ r: {}, ok: {}, own: rest }); ekZeig(); sheet.scrollTop = 0; toast(rest.length ? 'Erledigt. Was noch fehlt, bleibt auf der Liste.' : 'Einkauf erledigt!', 'Rückgängig', zur);
   },
-  shopleer() { const alt = S.shop; put('main', 'shop', { ...shop(), r: {}, ok: {}, own: [] }); ekZeig(); sheet.scrollTop = 0; toast('Liste geleert.', 'Rückgängig', () => { put('main', 'shop', alt); ekZeig(); }); },
+  shopleer() { mgEnde(); const zur = ekSave({ r: {}, ok: {}, own: [] }); ekZeig(); sheet.scrollTop = 0; toast('Liste geleert.', 'Rückgängig', zur); },
   shoptipp(id) { if (!ready()) return; const r = { ...shop().r }; if (r[id]) delete r[id]; else r[id] = REZBY[id].p; ekRez(r); redraw(); },
   shopport(id, n) { const r = { ...shop().r }; if (!r[id]) return; r[id] = Math.min(12, Math.max(1, r[id] + +n)); ekRez(r); redraw(); },
-  shoprezept(id) { if (!ready()) return; const neu = !shop().r[id]; ekRez({ ...shop().r, [id]: rz.p }); redraw(); toast(neu ? 'Die Zutaten stehen auf der Einkaufsliste.' : 'Einkaufsliste geändert.'); },
+  shoprezept(id) { if (!ready()) return; const neu = !shop().r[id]; ekRez({ ...shop().r, [id]: rz.p }); redraw(); toast(neu ? liJetzt() ? `Die Zutaten stehen auf „${liJetzt().t}“.` : 'Die Zutaten stehen auf der Einkaufsliste.' : 'Einkaufsliste geändert.'); },
   rlog(id) { if (!ready()) return; const r = REZBY[id], k = uid(), d = S.day || iso(), z = v => Math.round(v * 10) / 10; putFood(d, k, { name: r.n, m: rz.e, g: 0, kcal: Math.round(r.kcal), p: z(r.ei), c: z(r.kh), f: z(r.fett), at: Date.now() }); closeSheet(); showFood(k); toast(`${r.n} eingetragen: ${MEALS[rz.e][0]}.`, 'Rückgängig', () => putFood(d, k, null)); },
   delfood(v) { const d = S.day, o = S.food[d].items[v]; putFood(d, v, null); toast('Eintrag gelöscht.', 'Rückgängig', () => putFood(d, v, o)); },
   qinfo() { const b = $('.nsc', sheet), p = $('.nwi', sheet); p.hidden = !p.hidden; b.setAttribute('aria-expanded', !p.hidden); },
@@ -1674,13 +1766,14 @@ const A = {
     try { // alles holen, nicht nur die geladenen Tage
       if (db) [food, workouts, weights, body] = await Promise.all(['food', 'workouts', 'weights', 'body'].map(async c => { const m = { ...S[c] }; const s = await db.collection(`${base}/lists/${c}`).get(); s.docs.forEach(d => m[d.id] ||= d.data()); return m; }));
     } catch { return toast('Export gerade nicht möglich. Prüf deine Verbindung.'); }
-    const ok = await save(`gym-backup-${iso()}.json`, JSON.stringify({ app: 'gym-log', version: 1, created: new Date().toISOString(), settings: S.settings, plan: S.plan, saved: S.saved, products: S.products, meals: S.meals, notes: S.notes, shop: S.shop, workouts, food, weights, body, ...(crewOut() ? { crew: crewOut() } : {}) }, null, 1), 'Backup gesichert.');
+    const ok = await save(`gym-backup-${iso()}.json`, JSON.stringify({ app: 'gym-log', version: 1, created: new Date().toISOString(), settings: S.settings, plan: S.plan, saved: S.saved, products: S.products, meals: S.meals, notes: S.notes, shop: S.shop, workouts, food, weights, body, ...(crewOut() ? { crew: crewOut() } : {}), ...(li.l.length ? { lists: li.l.map(L => ({ c: L.c, t: L.t })) } : {}) }, null, 1), 'Backup gesichert.');
     if (ok) { put('main', 'settings', { ...S.settings, backup: iso(), bkLater: '' }); if (open?.name === 'backup') { closeSheet(); toast('Backup gesichert.'); } }
   },
   import() { if (ready()) $('#file').click(); },
   doimport() {
     const i = imp; closeSheet(); if (i.plan) put('main', 'plan', i.plan); if (Object.keys(i.saved.plans).length) put('main', 'saved', { plans: { ...S.saved?.plans, ...i.saved.plans } }); if (Object.keys(i.products.list).length) put('main', 'products', { list: { ...S.products?.list, ...i.products.list } }); if (Object.keys(i.meals.list).length) put('main', 'meals', { list: { ...S.meals?.list, ...i.meals.list } }); if (Object.keys(i.notes.list).length) put('main', 'notes', { list: { ...S.notes?.list, ...i.notes.list } }); if ((Object.keys(i.shop.r).length || i.shop.own.length || i.shop.alt.length) && !Object.keys(shop().r).length && !shop().own.length) put('main', 'shop', i.shop); if (i.settings) put('main', 'settings', { ...(S.settings.name ? { name: S.settings.name } : {}), ...(S.settings.goals ? { goals: S.settings.goals } : {}), ...(S.settings.onb ? { onb: 1 } : {}), ...(S.settings.sex ? { sex: S.settings.sex } : {}), ...i.settings, backup: iso() }); onb = null;
-    ['workouts', 'food', 'weights', 'body'].forEach(c => Object.entries(i[c]).forEach(([id, d]) => { S[c][id] = d; send({ op: 'set', path: pathOf(c, id), data: d }); })); sortWeek(); render(); toast('Backup eingelesen.'); crewBack(i.crew);
+    ['workouts', 'food', 'weights', 'body'].forEach(c => Object.entries(i[c]).forEach(([id, d]) => { S[c][id] = d; send({ op: 'set', path: pathOf(c, id), data: d }); })); sortWeek(); render(); toast('Backup eingelesen.');
+    crewBack(i.crew).then(() => { if (!S.local) return; i.lists.forEach(x => { if (!li.l.some(L => L.c === x.c)) li.l.push({ ...x, m: {}, x: {}, v: 0, q: {} }); }); liMerk(); liAlle(); });
   }
 };
 async function save(filename, data, msg) {
@@ -1706,7 +1799,7 @@ function parseBackup(txt) {
     return days.length || p?.own ? { id: /^\w+$/.test(p.id) ? p.id : uid(), ...(p.own ? { own: true } : {}), name: s(p.name), days, week: WD.map((_, i) => days.some(d => d.id === p.week?.[i]) ? p.week[i] : '') } : null;
   };
   return {
-    crew: crewParse(j.crew),
+    crew: crewParse(j.crew), lists: (Array.isArray(j.lists) ? j.lists : []).filter(x => x && /^[A-HJ-NP-Z2-9]{8}$/.test(x.c)).slice(0, 20).map(x => ({ c: x.c, t: s(x.t).slice(0, 40) || 'Gemeinsame Liste' })),
     meals: { list: map(j.meals?.list, (k, v) => /^\w+$/.test(k) && Array.isArray(v?.items) && v.items.length, v => ({ name: s(v.name).slice(0, 40) || 'Mahlzeit', m: MEALS[v.m] ? v.m : 's', items: v.items.slice(0, 40).map(f => ({ name: s(f?.name), g: n(f?.g), kcal: n(f?.kcal), p: n(f?.p), c: n(f?.c), f: n(f?.f) })) })) },
     products: { list: map(j.products?.list, (k, v) => /^\d{8,14}$/.test(k) && Array.isArray(v.per), v => ({ name: s(v.name), g: n(v.g), per: [0, 1, 2, 3].map(i => n(v.per[i])), ...(gutOk(v.q) ? { q: gutOk(v.q) } : {}) })) },
     settings, plan: plan(j.plan), saved: { plans: Object.fromEntries(Object.values(j.saved?.plans || {}).map(plan).filter(Boolean).map(p => [p.id, p])) },
@@ -1738,7 +1831,7 @@ function ics(time, min) {
   return [...L, 'END:VCALENDAR', ''].map(fold).join('\r\n');
 }
 const F = {
-  ...CREW_F,
+  ...CREW_F, ...LI_F,
   onb() { if ($('#o-name')) onb.name = $('#o-name').value.trim().slice(0, 30); else { onb.kg = $('#o-kg').value; onb.ziel = $('#o-ziel').value; } document.activeElement?.blur(); A.onext(); },
   code() { const c = $('#c-code').value.replace(/\D/g, ''); if (c.length < 8) return toast('Die Nummer hat 8 bis 14 Ziffern.'); lookup(c); },
   planname(f) {
@@ -1798,7 +1891,7 @@ document.addEventListener('input', e => {
   else if (d.fv) {
     const f = fv.items[d.fv], g = num(t.value), b = f.b ||= { ...f }; if (g) { ['kcal', 'p', 'c', 'f'].forEach(k => f[k] = Math.round(b[k] * g / b.g * 10) / 10); f.g = g; $('#v-k' + d.fv).textContent = fmt(f.kcal) + ' kcal'; $('#v-sum').textContent = favSum(); }
   }
-  else if (t.id === 'ek-n') { mg.t = t.value; mgSave(); const n = $('.an .ekn span', sheet); if (n) n.textContent = t.value.trim() || mg.s; }
+  else if (t.id === 'ek-n') { mg.t = t.value; mgSave(); const n = $('.an .ekn span', sheet); if (n) n.firstChild.data = t.value.trim() || mg.s; }
   else if (t.id === 'z-kcal' || t.dataset.m && t.dataset.u) macInput(t);
   else if (t.id === 'f-g' && foodBase) scale();
   else if (/^f-(kcal|p|c|f)$/.test(t.id)) foodBase = null;
