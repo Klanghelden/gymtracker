@@ -1,5 +1,5 @@
 // Hält die App offline verfügbar. Mit Netz wird immer zuerst die neueste Version geladen.
-const V = '85', C = 'gymlog-v' + V; // bei jeder neuen Version hier und in index.html erhöhen
+const V = '86', C = 'gymlog-v' + V; // bei jeder neuen Version hier und in index.html erhöhen
 const FILES = ['./', 'index.html', ...['app.css', 'data.js', 'recipes.js', 'news.js', 'exercises.js', 'moves.js', 'app.js'].map(f => f + '?v=' + V), 'manifest.webmanifest', 'icon-180.png', 'icon-192.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'no-cache' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('gymlog-') && n !== C).map(n => caches.delete(n)))).then(() => self.clients.claim())));
