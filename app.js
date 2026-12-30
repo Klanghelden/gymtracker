@@ -20,7 +20,7 @@ const nice = s => s === iso() ? 'Heute' : s === shift(iso(), -1) ? 'Gestern' : d
 const view = $('#view'), gym = $('#gym'), sheet = $('#sheet');
 
 // ---------- Daten ----------
-const S = { settings: {}, plan: null, saved: null, products: null, meals: null, notes: null, active: null, workouts: {}, food: {}, weights: {}, body: {}, live: false, mem: false, slow: false, tab: 'heute', day: iso(), lift: '' };
+const S = { settings: {}, plan: null, saved: null, products: null, meals: null, notes: null, shop: null, active: null, workouts: {}, food: {}, weights: {}, body: {}, live: false, mem: false, slow: false, tab: 'heute', day: iso(), lift: '' };
 let db = null, base = '', act = null, open = null, ed = null, foodBase = null, scanned = null, scanQ = null;
 const KEY = 'gymlog-ausgang', VERSION = document.currentScript?.src.split('?v=')[1] || '';
 let box = {}; const busy = {}; let offline = false;
@@ -30,7 +30,7 @@ const pathOf = (c, id) => c === 'main' ? `${base}/${id}` : `${base}/lists/${c}/$
 // Jede Änderung landet erst im Ausgang und wird dann gespeichert. Ohne Netz bleibt sie dort liegen.
 function send(op) { if (S.local) return persist(); if (!db) return; box[op.path + (op.item ? '#' + op.item : '')] = op; saveBox(); pump(op.path); }
 // Außerhalb von Claude (z. B. GitHub Pages) liegt alles im Speicher dieses Geräts.
-const LOCAL = 'gymlog-daten', PARTS = ['settings', 'plan', 'saved', 'products', 'meals', 'notes', 'active', 'workouts', 'food', 'weights', 'body'];
+const LOCAL = 'gymlog-daten', PARTS = ['settings', 'plan', 'saved', 'products', 'meals', 'notes', 'shop', 'active', 'workouts', 'food', 'weights', 'body'];
 function persist() { try { localStorage.setItem(LOCAL, JSON.stringify(Object.fromEntries(PARTS.map(k => [k, S[k]])))); } catch { toast('Speichern hat nicht geklappt. Sichere deine Daten unter Verlauf als Backup.'); } }
 function bootLocal() {
   try { localStorage.setItem('gymlog-test', '1'); localStorage.removeItem('gymlog-test'); } catch { S.mem = S.live = true; return; }
@@ -134,7 +134,7 @@ async function boot(hot) {
   const list = c => db.collection(`${base}/lists/${c}`);
   db.collection(base).onSnapshot(s => {
     const m = {}; s.docs.forEach(x => m[x.id] = x.data());
-    S.settings = m.settings || {}; S.plan = m.plan || null; S.saved = m.saved || null; S.products = m.products || null; S.meals = m.meals || null; S.notes = m.notes || null; S.active = m.active || null;
+    S.settings = m.settings || {}; S.plan = m.plan || null; S.saved = m.saved || null; S.products = m.products || null; S.meals = m.meals || null; S.notes = m.notes || null; S.shop = m.shop || null; S.active = m.active || null;
     if (!gym.open) act = S.active && clone(S.active);
     if (!s.metadata.fromCache) { S.live = true; S.slow = false; clearTimeout(slow); }
     render();
@@ -231,7 +231,7 @@ const rHit = (t, w) => w === 'ei' ? / ei(er)? /.test(t) : t.includes(w.length < 
 const rRang = (r, ws) => { const t = rText(r); return ws.every(w => rHit(t[0], w)) ? 0 : ws.every(w => t.some(x => rHit(x, w))) ? 1 : 2; };
 const rList = () => { const l = rFilter(), ws = rNorm(rz.q).split(/[^a-z0-9]+/).filter(Boolean); return ws.length ? l.map(r => [r, rRang(r, ws)]).filter(x => x[1] < 2).sort((a, b) => a[1] - b[1]).map(x => x[0]) : l; };
 const rFilter = () => { const k = rMerk(), l = REZ.filter(r => (!rz.m || r.m.includes(rz.m)) && rz.f.every(f => f === 'me' ? k.includes(r.id) : r.t[f])), so = rz.f.map(f => RFILTER[f]?.[1]).filter(Boolean)[0]; return so ? [...l].sort(so) : rz.f.includes('me') ? [...l].sort((a, b) => k.indexOf(b.id) - k.indexOf(a.id)) : rz.m ? [...l].sort((a, b) => a.m.indexOf(rz.m) - b.m.indexOf(rz.m)) : l; };
-const rGrid = () => { const l = rList(); return l.length ? `<p class="mut rzn" role="status">${l.length} ${l.length === 1 ? 'Rezept' : 'Rezepte'}</p><div class="rzg">${l.map(r => `<button data-a="rshow" data-v="${r.id}"><span class="rzp" data-b="${r.id}" style="background:${r.hg}">${rMerk().includes(r.id) ? STAR : ''}<em>${r.min} Minuten</em></span><b>${esc(r.n)}</b><small>${fmt(r.kcal)} Kalorien</small><small>${rz.f[0] === 'lc' ? `${fmt(r.kh)} g Kohlenhydrate` : `${fmt(r.ei)} g Eiweiß`}</small></button>`).join('')}</div>` : `<p class="empty">${rz.f.includes('me') && !rMerk().length ? 'Noch nichts gemerkt. Tippe in einem Rezept auf den Stern.' : rz.q.trim() ? `Nichts gefunden für „${esc(rz.q.trim())}“${rz.m || rz.f.length ? ' mit dieser Auswahl' : ''}.` : 'Dazu gibt es noch kein Rezept. Nimm einen Filter weg.'}</p>${rz.q.trim() && (rz.m || rz.f.length) ? '<button class="btn two wide" data-a="rfrei">In allen Rezepten suchen</button>' : ''}`; };
+const rGrid = () => { const l = rList(); return l.length ? `${rz.f.length === 1 && rz.f[0] === 'me' && !rz.q.trim() ? '<button class="btn two wide" style="margin:14px 0 0" data-a="sheet" data-v="shoprez">Einkaufsliste daraus machen</button>' : ''}<p class="mut rzn" role="status">${l.length} ${l.length === 1 ? 'Rezept' : 'Rezepte'}</p><div class="rzg">${l.map(r => `<button data-a="rshow" data-v="${r.id}"><span class="rzp" data-b="${r.id}" style="background:${r.hg}">${rMerk().includes(r.id) ? STAR : ''}<em>${r.min} Minuten</em></span><b>${esc(r.n)}</b><small>${fmt(r.kcal)} Kalorien</small><small>${rz.f[0] === 'lc' ? `${fmt(r.kh)} g Kohlenhydrate` : `${fmt(r.ei)} g Eiweiß`}</small></button>`).join('')}</div>` : `<p class="empty">${rz.f.includes('me') && !rMerk().length ? 'Noch nichts gemerkt. Tippe in einem Rezept auf den Stern.' : rz.q.trim() ? `Nichts gefunden für „${esc(rz.q.trim())}“${rz.m || rz.f.length ? ' mit dieser Auswahl' : ''}.` : 'Dazu gibt es noch kein Rezept. Nimm einen Filter weg.'}</p>${rz.q.trim() && (rz.m || rz.f.length) ? '<button class="btn two wide" data-a="rfrei">In allen Rezepten suchen</button>' : ''}`; };
 // Bilder in der Übersicht erst zeichnen, wenn sie gleich zu sehen sind
 let rAuge;
 function rSehen() {
@@ -242,6 +242,69 @@ function rSehen() {
 const rBr = n => { const g = Math.floor(n + .01), b = { 0.25: '¼', 0.5: '½', 0.75: '¾' }[Math.round((n - g) * 4) / 4]; return Math.abs(n - g) < .02 ? fmt(g) : b && Math.abs(n * 4 - Math.round(n * 4)) < .05 ? (g || '') + b : fmt(n, 1); };
 const RUN = { EL: ['Esslöffel', 'Esslöffel'], TL: ['Teelöffel', 'Teelöffel'], Scheibe: ['Scheibe', 'Scheiben'], 'Stück': ['Stück', 'Stück'] };
 const rZut = r => r.z.map(x => { const g = x.g * rz.p, e = `${fmt(g)} ${RML.test(x.f) ? 'ml' : 'g'}`, n = x.un && g / x.ug; return `<li><span>${esc(x.n)}</span><b>${n ? `${rBr(n)} ${RUN[x.un][n > 1 ? 1 : 0]}<small>${e}</small>` : e}</b></li>`; }).join('') + (r.dazu ? `<li class="da"><span>Außerdem: ${esc(r.dazu)}</span></li>` : '');
+// ---------- Einkaufsliste ----------
+// Gespeichert: r = Rezepte mit Portionen, ok = schon im Korb (Zutat: Menge), own = selbst dazugeschrieben, alt = zuletzt selbst aufgeschrieben
+const shop = () => ({ r: {}, ok: {}, own: [], alt: [], ...S.shop });
+const EKB = { o: 'Obst und Gemüse', b: 'Brot und Backwaren', f: 'Fleisch und Fisch', k: 'Kühlregal', v: 'Vorrat', t: 'Tiefkühl', g: 'Getränke', h: 'Haushalt und Drogerie', s: 'Sonstiges' };
+const EKR = [
+  ['h', /papier|spül|wasch|putz|reiniger|müll|beutel|folie|seife|shampoo|dusch|zahn|deo\b|creme\b|windel|taschent|küchenrolle|schwamm|batterie|rasier|kerze|serviette|watte|pflaster/],
+  ['t', /tiefkühl|\btk\b|pizza|pommes|fischstäbchen|\beis\b|speiseeis/],
+  ['v', /dose|mayonnaise|erdnussmus|erdnussbutter|mandelmus|kokosmilch|passierte|tomatenmark|apfelmus|gewürzgurken|kidneybohnen|sojasoße|sojaschnetzel|popcorn|waffeln|kartoffelpüree|tomatensoße|gemüsebrühe|brühe|chips|paprikapulver|erdnüsse|erdnussflips|thunfisch|kaffee|\btee\b/],
+  ['b', /brot|brötchen|toast|bagel|wrap|baguette|semmel|croissant|kuchen|laugen|breze/],
+  ['f', /hähnchen|huhn|pute|rind|hack|schwein|steak|lachs|garnelen|kabeljau|forelle|fisch|schinken|salami|wurst|würst|speck|bacon|aufschnitt|filet|gulasch|fleisch/],
+  ['k', /skyr|quark|joghurt|milch|käse|butter|sahne|schmand|feta|mozzarella|halloumi|ricotta|emmentaler|gouda|parmesan|hummus|tofu|falafel|spätzle|gnocchi|\b(ei|eier)\b|eiklar|pudding|hefe|margarine|drink/],
+  ['g', /wasser(?!melone)|saft|\bcola|limo|bier|wein(?!traub)|sekt|schorle|energy|sprudel|getränk/],
+  ['o', /apfel|äpfel|ananas|aubergine|avocado|banane|salat|kohl|brokkoli|champignon|pilze|beere|edamame|erbsen|gurke|bohnen|karotte|möhre|kartoffel|kirsch|kiwi|kürbis(?!kern)|lauch|mango|oliven(?!öl)|paprika|rote bete|rucola|spargel|spinat|tomate|melone|zucchini|zwiebel|knoblauch|ingwer|zitrone|limette|schnittlauch|petersilie|dill|basilikum|koriander|minze|rosmarin|thymian|kresse|orange|mandarine|traube|birne|pfirsich|pflaume|radieschen|sellerie|fenchel|mais|obst|gemüse|kräuter|feige/],
+  ['v', /flocken|müsli|reis|nudel|spaghetti|bulgur|couscous|quinoa|hirse|linsen|kichererbsen|mehl|grieß|zucker|honig|sirup|öl\b|essig|balsamico|senf|ketchup|mayo|mandeln|nüsse|kerne|samen|sesam|dattel|rosinen|cranberr|kakao|schoko|whey|protein|pesto|cornflakes|kokos|salz|pfeffer|gewürz|backpulver|vanill|marmelade|nutella|soße|riegel|keks|zimt|gummi/]
+];
+const ekBereich = n => { const t = n.toLowerCase(); return EKR.find(([, x]) => x.test(t))?.[0] || 's'; };
+// Steht meistens schon in der Küche: kommt ans Ende und zählt nicht als offen
+const EKD = /öl$|^honig|^senf$|sojasoße|^zucker$|sirup|backkakao|ketchup|sesam|tomatenmark|leinsamen|chiasamen|kokosraspel/i;
+const EKK = { 'Gekochter Reis': ['Reis', .4], 'Gekochte Kartoffeln': ['Kartoffeln', 1], 'Gekochte Linsen': ['Linsen', .4] };
+// Ungefähres Gewicht von einem Stück, damit man nicht mit der Waage einkaufen muss
+const EKS = { Zwiebeln: 80, Tomaten: 90, 'Rote Paprika': 150, Gurke: 400, Zucchini: 250, Karotten: 80, Avocado: 150, Aubergine: 300, 'Süßkartoffel': 250, Mango: 300, Lauch: 200, Blumenkohl: 800, Brokkoli: 400, Apfel: 150, Banane: 120 };
+const EKF = /^(Schnittlauch|Knoblauch|Petersilie|Dill|Basilikum|Koriander|Ingwer|Rosmarin|Minze|Thymian|Kresse|Frühlingszwiebeln|Zitronen|Limetten)$/;
+const EKW = { Zitronensaft: 'Zitronen', Zitronenschale: 'Zitronen', Zitrone: 'Zitronen', Limettensaft: 'Limetten', 'Frühlingszwiebel': 'Frühlingszwiebeln', 'grobes Salz': 'Salz' };
+const ekDazu = t => t.split(/, /).map(x => x.replace(/^nach Belieben /, '').replace(/^(\d+|eine?|ein halber|eine halbe) (Teelöffel|Esslöffel|Prise) /, '').replace(/^Vanille-Extrakt$/, 'Vanille')).map(x => EKW[x] || x).filter(x => x && !/wasser$|^Eiswürfel$/i.test(x));
+const EKU = {}; REZ.forEach(x => x.z.forEach(z => { if (z.un === 'Stück' || z.un === 'Scheibe') EKU[z.n] = [z.un, z.ug]; }));
+const ekGr = (g, f) => { const ml = RML.test(f); return g >= 1000 ? `${fmt(g / 1000, 2)} ${ml ? 'l' : 'kg'}` : `${fmt(g)} ${ml ? 'ml' : 'g'}`; };
+function ekMenge(n, g, f) {
+  const u = EKU[n], st = u ? Math.ceil(g / u[1] - .05) : 0;
+  if (u && u[0] === 'Scheibe') return [`${st} ${RUN.Scheibe[st > 1 ? 1 : 0]}`, '']; if (u && !EKS[n]) return [`${st} Stück`, ''];
+  if (/aus der Dose$/.test(n)) { const d = Math.ceil(g / 250 - .1) || 1; return [`${d} ${d > 1 ? 'Dosen' : 'Dose'}`, ekGr(g, f)]; }
+  return [ekGr(g, f), EKS[n] ? `etwa ${Math.max(1, Math.ceil(g / EKS[n] - .15))} Stück` : ''];
+}
+// Alle Zutaten der gewählten Rezepte zusammengerechnet, dazu die eigenen Sachen
+function ekAlle() {
+  const s = shop(), m = {}, l = [];
+  Object.entries(s.r).forEach(([id, p]) => { const x = REZBY[id]; if (x) x.z.forEach(z => { const [n, k] = EKK[z.n] || [z.n, 1]; (m[n] ||= { g: 0, f: z.f }).g += z.g * k * p; }); });
+  Object.keys(s.r).forEach(id => REZBY[id]?.dazu && ekDazu(REZBY[id].dazu).forEach(n => m[n] ||= { g: 0, f: '' }));
+  Object.entries(m).forEach(([n, x]) => { const da = s.ok[n], ok = da !== undefined && da >= x.g - .5, rest = !ok && da ? x.g - da : x.g; l.push({ k: 'r:' + n, n: n === 'Ei' ? 'Eier' : n, ok, m: x.g ? ekMenge(n, rest, x.f) : ['', ''], b: EKD.test(n) || !x.g && !EKF.test(n) ? 'z' : ekBereich(n) }); });
+  s.own.forEach(o => l.push({ k: 'o:' + o.id, n: o.t, ok: !!o.ok, m: ['', ''], b: ekBereich(o.t), own: 1 }));
+  return l.sort((a, b) => a.n.localeCompare(b.n, 'de'));
+}
+const ekOffen = () => ekAlle().filter(x => !x.ok && x.b !== 'z').length;
+const ekSave = x => put('main', 'shop', { ...shop(), ...x });
+const ekPort = p => `${p} ${p === 1 ? 'Portion' : 'Portionen'}`;
+const ekZeile = x => `<li class="${x.ok ? 'ok' : ''}"><button data-a="shopok" data-v="${esc(x.k)}" aria-pressed="${x.ok}"><i>${HAKEN}</i><span>${esc(x.n)}</span>${x.m[0] ? `<b>${x.m[0]}${x.m[1] ? `<small>${x.m[1]}</small>` : ''}</b>` : ''}</button>${x.own ? `<button class="ico" data-a="shopweg" data-v="${esc(x.k.slice(2))}" aria-label="${esc(x.n)} löschen">×</button>` : ''}</li>`;
+function ekListe() {
+  const s = shop(), l = ekAlle(), da = l.filter(x => x.ok), of = l.filter(x => !x.ok), ids = Object.keys(s.r).filter(id => REZBY[id]), hat = new Set(s.own.map(o => o.t.toLowerCase())), alt = s.alt.filter(t => !hat.has(t.toLowerCase())).slice(0, 6);
+  const gr = (t, x, c = '') => x.length ? `<h3 class="ekh">${t}</h3>${c}<ul class="ekl">${x.map(ekZeile).join('')}</ul>` : '';
+  return (alt.length ? `<div class="eka"><small>Zuletzt aufgeschrieben</small><div>${alt.map(t => `<button type="button" data-a="shopalt" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>` : '')
+    + (l.length ? '' : '<p class="empty">Deine Liste ist leer. Schreib oben etwas auf oder nimm die Zutaten aus deinen Rezepten.</p>')
+    + `<button class="btn two wide" data-a="sheet" data-v="shoprez">${ids.length ? `${ids.length} ${ids.length === 1 ? 'Rezept' : 'Rezepte'} auf der Liste` : 'Aus Rezepten füllen'}</button>`
+    + (l.length && !of.some(x => x.b !== 'z') ? '<p class="ekf1"><b>Alles im Korb!</b></p>' : '')
+    + Object.entries(EKB).map(([k, t]) => gr(t, of.filter(x => x.b === k))).join('') + gr('Vielleicht noch zu Hause', of.filter(x => x.b === 'z')) + gr(`Im Korb: ${da.length}`, da)
+    + (l.length ? `<button class="btn wide" style="margin-top:22px" data-a="shopfertig" ${da.length ? '' : 'disabled'}>Einkauf fertig</button><p style="text-align:center;margin-top:8px"><button class="link" data-a="shopleer">Liste leeren</button></p>` : '');
+}
+// Nimmt man ein Rezept weg, verschwinden auch die Haken der Zutaten, die nur dort vorkamen
+const ekRez = r => { const n = new Set(Object.keys(r).flatMap(id => REZBY[id] ? [...REZBY[id].z.map(z => (EKK[z.n] || [z.n])[0]), ...ekDazu(REZBY[id].dazu || '')] : [])); ekSave({ r, ok: Object.fromEntries(Object.entries(shop().ok).filter(([k]) => n.has(k))) }); };
+function ekDazuTun(neu) {
+  if (!ready()) return; const s = shop(), da = new Set(s.own.filter(o => !o.ok).map(o => o.t.toLowerCase())), l = neu.map(t => t.trim().replace(/^./, c => c.toUpperCase()).slice(0, 60)).filter(t => t && !da.has(t.toLowerCase()) && da.add(t.toLowerCase())); if (!l.length) return toast('Das steht schon auf der Liste.');
+  const kl = new Set(l.map(t => t.toLowerCase())); ekSave({ own: [...s.own.filter(o => !kl.has(o.t.toLowerCase())), ...l.map(t => ({ id: uid(), t }))].slice(-200), alt: [...l, ...s.alt.filter(t => !kl.has(t.toLowerCase()))].slice(0, 30) }); ekZeig();
+}
+const ekZeig = () => { if (open?.name === 'shop' && $('#ekl')) $('#ekl').innerHTML = ekListe(); else if (sheet.open) redraw(); };
+const ekKarte = () => { const n = ekOffen(), l = ekAlle().length; return `<button class="ekk" data-a="sheet" data-v="shop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.500l2.200 11h10.300l2-8H6.300M9 19.500h.01M16.500 19.500h.01"/></svg><b>Einkaufsliste</b><span>${n ? `${n} offen` : l ? 'Alles im Korb' : ''}</span><svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>`; };
 const rCard = () => `<button class="rzk" data-a="ropen"><span class="rzp">${rPic(REZBY.hreis)}</span><span><b>Rezepte</b><small>${REZ.length} Ideen für jede Mahlzeit</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>`;
 
 // ---------- Ansichten ----------
@@ -449,7 +512,7 @@ ${S.plan.days.length ? '' : '<section class="sec"><p class="empty">Dein Plan ist
     const l = items(S.day);
     return `<div class="top"><h1>Essen</h1>${foodWeek()}</div>`
       + foodHead(S.day, '')
-      + `<section class="sec rzs">${rCard()}</section>`
+      + `<section class="sec rzs">${rCard()}${ekKarte()}</section>`
       + `<section class="sec"><h2>${nice(S.day)}</h2>${Object.entries(MEALS).map(([k, [name]]) => {
         const e = l.filter(f => mealOf(f) === k), t = x => e.reduce((a, f) => a + (f[x] || 0), 0), z = Math.round(g * SHARE[k] / 10) * 10, kc = Math.round(t('kcal')), mhit = !isCap() && z && kc >= z * .9 && kc <= z * 1.05, frei = Math.min(z - kc, Math.round(g - sum(S.day, 'kcal')));
         return `<article class="meal"><div class="mh">${mealSvg(k)}<div><h3>${name}</h3><small>${e.length ? `${fmt(t('p'))} g Eiweiß` : 'Noch nichts eingetragen'}</small></div>${e.length ? `<span><b class="num">${fmt(t('kcal'))}</b> kcal</span>` : ''}<button class="plus" data-a="food" data-v="${k}" aria-label="${name}: Essen hinzufügen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>${z ? `<div class="kb2">${goalBar(kc, z, mhit, kc > z, isCap())}</div><p class="bl"><span>${mhit ? CHECK + 'Richtwert erreicht' : kc > z ? `${fmt(kc - z)} kcal über dem Richtwert` : frei > 0 ? `Noch ${fmt(frei)} kcal frei` : 'Tagesmaximum erreicht'}</span><span>Richtwert ${fmt(z)}</span></p>` : ''}${e.length ? `<ul>${e.map(f => `<li><button data-a="foodedit" data-v="${esc(f.id)}"><span>${esc(f.name)}<small>${[f.at && iso(new Date(f.at)) === S.day ? new Date(f.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : '', f.g ? fmt(f.g) + ' g' : ''].filter(Boolean).join(', ')}</small></span><span class="kz"><b class="num">${fmt(f.kcal)}</b> kcal</span></button><button class="ico" data-a="delfood" data-v="${esc(f.id)}" aria-label="${esc(f.name)} löschen">×</button></li>`).join('')}</ul>${favs().some(v => favKey(v.items) === favKey(e)) ? '' : `<button class="fvs" data-a="favnew" data-v="${k}">${STAR}Als Lieblingsmahlzeit speichern</button>`}` : favs(k).filter(v => v.m === k).slice(0, 4).map(v => `<button class="fvs add" data-a="fav" data-v="${v.id}" data-x="${k}">${STAR}<span>${esc(v.name)}</span><b class="num">${fmt(tot(v.items, 'kcal'))}</b><small>kcal</small></button>`).join('')}</article>`;
@@ -958,10 +1021,14 @@ const SH = {
   ...CREW_SH,
   rez: () => `<div class="ptop rzkopf"><div class="row"><h2>Rezepte</h2><input id="rq" type="search" value="${esc(rz.q)}" placeholder="Suchen" autocomplete="off" autocorrect="off" enterkeyhint="search" aria-label="Rezept oder Zutat suchen"><button class="ico" data-a="close" aria-label="Schließen">×</button></div><div class="meals" role="group" aria-label="Mahlzeit">${Object.entries(MEALS).map(([k, [n]]) => `<button type="button" data-a="rmeal" data-v="${k}" aria-pressed="${rz.m === k}">${mealSvg(k)}${n}</button>`).join('')}</div><div class="pf rzf" role="group" aria-label="Filter">${[['me', 'Gemerkt'], ...Object.entries(RFILTER).map(([k, [n]]) => [k, n])].map(([k, n]) => `<button data-a="rfil" data-v="${k}" aria-pressed="${rz.f.includes(k)}">${k === 'me' ? STAR : ''}${n}</button>`).join('')}</div></div><div id="rgrid">${rGrid()}</div>`,
   neu: ab => `${head('Neu in der App')}<div class="nwl">${(ab === undefined ? NEUES.flatMap(n => n.t).slice(0, 12) : neuSeit(+ab || 0)).map(([b, t, s, a, v]) => { const k = a ? 'button' : 'div', i = NEUBILD[b]; return `<${k}${a ? ` data-a="${a}" data-v="${v || ''}"` : ''}><span class="nwb" style="background:${i ? i[0] : REZBY[b].hg}">${i ? `<svg class="nws" viewBox="0 0 24 24" aria-hidden="true"><path d="${i[1]}"/></svg>` : rPic(REZBY[b])}</span><span><b>${esc(t)}</b><small>${esc(s)}</small></span>${a ? '<svg class="nwp" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>' : ''}</${k}>`; }).join('')}</div><button class="btn wide" data-a="close">Alles klar</button>`,
+  shop: () => head('Einkaufsliste') + `<form data-f="shop" class="ekf"><input id="ek-t" maxlength="200" placeholder="Zum Beispiel: Milch" autocomplete="off" enterkeyhint="done" aria-label="Etwas auf die Liste schreiben"><button class="btn" aria-label="Hinzufügen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></form><div id="ekl">${ekListe()}</div>`,
+  shoprez: () => { const s = shop(), me = rMerk().reverse(), ids = [...new Set([...Object.keys(s.r).filter(id => REZBY[id]), ...me])];
+    return head('Was willst du kochen?') + (ids.length ? `<p class="mut">Tippe auf ein Rezept, dann kommen die Zutaten auf die Liste.</p><ul class="ekr">${ids.map(id => { const x = REZBY[id], p = s.r[id]; return `<li><button data-a="shoptipp" data-v="${id}" aria-pressed="${!!p}"><i>${HAKEN}</i><span class="rzp" style="background:${x.hg}">${rPic(x)}</span><span>${esc(x.n)}</span></button>${p ? `<div class="stp" role="group" aria-label="Portionen für ${esc(x.n)}"><button data-a="shopport" data-v="${id}" data-x="-1" aria-label="Eine Portion weniger" ${p < 2 ? 'disabled' : ''}>−</button><b>${p}<small>${p === 1 ? 'Portion' : 'Portionen'}</small></b><button data-a="shopport" data-v="${id}" data-x="1" aria-label="Eine Portion mehr" ${p > 11 ? 'disabled' : ''}>+</button></div>` : ''}</li>`; }).join('')}</ul>` : '<p class="empty">Hier stehen deine gemerkten Rezepte. Tippe in einem Rezept auf den Stern, um es zu merken.</p>')
+      + `<div class="pbot hbt"><button class="btn two" data-a="ropen">Alle Rezepte</button><button class="btn" data-a="sheet" data-v="shop">Zur Liste</button></div>`; },
   rezept: id => { const r = REZBY[id], me = rMerk().includes(id), tg = Object.keys(RFILTER).filter(k => r.t[k]);
     return `<div class="rzo" style="background:${r.hg}">${rPic(r)}<button class="rzx" data-a="close" aria-label="Schließen">×</button></div><div class="rzh"><h2>${esc(r.n)}</h2><button class="rzm" data-a="rmerk" data-v="${id}" aria-pressed="${me}">${STAR}<span>${me ? 'Gemerkt' : 'Merken'}</span></button></div><p class="mut">${r.min} Minuten${r.plus ? ' ' + r.plus : ''}</p><p class="rzt">${tg.map(k => `<span>${RFILTER[k][0]}</span>`).join('')}</p>
 <div class="per rzw">${[[fmt(r.kcal), 'Kalorien'], [fmt(r.ei) + ' g', 'Eiweiß'], [fmt(r.kh) + ' g', 'Kohlenhydrate'], [fmt(r.fett) + ' g', 'Fett']].map(([a, t]) => `<div><b>${a}</b><small>${t}</small></div>`).join('')}</div><p class="rwt">Richtwerte für eine Portion, aus den Zutaten berechnet</p>
-<div class="row rzq"><h3>Zutaten</h3><div class="stp" role="group" aria-label="Portionen"><button data-a="rport" data-v="-1" aria-label="Eine Portion weniger" ${rz.p < 2 ? 'disabled' : ''}>−</button><b>${rz.p}<small>${rz.p === 1 ? 'Portion' : 'Portionen'}</small></b><button data-a="rport" data-v="1" aria-label="Eine Portion mehr" ${rz.p > 11 ? 'disabled' : ''}>+</button></div></div><ul class="rzz">${rZut(r)}</ul>
+<div class="row rzq"><h3>Zutaten</h3><div class="stp" role="group" aria-label="Portionen"><button data-a="rport" data-v="-1" aria-label="Eine Portion weniger" ${rz.p < 2 ? 'disabled' : ''}>−</button><b>${rz.p}<small>${rz.p === 1 ? 'Portion' : 'Portionen'}</small></b><button data-a="rport" data-v="1" aria-label="Eine Portion mehr" ${rz.p > 11 ? 'disabled' : ''}>+</button></div></div><ul class="rzz">${rZut(r)}</ul>${(p => `<button class="btn two wide" style="margin-top:14px" data-a="${p === rz.p ? 'sheet' : 'shoprezept'}" data-v="${p === rz.p ? 'shop' : id}">${p === rz.p ? 'Steht auf der Einkaufsliste' : p ? `Einkaufsliste auf ${ekPort(rz.p)} ändern` : 'Auf die Einkaufsliste'}</button>`)(shop().r[id])}
 <h3 class="rz3">So geht’s</h3><ol class="rzl">${r.steps.map(t => `<li>${esc(t)}</li>`).join('')}</ol>
 <h3 class="rz3">Eine Portion eintragen</h3>${S.day === iso() ? '' : `<p class="mut">Für ${nice(S.day).replace('Gestern', 'gestern')}</p>`}<div class="meals" role="group" aria-label="Eintragen bei">${Object.entries(MEALS).map(([k, [n]]) => `<button type="button" data-a="reat" data-v="${k}" aria-pressed="${rz.e === k}">${mealSvg(k)}${n}</button>`).join('')}</div>
 <div class="pbot hbt"><button class="btn two" data-a="rback">Alle Rezepte</button><button class="btn" data-a="rlog" data-v="${id}">Eintragen</button></div>`; },
@@ -1526,6 +1593,23 @@ const A = {
   rback() { openSheet('rez'); sheet.scrollTop = rz.y; },
   rport(n) { rz.p = Math.min(12, Math.max(1, rz.p + +n)); redraw(); }, reat(k) { rz.e = k; redraw(); },
   rmerk(id) { if (!ready()) return; const l = rMerk(), an = !l.includes(id); put('main', 'settings', { ...S.settings, rez: an ? [...l, id] : l.filter(x => x !== id) }); redraw(); toast(an ? 'Gemerkt. Du findest es in den Rezepten unter „Gemerkt“.' : 'Nicht mehr gemerkt.'); },
+  shopok(k) {
+    if (!ready()) return; const s = shop(), x = ekAlle().find(x => x.k === k), n = k.slice(2); if (!x) return;
+    if (x.own) ekSave({ own: s.own.map(o => o.id === n ? { ...o, ok: o.ok ? 0 : 1 } : o) });
+    else { const ok = { ...s.ok }; if (x.ok) delete ok[n]; else ok[n] = Object.entries(s.r).reduce((a, [id, p]) => a + (REZBY[id]?.z || []).reduce((b, z) => { const [m, f] = EKK[z.n] || [z.n, 1]; return m === n ? b + z.g * f * p : b; }, 0), 0); ekSave({ ok }); }
+    ekZeig();
+  },
+  shopweg(id) { const alt = S.shop, o = shop().own.find(o => o.id === id); if (!o) return; ekSave({ own: shop().own.filter(x => x.id !== id) }); ekZeig(); toast(`${o.t} gelöscht.`, 'Rückgängig', () => { put('main', 'shop', alt); ekZeig(); }); },
+  shopalt(t) { ekDazuTun([t]); },
+  // Was im Korb liegt, verschwindet. Was fehlte, bleibt als eigener Eintrag stehen.
+  shopfertig() {
+    const alt = S.shop, l = ekAlle(), rest = l.filter(x => !x.ok && x.b !== 'z').map(x => x.own ? shop().own.find(o => 'o:' + o.id === x.k) : { id: uid(), t: x.n + (x.m[0] ? ', ' + x.m[0] : '') });
+    put('main', 'shop', { ...shop(), r: {}, ok: {}, own: rest }); ekZeig(); sheet.scrollTop = 0; toast(rest.length ? 'Erledigt. Was noch fehlt, bleibt auf der Liste.' : 'Einkauf erledigt!', 'Rückgängig', () => { put('main', 'shop', alt); ekZeig(); });
+  },
+  shopleer() { const alt = S.shop; put('main', 'shop', { ...shop(), r: {}, ok: {}, own: [] }); ekZeig(); sheet.scrollTop = 0; toast('Liste geleert.', 'Rückgängig', () => { put('main', 'shop', alt); ekZeig(); }); },
+  shoptipp(id) { if (!ready()) return; const r = { ...shop().r }; if (r[id]) delete r[id]; else r[id] = REZBY[id].p; ekRez(r); redraw(); },
+  shopport(id, n) { const r = { ...shop().r }; if (!r[id]) return; r[id] = Math.min(12, Math.max(1, r[id] + +n)); ekRez(r); redraw(); },
+  shoprezept(id) { if (!ready()) return; const neu = !shop().r[id]; ekRez({ ...shop().r, [id]: rz.p }); redraw(); toast(neu ? 'Die Zutaten stehen auf der Einkaufsliste.' : 'Einkaufsliste geändert.'); },
   rlog(id) { if (!ready()) return; const r = REZBY[id], k = uid(), d = S.day || iso(), z = v => Math.round(v * 10) / 10; putFood(d, k, { name: r.n, m: rz.e, g: 0, kcal: Math.round(r.kcal), p: z(r.ei), c: z(r.kh), f: z(r.fett), at: Date.now() }); closeSheet(); showFood(k); toast(`${r.n} eingetragen: ${MEALS[rz.e][0]}.`, 'Rückgängig', () => putFood(d, k, null)); },
   delfood(v) { const d = S.day, o = S.food[d].items[v]; putFood(d, v, null); toast('Eintrag gelöscht.', 'Rückgängig', () => putFood(d, v, o)); },
   qinfo() { const b = $('.nsc', sheet), p = $('.nwi', sheet); p.hidden = !p.hidden; b.setAttribute('aria-expanded', !p.hidden); },
@@ -1539,12 +1623,12 @@ const A = {
     try { // alles holen, nicht nur die geladenen Tage
       if (db) [food, workouts, weights, body] = await Promise.all(['food', 'workouts', 'weights', 'body'].map(async c => { const m = { ...S[c] }; const s = await db.collection(`${base}/lists/${c}`).get(); s.docs.forEach(d => m[d.id] ||= d.data()); return m; }));
     } catch { return toast('Export gerade nicht möglich. Prüf deine Verbindung.'); }
-    const ok = await save(`gym-backup-${iso()}.json`, JSON.stringify({ app: 'gym-log', version: 1, created: new Date().toISOString(), settings: S.settings, plan: S.plan, saved: S.saved, products: S.products, meals: S.meals, notes: S.notes, workouts, food, weights, body, ...(crewOut() ? { crew: crewOut() } : {}) }, null, 1), 'Backup gesichert.');
+    const ok = await save(`gym-backup-${iso()}.json`, JSON.stringify({ app: 'gym-log', version: 1, created: new Date().toISOString(), settings: S.settings, plan: S.plan, saved: S.saved, products: S.products, meals: S.meals, notes: S.notes, shop: S.shop, workouts, food, weights, body, ...(crewOut() ? { crew: crewOut() } : {}) }, null, 1), 'Backup gesichert.');
     if (ok) { put('main', 'settings', { ...S.settings, backup: iso(), bkLater: '' }); if (open?.name === 'backup') { closeSheet(); toast('Backup gesichert.'); } }
   },
   import() { if (ready()) $('#file').click(); },
   doimport() {
-    const i = imp; closeSheet(); if (i.plan) put('main', 'plan', i.plan); if (Object.keys(i.saved.plans).length) put('main', 'saved', { plans: { ...S.saved?.plans, ...i.saved.plans } }); if (Object.keys(i.products.list).length) put('main', 'products', { list: { ...S.products?.list, ...i.products.list } }); if (Object.keys(i.meals.list).length) put('main', 'meals', { list: { ...S.meals?.list, ...i.meals.list } }); if (Object.keys(i.notes.list).length) put('main', 'notes', { list: { ...S.notes?.list, ...i.notes.list } }); if (i.settings) put('main', 'settings', { ...(S.settings.name ? { name: S.settings.name } : {}), ...(S.settings.goals ? { goals: S.settings.goals } : {}), ...(S.settings.onb ? { onb: 1 } : {}), ...(S.settings.sex ? { sex: S.settings.sex } : {}), ...i.settings, backup: iso() }); onb = null;
+    const i = imp; closeSheet(); if (i.plan) put('main', 'plan', i.plan); if (Object.keys(i.saved.plans).length) put('main', 'saved', { plans: { ...S.saved?.plans, ...i.saved.plans } }); if (Object.keys(i.products.list).length) put('main', 'products', { list: { ...S.products?.list, ...i.products.list } }); if (Object.keys(i.meals.list).length) put('main', 'meals', { list: { ...S.meals?.list, ...i.meals.list } }); if (Object.keys(i.notes.list).length) put('main', 'notes', { list: { ...S.notes?.list, ...i.notes.list } }); if ((Object.keys(i.shop.r).length || i.shop.own.length || i.shop.alt.length) && !Object.keys(shop().r).length && !shop().own.length) put('main', 'shop', i.shop); if (i.settings) put('main', 'settings', { ...(S.settings.name ? { name: S.settings.name } : {}), ...(S.settings.goals ? { goals: S.settings.goals } : {}), ...(S.settings.onb ? { onb: 1 } : {}), ...(S.settings.sex ? { sex: S.settings.sex } : {}), ...i.settings, backup: iso() }); onb = null;
     ['workouts', 'food', 'weights', 'body'].forEach(c => Object.entries(i[c]).forEach(([id, d]) => { S[c][id] = d; send({ op: 'set', path: pathOf(c, id), data: d }); })); sortWeek(); render(); toast('Backup eingelesen.'); crewBack(i.crew);
   }
 };
@@ -1576,6 +1660,7 @@ function parseBackup(txt) {
     products: { list: map(j.products?.list, (k, v) => /^\d{8,14}$/.test(k) && Array.isArray(v.per), v => ({ name: s(v.name), g: n(v.g), per: [0, 1, 2, 3].map(i => n(v.per[i])), ...(gutOk(v.q) ? { q: gutOk(v.q) } : {}) })) },
     settings, plan: plan(j.plan), saved: { plans: Object.fromEntries(Object.values(j.saved?.plans || {}).map(plan).filter(Boolean).map(p => [p.id, p])) },
     workouts: map(j.workouts, (k, v) => /^\d+$/.test(k) && D.test(v.date) && Array.isArray(v.ex), v => ({ date: v.date, start: n(v.start), min: n(v.min), name: s(v.name), color: col(v.color), dayId: s(v.dayId), ...(v.x === 0 || v.x === 1 ? { x: v.x } : {}), ...(kindOf(v.kind) ? { kind: v.kind, kcal: n(v.kcal), ...(v.home ? { home: 1 } : {}), ...(v.kind === 'sport' ? { sport: s(v.sport), eff: EFF[v.eff] ? +v.eff : 2 } : {}) } : {}), ex: v.ex.map(e => ({ n: s(e.n), ...(UN[e.u] && e.u ? { u: e.u } : {}), sets: (e.sets || []).map(x => ({ kg: n(x.kg), r: n(x.r) })) })) })),
+    shop: { r: map(j.shop?.r, k => REZBY[k], v => lim(v, [1, 12], 1)), ok: Object.fromEntries(Object.entries(j.shop?.ok || {}).filter(([k, v]) => k !== '__proto__' && typeof v === 'number' && v >= 0).slice(0, 300).map(([k, v]) => [s(k), n(v)])), own: (Array.isArray(j.shop?.own) ? j.shop.own : []).filter(o => o && /^\w+$/.test(o.id) && s(o.t).trim()).slice(0, 200).map(o => ({ id: o.id, t: s(o.t).slice(0, 80), ...(o.ok ? { ok: 1 } : {}) })), alt: (Array.isArray(j.shop?.alt) ? j.shop.alt : []).map(x => s(x).slice(0, 60)).filter(Boolean).slice(0, 30) },
     notes: { list: Object.fromEntries(Object.entries(j.notes?.list || {}).filter(([k, v]) => k && k !== '__proto__' && typeof v === 'string' && v.trim()).slice(0, 500).map(([k, v]) => [s(k), v.trim().slice(0, 80)])) },
     body: map(j.body, (k, v) => D.test(k) && Object.keys(MASS).some(m => n(v[m]) >= 10 && n(v[m]) <= 250), (v, k) => ({ date: k, ...Object.fromEntries(Object.keys(MASS).filter(m => n(v[m]) >= 10 && n(v[m]) <= 250).map(m => [m, n(v[m])])) })),
     weights: map(j.weights, (k, v) => D.test(k) && n(v.kg) > 0, (v, k) => ({ date: k, kg: n(v.kg) })),
@@ -1637,6 +1722,7 @@ const F = {
     if (scanned && v('g') && S.live) put('main', 'products', { list: { ...S.products?.list, [scanned]: { name: n, g: v('g'), per: foodBase || ['kcal', 'p', 'c', 'f'].map(k => v(k) / v('g') * 100), ...(scanQ ? { q: scanQ } : {}) } } });
     const id = fm.id, o = id && S.food[S.day]?.items[id];
     const k = id || uid(); putFood(S.day, k, { name: n, m: fm.m, g: v('g'), kcal: v('kcal'), p: v('p'), c: v('c'), f: v('f'), at: o ? o.at : Date.now() }); closeSheet(); showFood(k); toast(o ? 'Eintrag geändert.' : `${n} eingetragen: ${MEALS[fm.m][0]}.`); },
+  shop() { const f = $('#ek-t'), l = f.value.split(/,\s+|;|\n/).filter(t => t.trim()); if (!l.length) return; f.value = ''; ekDazuTun(l); },
   ownsport(f) { const n = $('#os').value.trim(); if (n) A.sport(n, f.dataset.m); },
   log() {
     if (!ready()) return; const min = Math.min(1440, Math.round(num(lg.min))), date = $('#lg-date').value; if (!min) return toast('Trag die Dauer in Minuten ein.'); if (!date || date > iso()) return toast('Das Datum passt nicht.');

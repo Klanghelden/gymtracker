@@ -3,6 +3,9 @@
 // Neues oben ergänzen: Version und höchstens drei kurze Punkte. Das Fenster erscheint höchstens alle drei Tage.
 // Punkt: Bild (Kennung eines Rezepts oder ein Symbol aus NEUBILD), Überschrift, ein Satz, [was sich beim Antippen öffnet]
 const NEUES = [
+  { v: 85, t: [
+    ['korb', 'Einkaufsliste', 'Zutaten aus deinen Rezepten, zusammengerechnet und zum Abhaken. Eigene Sachen kannst du dazuschreiben.', 'sheet', 'shop']
+  ] },
   { v: 80, t: [
     ['feuer', 'Anfeuern aufs Handy', 'Du siehst sofort, wer dich anfeuert, auch wenn die App zu ist. Schalte es in der Challenge ein.', 'crewneu']
   ] },
@@ -19,6 +22,7 @@ const NEUES = [
   ] }
 ];
 const NEUBILD = {
+  korb: ['#1f7a45', 'M3 4h2.500l2.200 11h10.300l2-8H6.300M9 19.500h.01M16.500 19.500h.01'],
   koerper: ['#6a3aa0', 'M7.5 3.500h9a4 4 0 0 1 4 4v9a4 4 0 0 1-4 4h-9a4 4 0 0 1-4-4v-9a4 4 0 0 1 4-4zM7.500 12.500a4.500 4.500 0 0 1 9 0zM12 12.500V10.500'],
   feuer: ['#d3142b', 'M12 3c.5 3.500 5.500 5.500 5.500 11a5.500 5.500 0 0 1-11 0c0-2 .9-3.500 2-4.500.2 1.500.9 2.300 1.700 2.500C9.800 9 10.300 5.500 12 3z'],
   scan: ['#1f4fa3', 'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8v8M11 8v8M13.5 8v8M16 8v8']
