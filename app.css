@@ -116,7 +116,7 @@ dialog{color:var(--ink);border:0;padding:0;max-width:none;max-height:none}
 
 /* Training */
 #gym{width:100%;height:100%;background:var(--bg);overflow:auto;overscroll-behavior:contain}
-.gh{position:sticky;top:0;z-index:1;background:var(--c);color:var(--on);padding:calc(8px + var(--top)) var(--pad) 14px}
+.gh{position:sticky;top:0;z-index:1;background:var(--c);color:var(--on);border-top:var(--top) solid #151515;padding:8px var(--pad) 14px}
 .gh .now{display:flex;align-items:end;justify-content:space-between;gap:10px;margin-top:14px}
 .gh .num{font-size:46px;white-space:nowrap}.gh h2{font-size:24px}
 .load-bar{height:78px;display:flex;align-items:center;position:relative;margin:10px calc(var(--pad)*-1) 0}
@@ -172,7 +172,7 @@ dialog{color:var(--ink);border:0;padding:0;max-width:none;max-height:none}
 .effs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}.effs button{background:var(--soft);border-radius:8px;font-weight:500;min-height:48px}.effs [aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .lgi .exi{width:132px;height:132px;margin:10px auto 0;border-radius:16px}
 .set.nokg{grid-template-columns:28px minmax(0,1fr) 56px}.nokg [data-g=kg]{display:none}.set.sh:has(+.nokg){grid-template-columns:28px 0 minmax(0,1fr) 56px}
-.hi{min-height:100%;display:flex;flex-direction:column;text-align:center;padding:calc(8px + var(--top)) var(--pad) calc(22px + var(--bot));background:var(--bg)}
+.hi{min-height:100%;display:flex;flex-direction:column;text-align:center;border-top:var(--top) solid #151515;padding:8px var(--pad) calc(22px + var(--bot));background:var(--bg)}
 .hs{font:700 30px/1 var(--head);margin-top:16px}.hp{flex:1 1 180px;min-height:130px;max-height:400px;display:grid;place-items:center;margin:14px 0}.hp .exi{width:auto;height:100%;max-width:100%;aspect-ratio:1;border-radius:20px}
 .hi h2{font-size:32px}.hi .ht{font-size:clamp(84px,17vh,132px);line-height:.95;margin-top:4px}.hbar{height:12px;border-radius:6px;background:color-mix(in srgb,currentColor,transparent 78%);overflow:hidden;margin-top:10px}.hbar b{display:block;height:100%;background:currentColor}
 .hn{margin-top:12px;min-height:1.5em}.hc{display:flex;justify-content:center;align-items:center;gap:22px;margin-top:14px}.hc button{width:60px;height:60px;border-radius:50%;padding:0;display:grid;place-items:center;background:color-mix(in srgb,currentColor,transparent 82%)}.hc .go{width:78px;height:78px;background:#161616;color:#fff}.hi:not(.work) .hc .go{background:var(--ink);color:var(--bg)}
@@ -397,3 +397,8 @@ i.mp,.mc-p .bar b{background:var(--mp)}i.mc,.mc-c .bar b{background:var(--mk)}i.
 .rzbt.rzbt{grid-template-columns:auto 1fr}#sheet .rzbt .btn.two{padding:0 18px}
 .ekz{font-size:14px;opacity:.7}.ekwer{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 2px;margin-top:8px;text-align:left;font-weight:500}.ekwer span{flex:1;min-width:0;overflow-wrap:anywhere}.ekwer svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.ekwer+*{margin-top:4px}
 .ekl span .ekv{display:block;margin-top:1px;font-size:14px;font-weight:400;color:var(--mut)}.ekl .ok span .ekv{text-decoration:none;display:inline-block;width:100%}.liw{margin-top:12px}.liw li{padding:13px 0;border-bottom:1px solid var(--line);font-size:18px;font-weight:600;overflow-wrap:anywhere}.liw small{color:var(--mut);font-weight:400;margin-left:4px}
+.wzh{display:block;width:100%;height:auto;margin:14px 0 10px;fill:none}.wzh path{stroke:var(--steel);stroke-width:8;stroke-linecap:round}.wzh .gr{stroke-width:12;stroke-linecap:butt}.wzh rect{fill:var(--soft);stroke:var(--steel);stroke-width:1.5}.wzh .v{fill:var(--p);stroke:none}
+.wzh .r{--p:#e0182f}.wzh .b{--p:#1f5fe0}.wzh .g{--p:#12994a}.wzh .y{--p:#ffb800}.wzh .w{--p:#a6e22e}
+.wzt{font-size:17px}.wzt .num{font-size:30px}.vmon{font-size:19px;margin:22px 0 4px}
+/* Oben bei Uhrzeit und WLAN immer dunkel, wie die Menüleiste. Neuere iPhones nehmen die Farbe von dem, was oben fest steht. */
+#oben{position:fixed;inset:0 0 auto;height:var(--top);background:#151515;z-index:2}@media(display-mode:standalone){#oben{height:max(var(--top),4px)}}

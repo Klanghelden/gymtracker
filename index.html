@@ -17,17 +17,20 @@
 <meta name="claude:search" content="A German gym and calorie tracker for the phone. Pick a training split, log sets, weights and reps with a rest timer and a barbell plate view, log food against calorie and protein goals, and follow body weight and strength over time. Bold colour fields in competition weight-plate colours. Also: Trainingstagebuch, workout log, Kalorienzähler, fitness app.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="app.css?v=99">
+<link rel="stylesheet" href="app.css?v=100">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png?v=99">
-<link rel="apple-touch-icon" href="icon-180.png?v=99">
+<link rel="icon" href="icon-192.png?v=100">
+<link rel="apple-touch-icon" href="icon-180.png?v=100">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#151515">
 <meta name="apple-mobile-web-app-title" content="Gym-Tracker">
 </head>
 <body>
+<div id="oben" aria-hidden="true"></div>
 <main id="view"><p class="load">Deine Daten werden geladen …</p></main>
 <nav id="tabs" aria-label="Bereiche">
-<button data-a="tab" data-v="heute"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>Heute</button>
+<button data-a="tab" data-v="heute"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>Übersicht</button>
 <button data-a="tab" data-v="plan"><svg viewBox="0 0 24 24"><path d="M2 12h20M6 6v12M18 6v12M3.5 9v6M20.500 9v6"/></svg>Plan</button>
 <button data-a="tab" data-v="essen"><svg viewBox="0 0 24 24"><path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-3 2-4 6-3 10h3"/></svg>Essen</button>
 <button data-a="tab" data-v="koerper"><svg viewBox="0 0 24 24"><rect x="3.500" y="3.500" width="17" height="17" rx="4"/><path d="M7.500 12.500a4.500 4.500 0 0 1 9 0zM12 12.500V10.500"/></svg>Körper</button>
@@ -35,11 +38,11 @@
 </nav>
 <dialog id="gym" tabindex="-1" aria-label="Laufendes Training"></dialog>
 <dialog id="sheet" tabindex="-1"></dialog>
-<script src="data.js?v=99"></script>
-<script src="recipes.js?v=99"></script>
-<script src="news.js?v=99"></script>
-<script src="exercises.js?v=99"></script>
-<script src="moves.js?v=99"></script>
-<script src="app.js?v=99"></script>
+<script src="data.js?v=100"></script>
+<script src="recipes.js?v=100"></script>
+<script src="news.js?v=100"></script>
+<script src="exercises.js?v=100"></script>
+<script src="moves.js?v=100"></script>
+<script src="app.js?v=100"></script>
 </body>
 </html>
