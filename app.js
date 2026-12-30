@@ -304,8 +304,8 @@ function ekDazuTun(neu) {
   const kl = new Set(l.map(t => t.toLowerCase())); ekSave({ own: [...s.own.filter(o => !kl.has(o.t.toLowerCase())), ...l.map(t => ({ id: uid(), t }))].slice(-200), alt: [...l, ...s.alt.filter(t => !kl.has(t.toLowerCase()))].slice(0, 30) }); ekZeig();
 }
 const ekZeig = () => { if (open?.name === 'shop' && $('#ekl')) $('#ekl').innerHTML = ekListe(); else if (sheet.open) redraw(); };
-const ekKarte = () => { const n = ekOffen(), l = ekAlle().length; return `<button class="ekk" data-a="sheet" data-v="shop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.500l2.200 11h10.300l2-8H6.300M9 19.500h.01M16.500 19.500h.01"/></svg><b>Einkaufsliste</b><span>${n ? `${n} offen` : l ? 'Alles im Korb' : ''}</span><svg class="pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>`; };
-const rCard = () => `<button class="rzk" data-a="ropen"><span class="rzp">${rPic(REZBY.hreis)}</span><span><b>Rezepte</b><small>${REZ.length} Ideen für jede Mahlzeit</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>`;
+const ekKnopf = () => { const n = ekOffen(); return `<button class="ekk" data-a="sheet" data-v="shop" aria-label="Einkaufsliste${n ? `, ${n} offen` : ''}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.500l2.200 11h10.300l2-8H6.300M9 19.500h.01M16.500 19.500h.01"/></svg><span>Einkaufsliste</span>${n ? `<b>${n}</b>` : ''}</button>`; };
+const rCard = () => `<button class="rzk" data-a="ropen"><span class="rzp">${rPic(REZBY.hreis)}</span><span><b>Rezepte</b><small>${REZ.length} Ideen zum Kochen</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>`;
 
 // ---------- Ansichten ----------
 const bar = (v, goal) => `<div class="bar ${goal && v > goal ? 'over' : ''}"><b style="width:${goal ? Math.min(100, v / goal * 100) : 0}%"></b></div>`;
@@ -513,13 +513,13 @@ ${S.plan.days.length ? '' : '<section class="sec"><p class="empty">Dein Plan ist
   essen() {
     const t = iso(), g = num(S.settings.kcal); if (!S.day || S.day > t) S.day = t;
     const l = items(S.day);
-    return `<div class="top"><h1>Essen</h1>${foodWeek()}</div>`
+    return `<div class="top"><div class="row"><h1>Essen</h1>${ekKnopf()}</div>${foodWeek()}</div>`
       + foodHead(S.day, '')
+      + `<section class="sec rzs">${rCard()}</section>`
       + `<section class="sec"><h2>${nice(S.day)}</h2>${Object.entries(MEALS).map(([k, [name]]) => {
         const e = l.filter(f => mealOf(f) === k), t = x => e.reduce((a, f) => a + (f[x] || 0), 0), z = Math.round(g * SHARE[k] / 10) * 10, kc = Math.round(t('kcal')), mhit = !isCap() && z && kc >= z * .9 && kc <= z * 1.05, frei = Math.min(z - kc, Math.round(g - sum(S.day, 'kcal')));
         return `<article class="meal"><div class="mh">${mealSvg(k)}<div><h3>${name}</h3><small>${e.length ? `${fmt(t('p'))} g Eiweiß` : 'Noch nichts eingetragen'}</small></div>${e.length ? `<span><b class="num">${fmt(t('kcal'))}</b> kcal</span>` : ''}<button class="plus" data-a="food" data-v="${k}" aria-label="${name}: Essen hinzufügen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>${z ? `<div class="kb2">${goalBar(kc, z, mhit, kc > z, isCap())}</div><p class="bl"><span>${mhit ? CHECK + 'Richtwert erreicht' : kc > z ? `${fmt(kc - z)} kcal über dem Richtwert` : frei > 0 ? `Noch ${fmt(frei)} kcal frei` : 'Tagesmaximum erreicht'}</span><span>Richtwert ${fmt(z)}</span></p>` : ''}${e.length ? `<ul>${e.map(f => `<li><button data-a="foodedit" data-v="${esc(f.id)}"><span>${esc(f.name)}<small>${[f.at && iso(new Date(f.at)) === S.day ? new Date(f.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : '', f.g ? fmt(f.g) + ' g' : ''].filter(Boolean).join(', ')}</small></span><span class="kz"><b class="num">${fmt(f.kcal)}</b> kcal</span></button><button class="ico" data-a="delfood" data-v="${esc(f.id)}" aria-label="${esc(f.name)} löschen">×</button></li>`).join('')}</ul>${favs().some(v => favKey(v.items) === favKey(e)) ? '' : `<button class="fvs" data-a="favnew" data-v="${k}">${STAR}Als Lieblingsmahlzeit speichern</button>`}` : favs(k).filter(v => v.m === k).slice(0, 4).map(v => `<button class="fvs add" data-a="fav" data-v="${v.id}" data-x="${k}">${STAR}<span>${esc(v.name)}</span><b class="num">${fmt(tot(v.items, 'kcal'))}</b><small>kcal</small></button>`).join('')}</article>`;
-      }).join('')}</section>`
-      + `<section class="sec"><h2>Kochen und einkaufen</h2><div class="rzu">${rCard()}${ekKarte()}</div></section>`;
+      }).join('')}</section>`;
   },
   verlauf() {
     const t = iso(), h = history(), wk = h.filter(x => x.date > shift(iso(), -7)), names = [...new Set(h.filter(x => !x.kind).flatMap(w => w.ex.map(e => e.n)))];
