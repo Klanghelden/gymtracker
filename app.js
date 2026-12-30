@@ -625,7 +625,7 @@ const V = {
         return `<li class="${s === t ? 'now' : ''}" aria-label="${WDL[i]}: ${esc(c ? c.name : 'Pause')}${c ? `, ${c.kind ? kName(c) : 'Krafttraining'}` : ''}${dn ? ', erledigt' : ''}"><i class="${c ? col(c.color) : 'off'} ${dn ? 'done' : ''}">${c ? kIcon(c) : ''}</i><span>${w}</span></li>`;
       }).join('')}</ul></section>`;
     }
-    return h + crewHome() + backupHint() + foodHead(t, `<button class="btn two wide" style="margin-top:18px" data-a="food">Essen eintragen</button>`) + weightRow();
+    return h + crewHome() + backupHint() + foodHead(t, `<button class="btn two wide" style="margin-top:18px" data-a="food">Essen eintragen</button>`);
   },
   plan() {
     if (!S.plan) return `<div class="top"><h1>Plan wählen</h1></div><section class="sec">${splitList()}</section>`;
@@ -710,10 +710,11 @@ const CHECK = '<svg class="chk" viewBox="0 0 24 24" aria-label="erreicht" role="
 const kcalHit = (k, g) => !isCap() && g > 0 && k >= g * .95 && k <= g * 1.02;
 const macHit = (key, v, goal) => key === 'p' && goal > 0 && Math.round(v) >= goal;
 const goalBar = (v, goal, hit, over, cap) => `<div class="bar ${hit ? 'hit' : over ? 'over' : cap ? 'hit' : ''}"><b style="width:${Math.min(100, v / goal * 100)}%"></b></div>`;
+// Mit extra (Startseite) nur das Nötigste: Kalorien, Balken, Knopf
 function foodHead(s, extra) {
   const g = num(S.settings.kcal), k = sum(s, 'kcal'), mg = macGoals(), hit = kcalHit(k, g);
-  return `<section class="sec"><div class="row"><h2>${hit ? 'Kalorienziel erreicht' : g ? (k > g ? 'Über dem Maximum' : 'Noch übrig') : 'Kalorien'}</h2><button class="link" data-a="sheet" data-v="goals">${g ? 'Ziele einstellen' : 'Ziele festlegen'}</button></div><p><span class="num big">${fmt(g && !hit ? Math.abs(g - k) : k)}</span> kcal${hit ? CHECK : ''}</p>${g ? `<div class="kb1">${goalBar(k, g, hit, k > g, isCap())}</div><p class="bl"><span>${fmt(k)} von ${isCap() ? 'höchstens ' : ''}${fmt(g)} kcal</span><b>${Math.round(k / g * 100)} %</b></p>` : `<form class="kmax" data-f="kmax"><label for="k-max">Wie viele Kalorien willst du am Tag höchstens essen?</label><div><input id="k-max" inputmode="decimal" autocomplete="off" placeholder="zum Beispiel 2300"><button class="btn">Speichern</button></div><small>Danach siehst du hier und bei jeder Mahlzeit deinen Fortschrittsbalken.</small></form>`}
-<div class="mac">${MK.map(key => [MAC[key][0], key, mg[key]]).map(([n, key, goal]) => `<div class="mc-${key}"><small>${n}${macHit(key, sum(s, key), goal) ? CHECK : ''}</small><div><span class="num">${fmt(sum(s, key))}</span> <small>${goal ? 'von ' + fmt(goal) : ''} g</small></div>${goal ? goalBar(sum(s, key), goal, macHit(key, sum(s, key), goal)) : ''}</div>`).join('')}</div>${extra}</section>`;
+  return `<section class="sec"><div class="row"><h2>${hit ? 'Kalorienziel erreicht' : g ? (k > g ? 'Über dem Maximum' : 'Noch übrig') : 'Kalorien'}</h2>${extra ? '' : `<button class="link" data-a="sheet" data-v="goals">${g ? 'Ziele einstellen' : 'Ziele festlegen'}</button>`}</div><p><span class="num big">${fmt(g && !hit ? Math.abs(g - k) : k)}</span> kcal${hit ? CHECK : ''}</p>${g ? `<div class="kb1">${goalBar(k, g, hit, k > g, isCap())}</div>${extra ? '' : `<p class="bl"><span>${fmt(k)} von ${isCap() ? 'höchstens ' : ''}${fmt(g)} kcal</span><b>${Math.round(k / g * 100)} %</b></p>`}` : `<form class="kmax" data-f="kmax"><label for="k-max">Wie viele Kalorien willst du am Tag höchstens essen?</label><div><input id="k-max" inputmode="decimal" autocomplete="off" placeholder="zum Beispiel 2300"><button class="btn">Speichern</button></div><small>Danach siehst du hier und bei jeder Mahlzeit deinen Fortschrittsbalken.</small></form>`}
+${extra || `<div class="mac">${MK.map(key => [MAC[key][0], key, mg[key]]).map(([n, key, goal]) => `<div class="mc-${key}"><small>${n}${macHit(key, sum(s, key), goal) ? CHECK : ''}</small><div><span class="num">${fmt(sum(s, key))}</span> <small>${goal ? 'von ' + fmt(goal) : ''} g</small></div>${goal ? goalBar(sum(s, key), goal, macHit(key, sum(s, key), goal)) : ''}</div>`).join('')}</div>`}</section>`;
 }
 // Alle 14 Tage ans Backup erinnern. Ohne Backup zählt der erste Eintrag.
 function backupDays() {
@@ -723,10 +724,6 @@ function backupDays() {
 function backupHint() {
   const n = backupDays(); if (!S.local || act || n < 14 || S.settings.bkLater > iso()) return '';
   return `<section class="sec"><div class="bk"><h3>Zeit für ein Backup</h3><p>${S.settings.backup ? `Dein letztes Backup ist ${n} Tage her.` : 'Du hast noch kein Backup.'} Deine Daten liegen nur auf diesem Gerät.</p><div class="g2"><button class="btn" data-a="export">Jetzt sichern</button><button class="btn two" data-a="bkLater">In 3 Tagen</button></div></div></section>`;
-}
-function weightRow() {
-  const w = weights(), l = w.at(-1), g = num(S.settings.goal);
-  return `<section class="sec"><div class="row"><div><h2>Gewicht</h2>${l ? `<p><span class="num big">${fmt(l.kg, 1)}</span> kg</p><small>${nice(l.date)}${g && l.kg > g ? `, noch ${fmt(l.kg - g, 1)} kg bis zum Ziel` : g ? ', Ziel erreicht' : ''}</small>` : '<small>Noch kein Eintrag</small>'}</div><button class="btn two" data-a="sheet" data-v="weight">Eintragen</button></div></section>`;
 }
 function recents(meal) {
   const m = {};
