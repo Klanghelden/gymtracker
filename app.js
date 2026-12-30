@@ -274,19 +274,40 @@ function ekMenge(n, g, f) {
   if (/aus der Dose$/.test(n)) { const d = Math.ceil(g / 250 - .1) || 1; return [`${d} ${d > 1 ? 'Dosen' : 'Dose'}`, ekGr(g, f)]; }
   return [ekGr(g, f), EKS[n] ? `etwa ${Math.max(1, Math.ceil(g / EKS[n] - .15))} Stück` : ''];
 }
+// Mengen bei eigenen Einträgen: „400 ml Milch“, „Milch 400 ml“, „3 Äpfel“ oder „zwei Packungen Nudeln“
+const EKE = { g: ['g', 'g'], kg: ['kg', 'kg'], ml: ['ml', 'ml'], l: ['l', 'l'], st: ['Stück', 'Stück'], pk: ['Packung', 'Packungen'], fl: ['Flasche', 'Flaschen'], do: ['Dose', 'Dosen'], sb: ['Scheibe', 'Scheiben'] };
+const EKN = [['g', 'Gramm'], ['kg', 'Kilo'], ['st', 'Stück'], ['ml', 'Milliliter'], ['l', 'Liter'], ['pk', 'Packung']];
+const EKZ = { ein: 1, eine: 1, einen: 1, zwei: 2, drei: 3, vier: 4, 'fünf': 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, 'zwölf': 12, halbes: .5, halbe: .5, halber: .5, '½': .5 };
+const EKT = [['kg', /^(kg|kilo|kilogramm)$/], ['g', /^(g|gr|gramm)$/], ['ml', /^(ml|milliliter)$/], ['l', /^(l|liter)$/], ['st', /^(st|stk|stück|x|mal)$/], ['pk', /^(pck|pkg|pack|packung|packungen|päckchen|paket|pakete)$/], ['fl', /^(flasche|flaschen)$/], ['do', /^(dose|dosen)$/], ['sb', /^(scheibe|scheiben)$/]];
+const ekQ = (q, u) => q ? `${fmt(q, 2)} ${EKE[u][q > 1 ? 1 : 0]}` : '';
+const ekZahl = w => /^\d{1,5}([.,]\d{1,2})?$/.test(w) ? num(w) : EKZ[w.toLowerCase()] || 0, ekEin = w => EKT.find(([, x]) => x.test(w.toLowerCase().replace(/\.$/, '')))?.[0];
+function ekLies(t) {
+  const w = t.trim().replace(/^(\d{1,3})\.(\d{3})(?!\d)/, '$1$2').replace(/^(\d[\d.,]*)(?=(kg|gr?|gramm|ml|l|liter|x|stk?|stück)\.?\s)/i, '$1 ').replace(/(\s\d[\d.,]*)(?=[a-zäöü]+\.?$)/i, '$1 ').split(/\s+/); if (/^(ein|eine|einen)$/i.test(w[0]) && EKZ[w[1]?.toLowerCase()] === .5) w.shift();
+  const n = w.length, a = ekZahl(w[0]), e = w[1] && ekEin(w[1]);
+  if (a && e) return { t: w.slice(2).join(' '), q: a, u: e };
+  if (a && n > 1 && !/^(%|prozent)/i.test(w[1]) && !/^(ein|eine|einen)$/i.test(w[0])) return { t: w.slice(1).join(' '), q: a, u: 'st' };
+  if (n > 2 && ekZahl(w[n - 2]) && ekEin(w[n - 1])) return { t: w.slice(0, -2).join(' ').replace(/,$/, ''), q: ekZahl(w[n - 2]), u: ekEin(w[n - 1]) };
+  return { t: w.join(' ') };
+}
+// Welche Einheit am wahrscheinlichsten passt, wenn man die Menge antippt
+const ekRat = t => { const b = ekBereich(t); return /milch|sahne|öl$/i.test(t) ? 'ml' : b === 'g' ? 'l' : /^(o|b|t)$/.test(b) || /^ei(er)?$/i.test(t) ? 'st' : /^(h|s)$/.test(b) ? 'pk' : 'g'; };
+let mg = { id: '', v: '', u: 'g', neu: true };
+// Tastenfeld für die Menge, geht direkt unter der Zeile auf. Jede Ziffer gilt sofort.
+const ekFeld = () => `<div class="ekp"><div class="effs" role="group" aria-label="Einheit">${(EKN.some(([k]) => k === mg.u) ? EKN : [...EKN, [mg.u, EKE[mg.u][0]]]).map(([k, t]) => `<button type="button" data-a="mgein" data-v="${k}" aria-pressed="${mg.u === k}">${t}</button>`).join('')}</div><div class="keys" role="group" aria-label="Tastenfeld">${['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', 'del'].map(k => `<button type="button" data-a="mgkey" data-v="${k}" ${k === 'del' ? DEL : k === ',' ? 'aria-label="Komma">,' : '>' + k}</button>`).join('')}<button type="button" class="nkw" data-a="mgzu">Fertig</button></div></div>`;
+const mgSave = () => { const q = num(mg.v); ekSave({ own: shop().own.map(o => { if (o.id !== mg.id) return o; const { q: _, u, ...x } = o; return q ? { ...x, q, u: mg.u } : x; }) }); ekZeig(); };
 // Alle Zutaten der gewählten Rezepte zusammengerechnet, dazu die eigenen Sachen
 function ekAlle() {
   const s = shop(), m = {}, l = [];
   Object.entries(s.r).forEach(([id, p]) => { const x = REZBY[id]; if (x) x.z.forEach(z => { const [n, k] = EKK[z.n] || [z.n, 1]; (m[n] ||= { g: 0, f: z.f }).g += z.g * k * p; }); });
   Object.keys(s.r).forEach(id => REZBY[id]?.dazu && ekDazu(REZBY[id].dazu).forEach(n => m[n] ||= { g: 0, f: '' }));
   Object.entries(m).forEach(([n, x]) => { const da = s.ok[n], ok = da !== undefined && da >= x.g - .5, rest = !ok && da ? x.g - da : x.g; l.push({ k: 'r:' + n, n: n === 'Ei' ? 'Eier' : n, ok, m: x.g ? ekMenge(n, rest, x.f) : ['', ''], b: EKD.test(n) || !x.g && !EKF.test(n) ? 'z' : ekBereich(n) }); });
-  s.own.forEach(o => l.push({ k: 'o:' + o.id, n: o.t, ok: !!o.ok, m: ['', ''], b: ekBereich(o.t), own: 1 }));
+  s.own.forEach(o => l.push({ k: 'o:' + o.id, n: o.t, ok: !!o.ok, m: [ekQ(o.q, o.u), ''], b: ekBereich(o.t), own: 1 }));
   return l.sort((a, b) => a.n.localeCompare(b.n, 'de'));
 }
 const ekOffen = () => ekAlle().filter(x => !x.ok && x.b !== 'z').length;
 const ekSave = x => put('main', 'shop', { ...shop(), ...x });
 const ekPort = p => `${p} ${p === 1 ? 'Portion' : 'Portionen'}`;
-const ekZeile = x => `<li class="${x.ok ? 'ok' : ''}"><button data-a="shopok" data-v="${esc(x.k)}" aria-pressed="${x.ok}"><i>${HAKEN}</i><span>${esc(x.n)}</span>${x.m[0] ? `<b>${x.m[0]}${x.m[1] ? `<small>${x.m[1]}</small>` : ''}</b>` : ''}</button>${x.own ? `<button class="ico" data-a="shopweg" data-v="${esc(x.k.slice(2))}" aria-label="${esc(x.n)} löschen">×</button>` : ''}</li>`;
+const ekZeile = x => { const an = x.own && !x.ok && mg.id === x.k.slice(2), t = an ? `${mg.v || '0'} ${EKE[mg.u][num(mg.v) > 1 ? 1 : 0]}` : x.m[0]; return `<li class="${x.ok ? 'ok' : an ? 'an' : ''}"><button data-a="shopok" data-v="${esc(x.k)}" aria-pressed="${x.ok}"><i>${HAKEN}</i><span>${esc(x.n)}</span>${x.m[0] && (!x.own || x.ok) ? `<b>${x.m[0]}${x.m[1] ? `<small>${x.m[1]}</small>` : ''}</b>` : ''}</button>${x.own ? `${x.ok ? '' : `<button class="ekmb ${t ? 'da' : ''}" data-a="shopmenge" data-v="${esc(x.k.slice(2))}" aria-expanded="${!!an}" aria-label="Menge für ${esc(x.n)}${t ? ': ' + t : ''}">${t || 'Menge'}</button>`}<button class="ico" data-a="shopweg" data-v="${esc(x.k.slice(2))}" aria-label="${esc(x.n)} löschen">×</button>` : ''}${an ? ekFeld() : ''}</li>`; };
 function ekListe() {
   const s = shop(), l = ekAlle(), da = l.filter(x => x.ok), of = l.filter(x => !x.ok), ids = Object.keys(s.r).filter(id => REZBY[id]), hat = new Set(s.own.map(o => o.t.toLowerCase())), alt = s.alt.filter(t => !hat.has(t.toLowerCase())).slice(0, 6);
   const gr = (t, x, c = '') => x.length ? `<h3 class="ekh">${t}</h3>${c}<ul class="ekl">${x.map(ekZeile).join('')}</ul>` : '';
@@ -300,8 +321,12 @@ function ekListe() {
 // Nimmt man ein Rezept weg, verschwinden auch die Haken der Zutaten, die nur dort vorkamen
 const ekRez = r => { const n = new Set(Object.keys(r).flatMap(id => REZBY[id] ? [...REZBY[id].z.map(z => (EKK[z.n] || [z.n])[0]), ...ekDazu(REZBY[id].dazu || '')] : [])); ekSave({ r, ok: Object.fromEntries(Object.entries(shop().ok).filter(([k]) => n.has(k))) }); };
 function ekDazuTun(neu) {
-  if (!ready()) return; const s = shop(), da = new Set(s.own.filter(o => !o.ok).map(o => o.t.toLowerCase())), l = neu.map(t => t.trim().replace(/^./, c => c.toUpperCase()).slice(0, 60)).filter(t => t && !da.has(t.toLowerCase()) && da.add(t.toLowerCase())); if (!l.length) return toast('Das steht schon auf der Liste.');
-  const kl = new Set(l.map(t => t.toLowerCase())); ekSave({ own: [...s.own.filter(o => !kl.has(o.t.toLowerCase())), ...l.map(t => ({ id: uid(), t }))].slice(-200), alt: [...l, ...s.alt.filter(t => !kl.has(t.toLowerCase()))].slice(0, 30) }); ekZeig();
+  if (!ready()) return; mg.id = ''; const l = [], gleich = (a, b) => a.t.toLowerCase() === b.t.toLowerCase();
+  neu.map(ekLies).forEach(x => { x.t = x.t.trim().replace(/^./, c => c.toUpperCase()).slice(0, 60); if (!x.t) { if (x.q && l.length && !l.at(-1).q) Object.assign(l.at(-1), { q: x.q, u: x.u }); return; } const da = l.findIndex(o => gleich(o, x)); if (da < 0) l.push(x); else if (x.q) l[da] = x; });
+  const s = shop(), offen = x => s.own.find(o => !o.ok && gleich(o, x)); if (!l.length) return toast('Schreib noch dazu, was du brauchst.');
+  if (l.every(x => { const o = offen(x); return o && (!x.q || o.q === x.q && o.u === x.u); })) return toast('Das steht schon auf der Liste.');
+  const own = s.own.filter(o => !(o.ok && l.some(x => gleich(o, x)))).map(o => { const x = l.find(x => gleich(o, x)); return x?.q ? { ...o, q: x.q, u: x.u } : o; });
+  ekSave({ own: [...own, ...l.filter(x => !offen(x)).map(x => ({ id: uid(), ...x }))].slice(-200), alt: [...l.map(x => x.t), ...s.alt.filter(t => !l.some(x => gleich(x, { t })))].slice(0, 30) }); ekZeig();
 }
 const ekZeig = () => { if (open?.name === 'shop' && $('#ekl')) $('#ekl').innerHTML = ekListe(); else if (sheet.open) redraw(); };
 const ekKnopf = () => { const n = ekOffen(); return `<button class="ekk" data-a="sheet" data-v="shop" aria-label="Einkaufsliste${n ? `, ${n} offen` : ''}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.500l2.200 11h10.300l2-8H6.300M9 19.500h.01M16.500 19.500h.01"/></svg><span>Einkaufsliste</span>${n ? `<b>${n}</b>` : ''}</button>`; };
@@ -1024,7 +1049,7 @@ const SH = {
   ...CREW_SH,
   rez: () => `<div class="ptop rzkopf"><div class="row"><h2>Rezepte</h2><input id="rq" type="search" value="${esc(rz.q)}" placeholder="Suchen" autocomplete="off" autocorrect="off" enterkeyhint="search" aria-label="Rezept oder Zutat suchen"><button class="ico" data-a="close" aria-label="Schließen">×</button></div><div class="meals" role="group" aria-label="Mahlzeit">${Object.entries(MEALS).map(([k, [n]]) => `<button type="button" data-a="rmeal" data-v="${k}" aria-pressed="${rz.m === k}">${mealSvg(k)}${n}</button>`).join('')}</div><div class="pf rzf" role="group" aria-label="Filter">${[['me', 'Gemerkt'], ...Object.entries(RFILTER).map(([k, [n]]) => [k, n])].map(([k, n]) => `<button data-a="rfil" data-v="${k}" aria-pressed="${rz.f.includes(k)}">${k === 'me' ? STAR : ''}${n}</button>`).join('')}</div></div><div id="rgrid">${rGrid()}</div>`,
   neu: ab => `${head('Neu in der App')}<div class="nwl">${(ab === undefined ? NEUES.flatMap(n => n.t).slice(0, 12) : neuSeit(+ab || 0)).map(([b, t, s, a, v]) => { const k = a ? 'button' : 'div', i = NEUBILD[b]; return `<${k}${a ? ` data-a="${a}" data-v="${v || ''}"` : ''}><span class="nwb" style="background:${i ? i[0] : REZBY[b].hg}">${i ? `<svg class="nws" viewBox="0 0 24 24" aria-hidden="true"><path d="${i[1]}"/></svg>` : rPic(REZBY[b])}</span><span><b>${esc(t)}</b><small>${esc(s)}</small></span>${a ? '<svg class="nwp" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>' : ''}</${k}>`; }).join('')}</div><button class="btn wide" data-a="close">Alles klar</button>`,
-  shop: () => head('Einkaufsliste') + `<form data-f="shop" class="ekf"><input id="ek-t" maxlength="200" placeholder="Zum Beispiel: Milch" autocomplete="off" enterkeyhint="done" aria-label="Etwas auf die Liste schreiben"><button class="btn" aria-label="Hinzufügen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></form><div id="ekl">${ekListe()}</div>`,
+  shop: () => (mg.id = '', head('Einkaufsliste')) + `<form data-f="shop" class="ekf"><input id="ek-t" maxlength="200" placeholder="Zum Beispiel: 400 ml Milch" autocomplete="off" enterkeyhint="done" aria-label="Etwas auf die Liste schreiben"><button class="btn" aria-label="Hinzufügen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></form><div id="ekl">${ekListe()}</div>`,
   shoprez: () => { const s = shop(), me = rMerk().reverse(), ids = [...new Set([...Object.keys(s.r).filter(id => REZBY[id]), ...me])];
     return head('Was willst du kochen?') + (ids.length ? `<p class="mut">Tippe auf ein Rezept, dann kommen die Zutaten auf die Liste.</p><ul class="ekr">${ids.map(id => { const x = REZBY[id], p = s.r[id]; return `<li><button data-a="shoptipp" data-v="${id}" aria-pressed="${!!p}"><i>${HAKEN}</i><span class="rzp" style="background:${x.hg}">${rPic(x)}</span><span>${esc(x.n)}</span></button>${p ? `<div class="stp" role="group" aria-label="Portionen für ${esc(x.n)}"><button data-a="shopport" data-v="${id}" data-x="-1" aria-label="Eine Portion weniger" ${p < 2 ? 'disabled' : ''}>−</button><b>${p}<small>${p === 1 ? 'Portion' : 'Portionen'}</small></b><button data-a="shopport" data-v="${id}" data-x="1" aria-label="Eine Portion mehr" ${p > 11 ? 'disabled' : ''}>+</button></div>` : ''}</li>`; }).join('')}</ul>` : '<p class="empty">Hier stehen deine gemerkten Rezepte. Tippe in einem Rezept auf den Stern, um es zu merken.</p>')
       + `<div class="pbot hbt"><button class="btn two" data-a="ropen">Alle Rezepte</button><button class="btn" data-a="sheet" data-v="shop">Zur Liste</button></div>`; },
@@ -1603,15 +1628,26 @@ const A = {
   rmerk(id) { if (!ready()) return; const l = rMerk(), an = !l.includes(id); put('main', 'settings', { ...S.settings, rez: an ? [...l, id] : l.filter(x => x !== id) }); redraw(); toast(an ? 'Gemerkt. Du findest es in den Rezepten unter „Gemerkt“.' : 'Nicht mehr gemerkt.'); },
   shopok(k) {
     if (!ready()) return; const s = shop(), x = ekAlle().find(x => x.k === k), n = k.slice(2); if (!x) return;
+    if (x.own && mg.id === n) mg.id = '';
     if (x.own) ekSave({ own: s.own.map(o => o.id === n ? { ...o, ok: o.ok ? 0 : 1 } : o) });
     else { const ok = { ...s.ok }; if (x.ok) delete ok[n]; else ok[n] = Object.entries(s.r).reduce((a, [id, p]) => a + (REZBY[id]?.z || []).reduce((b, z) => { const [m, f] = EKK[z.n] || [z.n, 1]; return m === n ? b + z.g * f * p : b; }, 0), 0); ekSave({ ok }); }
     ekZeig();
   },
   shopweg(id) { const alt = S.shop, o = shop().own.find(o => o.id === id); if (!o) return; ekSave({ own: shop().own.filter(x => x.id !== id) }); ekZeig(); toast(`${o.t} gelöscht.`, 'Rückgängig', () => { put('main', 'shop', alt); ekZeig(); }); },
   shopalt(t) { ekDazuTun([t]); },
+  shopmenge(id) {
+    if (!ready()) return; const o = shop().own.find(o => o.id === id); if (!o) return; if (mg.id === id) return A.mgzu();
+    mg = { id, v: inp(o.q), u: o.u || ekRat(o.t), neu: true }; ekZeig();
+    const f = $('.ekp', sheet)?.getBoundingClientRect(), b = sheet.getBoundingClientRect().bottom - 14; if (f?.bottom > b) sheet.scrollTop += f.bottom - b;
+  },
+  mgein(k) { mg.u = k; mgSave(); }, mgzu() { mg.id = ''; ekZeig(); },
+  mgkey(k) {
+    let v = mg.v; if (k === 'del') v = v.slice(0, -1); else if (k === ',') v = v.includes(',') ? mg.neu ? '0,' : v : (v || '0') + ','; else { v = mg.neu || v === '0' ? k : v + k; if (!/^\d{1,5}(,\d{0,2})?$/.test(v)) return; }
+    mg.v = v; mg.neu = false; mgSave();
+  },
   // Was im Korb liegt, verschwindet. Was fehlte, bleibt als eigener Eintrag stehen.
   shopfertig() {
-    const alt = S.shop, l = ekAlle(), rest = l.filter(x => !x.ok && x.b !== 'z').map(x => x.own ? shop().own.find(o => 'o:' + o.id === x.k) : { id: uid(), t: x.n + (x.m[0] ? ', ' + x.m[0] : '') });
+    const alt = S.shop, l = ekAlle(), rest = l.filter(x => !x.ok && x.b !== 'z').map(x => x.own ? shop().own.find(o => 'o:' + o.id === x.k) : { id: uid(), ...(x.m[0] ? ekLies(x.m[0] + ' ' + x.n) : { t: x.n }) });
     put('main', 'shop', { ...shop(), r: {}, ok: {}, own: rest }); ekZeig(); sheet.scrollTop = 0; toast(rest.length ? 'Erledigt. Was noch fehlt, bleibt auf der Liste.' : 'Einkauf erledigt!', 'Rückgängig', () => { put('main', 'shop', alt); ekZeig(); });
   },
   shopleer() { const alt = S.shop; put('main', 'shop', { ...shop(), r: {}, ok: {}, own: [] }); ekZeig(); sheet.scrollTop = 0; toast('Liste geleert.', 'Rückgängig', () => { put('main', 'shop', alt); ekZeig(); }); },
@@ -1668,7 +1704,7 @@ function parseBackup(txt) {
     products: { list: map(j.products?.list, (k, v) => /^\d{8,14}$/.test(k) && Array.isArray(v.per), v => ({ name: s(v.name), g: n(v.g), per: [0, 1, 2, 3].map(i => n(v.per[i])), ...(gutOk(v.q) ? { q: gutOk(v.q) } : {}) })) },
     settings, plan: plan(j.plan), saved: { plans: Object.fromEntries(Object.values(j.saved?.plans || {}).map(plan).filter(Boolean).map(p => [p.id, p])) },
     workouts: map(j.workouts, (k, v) => /^\d+$/.test(k) && D.test(v.date) && Array.isArray(v.ex), v => ({ date: v.date, start: n(v.start), min: n(v.min), name: s(v.name), color: col(v.color), dayId: s(v.dayId), ...(v.x === 0 || v.x === 1 ? { x: v.x } : {}), ...(kindOf(v.kind) ? { kind: v.kind, kcal: n(v.kcal), ...(v.home ? { home: 1 } : {}), ...(v.kind === 'sport' ? { sport: s(v.sport), eff: EFF[v.eff] ? +v.eff : 2 } : {}) } : {}), ex: v.ex.map(e => ({ n: s(e.n), ...(UN[e.u] && e.u ? { u: e.u } : {}), sets: (e.sets || []).map(x => ({ kg: n(x.kg), r: n(x.r) })) })) })),
-    shop: { r: map(j.shop?.r, k => REZBY[k], v => lim(v, [1, 12], 1)), ok: Object.fromEntries(Object.entries(j.shop?.ok || {}).filter(([k, v]) => k !== '__proto__' && typeof v === 'number' && v >= 0).slice(0, 300).map(([k, v]) => [s(k), n(v)])), own: (Array.isArray(j.shop?.own) ? j.shop.own : []).filter(o => o && /^\w+$/.test(o.id) && s(o.t).trim()).slice(0, 200).map(o => ({ id: o.id, t: s(o.t).slice(0, 80), ...(o.ok ? { ok: 1 } : {}) })), alt: (Array.isArray(j.shop?.alt) ? j.shop.alt : []).map(x => s(x).slice(0, 60)).filter(Boolean).slice(0, 30) },
+    shop: { r: map(j.shop?.r, k => REZBY[k], v => lim(v, [1, 12], 1)), ok: Object.fromEntries(Object.entries(j.shop?.ok || {}).filter(([k, v]) => k !== '__proto__' && typeof v === 'number' && v >= 0).slice(0, 300).map(([k, v]) => [s(k), n(v)])), own: (Array.isArray(j.shop?.own) ? j.shop.own : []).filter(o => o && /^\w+$/.test(o.id) && s(o.t).trim()).slice(0, 200).map(o => ({ id: o.id, t: s(o.t).slice(0, 80), ...(n(o.q) > 0 && EKE[o.u] ? { q: Math.min(99999, n(o.q)), u: o.u } : {}), ...(o.ok ? { ok: 1 } : {}) })), alt: (Array.isArray(j.shop?.alt) ? j.shop.alt : []).map(x => s(x).slice(0, 60)).filter(Boolean).slice(0, 30) },
     notes: { list: Object.fromEntries(Object.entries(j.notes?.list || {}).filter(([k, v]) => k && k !== '__proto__' && typeof v === 'string' && v.trim()).slice(0, 500).map(([k, v]) => [s(k), v.trim().slice(0, 80)])) },
     body: map(j.body, (k, v) => D.test(k) && Object.keys(MASS).some(m => n(v[m]) >= 10 && n(v[m]) <= 250), (v, k) => ({ date: k, ...Object.fromEntries(Object.keys(MASS).filter(m => n(v[m]) >= 10 && n(v[m]) <= 250).map(m => [m, n(v[m])])) })),
     weights: map(j.weights, (k, v) => D.test(k) && n(v.kg) > 0, (v, k) => ({ date: k, kg: n(v.kg) })),
@@ -1773,6 +1809,7 @@ document.addEventListener('click', e => { if (e.target.id === 'w-date') try { e.
 document.addEventListener('keydown', e => {
   if (e.target.id === 'rq' && e.key === 'Enter') { e.preventDefault(); e.target.blur(); return; }
   if (np && !sheet.open && e.target.dataset.g && !e.metaKey && !e.ctrlKey) { const k = e.key === 'Backspace' ? 'del' : e.key === '.' ? ',' : e.key; if (/^(\d|,|del)$/.test(k)) { e.preventDefault(); npKey(k); } else if (e.key === 'Enter') { e.preventDefault(); npGo(); } return; }
+  if (open?.name === 'shop' && sheet.open && mg.id && e.target.id !== 'ek-t' && !e.metaKey && !e.ctrlKey) { const k = e.key === 'Backspace' ? 'del' : e.key === '.' ? ',' : e.key; if (/^(\d|,|del)$/.test(k)) { e.preventDefault(); A.mgkey(k); } return; }
   if (open?.name === 'mass' && sheet.open && !e.metaKey && !e.ctrlKey && e.target.id !== 'm-date') { const k = e.key === 'Backspace' ? 'del' : e.key === '.' ? ',' : e.key; if (/^(\d|,|del)$/.test(k)) { e.preventDefault(); mKey(k); } return; }
   if (open?.name !== 'weight' || !sheet.open || e.metaKey || e.ctrlKey || e.target.id === 'w-date') return;
   const k = e.key === 'Backspace' ? 'del' : e.key === '.' ? ',' : e.key; if (/^(\d|,|del)$/.test(k)) { e.preventDefault(); A.key(k); } else if (e.key === 'Enter' && wgOk() && e.target.id !== 'wgb' && e.target.dataset.a !== 'close') { e.preventDefault(); $('#sheet form').requestSubmit(); }
