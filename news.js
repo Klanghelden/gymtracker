@@ -3,6 +3,9 @@
 // Neues oben ergänzen: Version und höchstens drei kurze Punkte. Das Fenster erscheint höchstens alle drei Tage.
 // Punkt: Bild (Kennung eines Rezepts oder ein Symbol aus NEUBILD), Überschrift, ein Satz, [was sich beim Antippen öffnet]
 const NEUES = [
+  { v: 79, t: [
+    ['koerper', 'Neuer Bereich: Körper', 'Dein Gewicht und deine Körpermaße haben jetzt unten einen eigenen Reiter.']
+  ] },
   { v: 72, t: [
     ['feuer', 'Anfeuern kommt sofort an', 'Feuert dich jemand in der Challenge an, siehst du es nach wenigen Sekunden.', 'crewneu']
   ] },
@@ -13,6 +16,7 @@ const NEUES = [
   ] }
 ];
 const NEUBILD = {
+  koerper: ['#6a3aa0', 'M7.5 3.500h9a4 4 0 0 1 4 4v9a4 4 0 0 1-4 4h-9a4 4 0 0 1-4-4v-9a4 4 0 0 1 4-4zM7.500 12.500a4.500 4.500 0 0 1 9 0zM12 12.500V10.500'],
   feuer: ['#d3142b', 'M12 3c.5 3.500 5.500 5.500 5.500 11a5.500 5.500 0 0 1-11 0c0-2 .9-3.500 2-4.500.2 1.500.9 2.300 1.700 2.500C9.800 9 10.300 5.500 12 3z'],
   scan: ['#1f4fa3', 'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8v8M11 8v8M13.5 8v8M16 8v8']
 };
