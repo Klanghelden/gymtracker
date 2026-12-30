@@ -105,9 +105,10 @@ function askSex() {
 // Nach einem Update einmal kurz zeigen, was neu ist: nur Wichtiges, höchstens alle drei Tage und dann gesammelt. Wer die App gerade erst einrichtet, sieht nichts davon.
 const NEU = 'gymlog-neu';
 const neuGesehen = () => { try { localStorage.setItem(NEU, NEUES[0].v); } catch {} };
-const neuSeit = ab => NEUES.filter(n => n.v > ab).flatMap(n => n.t).slice(0, 3);
+const neuSeit = ab => NEUES.filter(n => n.v > ab && !(n.v === 80 && crew.code && (crew.pfr || crew.push))).flatMap(n => n.t).slice(0, 3);
 function zeigNeues(n = 0) {
   if (!S.settings.onb) return neuGesehen();
+  if (pushFrage()) return setTimeout(() => { if ($('.jub') || document.hidden) return n < 5 && zeigNeues(n + 1); if (sheet.open || gym.open || act || onb || !pushFrage()) return; crew.pfr = { n: (crew.pfr?.n || 0) + 1, am: iso() }; crewSave(); openSheet('crewpush'); }, n ? 3000 : 900);
   let ab; try { ab = +localStorage.getItem(NEU) || 0; } catch { return; }
   if (!neuSeit(ab).length || shift(localStorage.getItem(NEU + '-am') || '2000-01-01', 3) > iso() || !S.settings.sex && !S.settings.sexq) return;
   setTimeout(() => { if ($('.jub') || document.hidden) return n < 5 && zeigNeues(n + 1); if (sheet.open || gym.open || act || onb) return; openSheet('neu', ab); neuGesehen(); try { localStorage.setItem(NEU + '-am', iso()); } catch {} }, n ? 3000 : 900);
@@ -786,6 +787,8 @@ async function pushAbo() {
   s ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: PUSH.key });
   await pushPost('an', { sub: s.toJSON() }); crew.push = { e: s.endpoint, at: Date.now() }; crewSave();
 }
+// Wer in einer Gruppe ist und es noch nicht an hat, wird beim Öffnen gefragt: einmal, und nach einer Woche noch ein letztes Mal
+const pushFrage = () => !!crew.code && pushCan() && !pushOn() && Notification.permission !== 'denied' && (crew.pfr?.n || 0) < 2 && (!crew.pfr || shift(crew.pfr.am, 7) <= iso());
 // Beim Öffnen: Adresse einmal pro Woche auffrischen, damit sie nicht verfällt, und alte Nachrichten wegräumen
 async function pushLook() {
   if (!pushCan()) return;
@@ -853,10 +856,11 @@ const crewSees = '<p class="mut" style="font-size:14px;margin-top:14px">Deine Gr
 const crewName = () => field('cr-n', 'Dein Name', crew.name || S.settings.name || '', 'maxlength="30" required');
 const CREW_SH = {
   crewnew: () => head('Challenge') + `<div class="bigs"><button class="kachel y" data-a="sheet" data-v="crewmake"><b>Gruppe starten</b><small>Und Freunde einladen</small>${exIcon('Hampelmann')}</button><button class="kachel b" data-a="sheet" data-v="crewjoin"><b>Mitmachen</b><small>Mit einem Code</small>${exIcon('Skater Jumps')}</button></div><p class="mut" style="margin-top:14px">Es zählt dein eigener Plan. Wer seine Woche schafft, hat den Balken voll, egal ob mit zwei oder sechs Trainings.</p>`,
+  crewpush: () => { const x = crewList().find(x => !x.me); return head('Anfeuern aufs Handy') + `<div class="pshn" aria-hidden="true"><img src="icon-192.png" alt=""><p><b>${esc(x?.n || 'Jemand')} feuert dich an!</b><span>🔥 Du brennst!</span></p><small>jetzt</small></div>${Notification.permission === 'denied' ? '<p class="mut">Benachrichtigungen sind für diese App gesperrt. Erlaube sie in den Einstellungen deines Handys unter „Mitteilungen“.</p>' : `<p class="mut">Du siehst sofort, wenn dich jemand aus deiner Gruppe anfeuert. Auch wenn die App zu ist.</p><button class="btn wide" data-a="crewpush" ${psB ? 'disabled' : ''}>${psB ? 'Einen Moment …' : 'Benachrichtigungen einschalten'}</button><button class="btn two wide" data-a="close">Später</button>`}`; },
   crewmake: () => head('Gruppe starten') + `<form data-f="crewmake">${field('cr-t', 'Name der Gruppe', '', 'maxlength="40" placeholder="Zum Beispiel: Die Starken" required')}${crewName()}${crewSees}<button class="btn wide">Gruppe starten</button></form>`,
   crewjoin: m => cInv && iosTab() && m !== 'hier' ? head('Du bist eingeladen!') + `<p>Dein Code:</p><p class="num big ccode">${codeTxt(cInv)}</p><button class="btn two wide" data-a="crewcopy" data-v="${cInv}">Code kopieren</button><ol class="steps"><li>Leg die App auf deinen Home-Bildschirm: in Safari auf „Teilen“, dann „Zum Home-Bildschirm“. Hast du sie schon, überspring das.</li><li>Öffne die App dort.</li><li>Tippe auf „Challenge mit Freunden“, dann „Mitmachen“, und gib den Code ein.</li></ol><p style="text-align:center;margin-top:12px"><button class="link" data-a="sheet" data-v="crewjoin" data-x="hier">Lieber hier im Browser mitmachen</button></p>`
     : head(cInv ? 'Du bist eingeladen!' : 'Mitmachen') + `<form data-f="crewjoin">${field('cr-c', 'Code aus der Einladung', cInv ? codeTxt(cInv) : '', 'autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="ABCD EFGH" required')}${crewName()}${crewSees}<button class="btn wide">Mitmachen</button></form>`,
-  crew: () => { if (!crew.code) return head('Challenge'); const w = crewLast(); return head(esc(crew.title)) + (cInv ? '<p class="note" style="border-radius:10px;margin-top:12px;padding:12px">Du hast eine neue Einladung. Verlass zuerst diese Gruppe und öffne den Link dann noch einmal.</p>' : '') + cheerCard() + crewRows() + (pushOn() ? '' : pushBox()) + (w.length ? `<p class="suml">Letzte Woche vorn: <b>${esc(w.join(', '))}</b></p>` : '') + `<div class="cinv"><small>Code zum Mitmachen</small><p class="num ccode">${codeTxt(crew.code)}</p></div><button class="btn wide" data-a="crewshare">Freunde einladen</button><p style="text-align:center;margin-top:10px"><button class="link" data-a="sheet" data-v="crewleave">Gruppe verlassen</button>${crew.owner === crew.uid && crewList().length > 1 ? ' <button class="link" data-a="sheet" data-v="crewedit">Personen entfernen</button>' : ''}</p>${pushOn() ? pushBox() : ''}`; },
+  crew: () => { if (!crew.code) return head('Challenge'); const w = crewLast(); return head(esc(crew.title)) + (cInv ? '<p class="note" style="border-radius:10px;margin-top:12px;padding:12px">Du hast eine neue Einladung. Verlass zuerst diese Gruppe und öffne den Link dann noch einmal.</p>' : '') + cheerCard() + (pushOn() ? '' : pushBox()) + crewRows() + (w.length ? `<p class="suml">Letzte Woche vorn: <b>${esc(w.join(', '))}</b></p>` : '') + `<div class="cinv"><small>Code zum Mitmachen</small><p class="num ccode">${codeTxt(crew.code)}</p></div><button class="btn wide" data-a="crewshare">Freunde einladen</button><p style="text-align:center;margin-top:10px"><button class="link" data-a="sheet" data-v="crewleave">Gruppe verlassen</button>${crew.owner === crew.uid && crewList().length > 1 ? ' <button class="link" data-a="sheet" data-v="crewedit">Personen entfernen</button>' : ''}</p>${pushOn() ? pushBox() : ''}`; },
   crewedit: () => head('Personen entfernen') + crewRows(true) + '<button class="btn two wide" style="margin-top:14px" data-a="sheet" data-v="crew">Zurück</button>',
   crewfire: id => { const x = crewList().find(x => x.id === id), my = crew.ch?.[id], ct = my && cheerNow(my) ? cheerCt(my) : {}; return head(`${esc(x?.n || '')} anfeuern`) + `<div class="fires">${Object.entries(FIRE).map(([k, [e, t, c]]) => `<button class="kachel ${c}" data-a="crewfire" data-v="${esc(id)}" data-x="${k}"><span class="emo">${e}</span><b>${t}</b>${ct[k] ? `<span class="fnr" aria-label="diese Woche ${ct[k]} Mal geschickt">${ct[k]}</span>` : ''}</button>`).join('')}</div><button class="btn two wide" style="margin-top:10px" data-a="sheet" data-v="crew">Fertig</button>`; },
   crewleave: () => head('Gruppe verlassen?') + '<p>Dein Name und dein Stand werden aus der Gruppe gelöscht. Deine Trainings in der App bleiben.</p><button class="btn wide" data-a="crewleave">Verlassen</button><button class="btn two wide" data-a="sheet" data-v="crew">Zurück</button>',
@@ -865,12 +869,12 @@ const CREW_SH = {
 const cheerSeen = id => { const o = {}; cheers().filter(c => c.to === crew.uid && c.from !== crew.uid).forEach(c => { if (!id || c.from === id) o[c.from] = c.v; else if (crew.seen?.[c.from]) o[c.from] = crew.seen[c.from]; }); crew.seen = o; crewSave(); render(); };
 const CREW_A = {
   async crewpush() {
-    if (psB) return; const ask = Notification.requestPermission(); psB = true; let t = ''; redraw(); // die Frage muss direkt aus dem Antippen kommen
-    try { if (await ask === 'granted') { await pushAbo(); t = 'Eingeschaltet. Du siehst jetzt sofort, wer dich anfeuert.'; } } catch { delete crew.push; crewSave(); t = 'Das hat nicht geklappt. Versuch es gleich nochmal.'; }
-    psB = false; if (open?.name === 'crew') redraw(); if (t) toast(t);
+    if (psB || !open) return; const ask = Notification.requestPermission(); psB = true; let t = '', da = false; redraw(); // die Frage muss direkt aus dem Antippen kommen
+    try { if (await ask === 'granted') { await pushAbo(); da = true; t = 'Eingeschaltet. Du siehst jetzt sofort, wer dich anfeuert.'; } } catch { delete crew.push; crewSave(); t = 'Das hat nicht geklappt. Versuch es gleich nochmal.'; }
+    psB = false; if (open?.name === 'crewpush' && da) closeSheet(); else if (/^crew(push)?$/.test(open?.name)) redraw(); if (t) toast(t);
   },
   async crewpushoff() { await pushAus(); if (open?.name === 'crew') redraw(); toast('Benachrichtigungen sind aus.'); },
-  crewopen() { openSheet('crew'); crewSync(); }, crewneu() { if (crew.code) CREW_A.crewopen(); else openSheet('crewnew'); },
+  crewopen() { openSheet('crew'); crewSync(); }, crewneu() { if (crew.code && pushCan() && !pushOn()) openSheet('crewpush'); else if (crew.code) CREW_A.crewopen(); else openSheet('crewnew'); },
   crewseen() { cheerSeen(); if (open?.name === 'crew') redraw(); },
   crewback(id) { cheerSeen(id); openSheet('crewfire', id); },
   crewfire(id, k) {
