@@ -1,0 +1,10 @@
+// Einrichtung des Sende-Dienstes bei Cloudflare. Hochladen aus diesem Ordner: npx wrangler deploy
+{
+  "name": "gymtracker-push",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "send_metrics": false,
+  "kv_namespaces": [{ "binding": "ABO", "id": "254b0595e0e243939aaff642caf1d11f" }]
+}

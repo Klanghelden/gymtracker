@@ -1,10 +1,18 @@
 // Hält die App offline verfügbar. Mit Netz wird immer zuerst die neueste Version geladen.
-const V = '79', C = 'gymlog-v' + V; // bei jeder neuen Version hier und in index.html erhöhen
+const V = '80', C = 'gymlog-v' + V; // bei jeder neuen Version hier und in index.html erhöhen
 const FILES = ['./', 'index.html', ...['app.css', 'data.js', 'recipes.js', 'news.js', 'exercises.js', 'moves.js', 'app.js'].map(f => f + '?v=' + V), 'manifest.webmanifest', 'icon-180.png', 'icon-192.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'no-cache' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('gymlog-') && n !== C).map(n => caches.delete(n)))).then(() => self.clients.claim())));
-// Reste der früheren Push-Erinnerungen (Version 16) aufräumen
-self.addEventListener('activate', e => e.waitUntil(Promise.all([caches.delete('gminfo'), self.registration.pushManager?.getSubscription().then(s => s?.unsubscribe())]).catch(() => {})));
+// Jemand feuert dich an: Nachricht zeigen, auch wenn die App zu ist. Von derselben Person bleibt nur die neueste stehen.
+self.addEventListener('push', e => {
+  let d = {}; try { d = e.data.json(); } catch {}
+  const [z, t] = { f: ['🔥', 'Du brennst!'], a: ['👏', 'Applaus!'], m: ['💪', 'Weiter so!'] }[d.k] || ['🔥', 'Weiter so!'];
+  e.waitUntil(self.registration.showNotification(`${d.n || 'Jemand'} feuert dich an!`, { body: `${z} ${t}`, icon: 'icon-192.png', tag: 'feuer-' + (d.f || ''), renotify: true, lang: 'de' }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => l[0] ? l[0].focus() : self.clients.openWindow('./')));
+});
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   const font = /(^|\.)(fonts\.googleapis\.com|fonts\.gstatic\.com|jsdelivr\.net)$/.test(new URL(e.request.url).hostname);

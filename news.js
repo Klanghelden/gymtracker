@@ -3,6 +3,9 @@
 // Neues oben ergänzen: Version und höchstens drei kurze Punkte. Das Fenster erscheint höchstens alle drei Tage.
 // Punkt: Bild (Kennung eines Rezepts oder ein Symbol aus NEUBILD), Überschrift, ein Satz, [was sich beim Antippen öffnet]
 const NEUES = [
+  { v: 80, t: [
+    ['feuer', 'Anfeuern aufs Handy', 'Du siehst sofort, wer dich anfeuert, auch wenn die App zu ist. Schalte es in der Challenge ein.', 'crewneu']
+  ] },
   { v: 79, t: [
     ['koerper', 'Neuer Bereich: Körper', 'Dein Gewicht und deine Körpermaße haben jetzt unten einen eigenen Reiter.']
   ] },
