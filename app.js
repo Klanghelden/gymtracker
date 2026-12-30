@@ -462,6 +462,8 @@ const monday = s => shift(s, -wd(s)), soll = () => Math.max(1, S.plan?.week.filt
 // Zusätzlich (x: 1) ist ein Training an einem freien Tag oder das zweite an einem Trainingstag. Es zählt nicht zu den geplanten Einheiten.
 // Verpasstes nachgeholt: vor diesem Tag war diese Woche mehr geplant als gemacht. Das zählt für die Serie, auch an einem freien Tag.
 const nachholen = w => { const m = monday(w.date); return S.plan.week.slice(0, wd(w.date)).filter(Boolean).length > Object.values(S.workouts).filter(o => !o.x && o.start !== w.start && monday(o.date) === m && o.date <= w.date).length; };
+// Extra-Sport neben dem Plan, z. B. morgens Schwimmen an einem Krafttag. Das geplante Training bleibt dann für heute offen.
+const neben = (w, p) => !!p && !!w.kind && !byId(w.dayId) && !(w.kind === p.kind && (w.kind !== 'sport' || w.sport === p.sport));
 const extra = w => S.plan?.week.some(Boolean) && !nachholen(w) && (!S.plan.week[wd(w.date)] || Object.values(S.workouts).some(o => o.date === w.date && o.start !== w.start && !o.x && (o.x === 0 || o.start < w.start))) ? 1 : 0;
 // Trainings dieser Woche aus älteren Versionen einmalig einordnen
 function sortWeek() {
@@ -509,6 +511,9 @@ function streak() {
 }
 function saveWork(w) {
   w.x = extra(w);
+  // Kam vorher schon Extra-Sport dazu, zählt das geplante Training als geplant und der Sport als zusätzlich
+  const p = planned(w.date), o = w.x && p && w.dayId === p.id && Object.entries(S.workouts).find(([, o]) => o.date === w.date && o.start !== w.start && !o.x && neben(o, p));
+  if (o) { w.x = 0; put('workouts', o[0], { ...o[1], x: 1 }); }
   put('workouts', String(w.start), w); const m = monday(iso());
   if (monday(w.date) === m && S.settings.weeks?.[m] !== soll()) put('main', 'settings', { ...S.settings, weeks: { ...S.settings.weeks, [m]: soll() } });
 }
@@ -554,11 +559,11 @@ function summary(w, undo) {
 // ---------- Begrüßung ----------
 const GOALS = { ab: ['Abnehmen', 'Laufen'], mu: ['Muskeln aufbauen', 'Kurzhantelcurls'], fit: ['Fitter werden', 'Skater Jumps'], mob: ['Beweglicher werden', 'Weltbeste Dehnung'], ges: ['Gesund bleiben', 'Yoga'] };
 const ZAHNRAD = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.1"/><path d="M9.44 5.15Q10.27 4.8 10.38 3.91L10.46 3.3Q10.57 2.41 11.47 2.41L12.53 2.41Q13.43 2.41 13.54 3.3L13.62 3.91Q13.73 4.8 14.56 5.15L15.03 5.35Q15.87 5.69 16.58 5.14L17.06 4.76Q17.77 4.2 18.41 4.84L19.16 5.59Q19.8 6.23 19.24 6.94L18.86 7.42Q18.31 8.13 18.65 8.97L18.85 9.44Q19.2 10.27 20.09 10.38L20.7 10.46Q21.59 10.57 21.59 11.47L21.59 12.53Q21.59 13.43 20.7 13.54L20.09 13.62Q19.2 13.73 18.85 14.56L18.65 15.03Q18.31 15.87 18.86 16.58L19.24 17.06Q19.8 17.77 19.16 18.41L18.41 19.16Q17.77 19.8 17.06 19.24L16.58 18.86Q15.87 18.31 15.03 18.65L14.56 18.85Q13.73 19.2 13.62 20.09L13.54 20.7Q13.43 21.59 12.53 21.59L11.47 21.59Q10.57 21.59 10.46 20.7L10.38 20.09Q10.27 19.2 9.44 18.85L8.97 18.65Q8.13 18.31 7.42 18.86L6.94 19.24Q6.23 19.8 5.59 19.16L4.84 18.41Q4.2 17.77 4.76 17.06L5.14 16.58Q5.69 15.87 5.35 15.03L5.15 14.56Q4.8 13.73 3.91 13.62L3.3 13.54Q2.41 13.43 2.41 12.53L2.41 11.47Q2.41 10.57 3.3 10.46L3.91 10.38Q4.8 10.27 5.15 9.44L5.35 8.97Q5.69 8.13 5.14 7.42L4.76 6.94Q4.2 6.23 4.84 5.59L5.59 4.84Q6.23 4.2 6.94 4.76L7.42 5.14Q8.13 5.69 8.97 5.35z"/></svg>';
-function hello(p, done) {
+function hello(p, done, schon) {
   const t = iso(), soll = S.plan?.week.filter(Boolean).length || 0, ws = weights(), diff = ws.length > 1 ? ws.at(-1).kg - ws[0].kg : 0;
   const st = streak(), wk = st.now.n, n = S.settings.name, any = a => a[Math.round(day(t) / 864e5) % a.length];
   const txt = act ? 'Dein Training läuft noch. Bring es zu Ende!' : done ? any([`${done.name} ist geschafft. Stark!`, 'Für heute erledigt. Sei stolz auf dich!', `${done.name} ist abgehakt. Gut gemacht!`])
-    : !S.plan ? 'Such dir einen Plan aus, dann kann es losgehen.' : p ? any([`Heute ist ${p.name} dran. Du schaffst das!`, `${p.name} wartet auf dich. Los geht’s!`, `Bereit für ${p.name}? Der erste Schritt ist der schwerste.`, `Jede Einheit zählt. Heute: ${p.name}.`])
+    : !S.plan ? 'Such dir einen Plan aus, dann kann es losgehen.' : schon ? `${schon.name} ist geschafft. Jetzt wartet noch ${p.name} auf dich.` : p ? any([`Heute ist ${p.name} dran. Du schaffst das!`, `${p.name} wartet auf dich. Los geht’s!`, `Bereit für ${p.name}? Der erste Schritt ist der schwerste.`, `Jede Einheit zählt. Heute: ${p.name}.`])
     : any(['Heute ist Pause. Erholung macht dich stärker.', 'Ruhetag. Den hast du dir verdient.', 'Heute darf dein Körper auftanken.']);
   const tags = [soll || wk ? `${wk}${soll ? ' von ' + soll : ''} ${(soll || wk) === 1 ? 'Einheit' : 'Einheiten'} diese Woche` : '', st.now.plus ? `${st.now.plus} zusätzlich` : '', st.cur ? `Serie: ${wochen(st.cur)}` : '', S.settings.goals?.includes('ab') && diff <= -.5 ? `${fmt(-diff, 1)} kg leichter als am Anfang` : ''].filter(Boolean);
   return `<section class="hello"><div class="row zrow"><p class="hd">${day(t).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</p><button class="zrad" data-a="einst" aria-label="Einstellungen">${ZAHNRAD}</button></div><div class="hi1"><div><h1>Hallo${n ? ' ' + esc(n) : ''}!</h1></div>${BOLT}</div><p class="ht1">${esc(txt)}</p>${tags.length ? `<div class="tags">${tags.map(x => `<span>${x}</span>`).join('')}</div>` : ''}</section>`;
@@ -602,21 +607,21 @@ function saveOnb(o) {
 
 const V = {
   heute() {
-    const t = iso(), p = planned(t), done = history().filter(w => w.date === t)[0], mon = shift(t, -wd(t));
+    const t = iso(), p = planned(t), heut = history().filter(w => w.date === t), schon = heut.length && heut.every(w => neben(w, p)) ? heut[0] : null, done = schon ? null : heut[0], mon = shift(t, -wd(t));
     let h;
     const x = act || done || p, sets = p ? p.ex.reduce((a, e) => a + e.s, 0) : 0;
-    h = hello(p, done);
+    h = hello(p, done, schon);
     if (!S.plan) h += `<section class="sec"><h2>Welcher Plan passt zu dir?</h2>${splitList()}</section>`;
     else if (!S.plan.days.length && !act) h += `<section class="hero g"><div class="hfig">${exIcon('Hampelmann')}</div><span class="chip">Dein Plan</span><h2>${esc(S.plan.name)}</h2><p class="meta">Leg jetzt deinen ersten Trainingstag an.</p><div class="acts"><button class="btn" data-a="edit" data-v="">Trainingstag anlegen</button></div></section>`;
     else {
       const fig = !x ? CUP : x.kind === 'sport' ? sIcon(x.sport) : exIcon(x.ex[0]?.n || 'Hampelmann');
       h += `<section class="hero ${x ? col(x.color) : 'w'}"><div class="hfig">${fig}</div><span class="chip">${act ? 'Läuft gerade' : done ? 'Geschafft' : 'Heute'}</span><h2>${esc(x ? x.name : 'Pause')}</h2>`
         + (act ? `<p class="meta">${act.kind ? 'Mach da weiter, wo du aufgehört hast.' : `Geschaffte Sätze: ${act.ex.reduce((a, e) => a + e.sets.filter(s => s.ok).length, 0)}`}</p><div class="acts"><button class="btn" data-a="gym">Weiter trainieren</button></div>`
-          : done ? `<p class="meta">${done.kind ? doneTxt(done) : `${done.ex.reduce((a, e) => a + e.sets.length, 0)} Sätze, ${fmt(vol(done))} kg bewegt`}</p><div class="acts"><button class="btn two" data-a="other">Noch ein Training</button></div>`
-          : p ? `<p class="meta">${p.kind ? about(p) : `${p.ex.length} Übungen, ${sets} Sätze`}</p><div class="acts"><button class="btn" data-a="start" data-v="${esc(p.id)}">${p.kind === 'sport' ? 'Als erledigt eintragen' : p.kind ? KIND[p.kind] + ' starten' : 'Training starten'}</button><button class="btn two" data-a="other" aria-label="Training wechseln">Wechseln</button></div>${p.kind === 'hiit' ? `<button class="link hk" data-a="course" data-v="${esc(p.id)}">Ich mache das als Kurs</button>` : ''}`
+          : done ? `<p class="meta">${done.kind ? doneTxt(done) : `${(n => `${n} ${n === 1 ? 'Satz' : 'Sätze'}`)(done.ex.reduce((a, e) => a + e.sets.length, 0))}, ${fmt(vol(done))} kg bewegt`}</p><div class="acts"><button class="btn two" data-a="other">Noch ein Training</button></div>`
+          : p ? `<p class="meta">${p.kind ? about(p) : `${p.ex.length} Übungen, ${sets} Sätze`}</p><div class="acts"><button class="btn" data-a="start" data-v="${esc(p.id)}">${p.kind === 'sport' ? 'Als erledigt eintragen' : p.kind ? KIND[p.kind] + ' starten' : 'Training starten'}</button><button class="btn two" data-a="other">Spontan trainieren</button></div>${p.kind === 'hiit' ? `<button class="link hk" data-a="course" data-v="${esc(p.id)}">Ich mache das als Kurs</button>` : ''}`
           : `<p class="meta">Heute ist kein Training geplant.</p><div class="acts"><button class="btn" data-a="other">Trotzdem trainieren</button></div>`) + '</section>';
       h += `<section class="sec"><h2>Deine Woche</h2><ul class="week">${WD.map((w, i) => {
-        const s = shift(mon, i), q = byId(S.plan.week[i]), dn = history().find(x => x.date === s), c = dn || q;
+        const s = shift(mon, i), q = byId(S.plan.week[i]), ds = history().filter(x => x.date === s), dn = s === t && schon ? null : ds.find(x => q && x.dayId === q.id) || ds[0], c = dn || q;
         return `<li class="${s === t ? 'now' : ''}" aria-label="${WDL[i]}: ${esc(c ? c.name : 'Pause')}${c ? `, ${c.kind ? kName(c) : 'Krafttraining'}` : ''}${dn ? ', erledigt' : ''}"><i class="${c ? col(c.color) : 'off'} ${dn ? 'done' : ''}">${c ? kIcon(c) : ''}</i><span>${w}</span></li>`;
       }).join('')}</ul></section>`;
     }
