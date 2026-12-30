@@ -291,23 +291,29 @@ function ekLies(t) {
 }
 // Welche Einheit am wahrscheinlichsten passt, wenn man die Menge antippt
 const ekRat = t => { const b = ekBereich(t); return /milch|sahne|öl$/i.test(t) ? 'ml' : b === 'g' ? 'l' : /^(o|b|t)$/.test(b) || /^ei(er)?$/i.test(t) ? 'st' : /^(h|s)$/.test(b) ? 'pk' : 'g'; };
-let mg = { id: '', v: '', u: 'g', neu: true };
-// Tastenfeld für die Menge, geht direkt unter der Zeile auf. Jede Ziffer gilt sofort.
-const ekFeld = () => `<div class="ekp"><div class="effs" role="group" aria-label="Einheit">${(EKN.some(([k]) => k === mg.u) ? EKN : [...EKN, [mg.u, EKE[mg.u][0]]]).map(([k, t]) => `<button type="button" data-a="mgein" data-v="${k}" aria-pressed="${mg.u === k}">${t}</button>`).join('')}</div><div class="keys" role="group" aria-label="Tastenfeld">${['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', 'del'].map(k => `<button type="button" data-a="mgkey" data-v="${k}" ${k === 'del' ? DEL : k === ',' ? 'aria-label="Komma">,' : '>' + k}</button>`).join('')}<button type="button" class="nkw" data-a="mgzu">Fertig</button></div></div>`;
-const mgSave = () => { const q = num(mg.v); ekSave({ own: shop().own.map(o => { if (o.id !== mg.id) return o; const { q: _, u, ...x } = o; return q ? { ...x, q, u: mg.u } : x; }) }); ekZeig(); };
+let mg = { id: '', t: '', v: '', u: 'g', neu: true, b: '', s: '' };
+// Eigenen Eintrag bearbeiten: Name und Menge, geht direkt unter der Zeile auf. Jede Eingabe gilt sofort.
+const ekFeld = () => `<div class="ekp"><input id="ek-n" value="${esc(mg.t)}" maxlength="60" autocomplete="off" enterkeyhint="done" aria-label="Name"><div class="effs" role="group" aria-label="Einheit">${(EKN.some(([k]) => k === mg.u) ? EKN : [...EKN, [mg.u, EKE[mg.u][0]]]).map(([k, t]) => `<button type="button" data-a="mgein" data-v="${k}" aria-pressed="${mg.u === k}">${t}</button>`).join('')}</div><div class="keys" role="group" aria-label="Tastenfeld">${['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', 'del'].map(k => `<button type="button" data-a="mgkey" data-v="${k}" ${k === 'del' ? DEL : k === ',' ? 'aria-label="Komma">,' : '>' + k}</button>`).join('')}<button type="button" class="nkw" data-a="mgzu">Fertig</button></div></div>`;
+const mgSave = () => { const q = num(mg.v); ekSave({ own: shop().own.map(o => { if (o.id !== mg.id) return o; const { q: _, u, ...x } = o; x.t = mg.t.trim() || mg.s; return q ? { ...x, q, u: mg.u } : x; }) }); };
+// Beim Schließen: Steht im Namen eine Menge, wandert sie nach rechts. Der neue Name gilt auch für die Vorschläge.
+function mgEnde() {
+  if (!mg.id) return; const { id, s: alt } = mg, x = ekLies(mg.t), t = (x.t || mg.t.trim() || alt).replace(/^./, c => c.toUpperCase()); mg.id = '';
+  if (!shop().own.some(o => o.id === id)) return;
+  if (t !== alt || x.q) ekSave({ own: shop().own.map(o => o.id === id ? { ...o, t, ...(x.t && x.q ? { q: x.q, u: x.u } : {}) } : o), alt: t === alt ? shop().alt : [t, ...shop().alt.filter(a => a !== alt && a !== t)] });
+}
 // Alle Zutaten der gewählten Rezepte zusammengerechnet, dazu die eigenen Sachen
 function ekAlle() {
   const s = shop(), m = {}, l = [];
   Object.entries(s.r).forEach(([id, p]) => { const x = REZBY[id]; if (x) x.z.forEach(z => { const [n, k] = EKK[z.n] || [z.n, 1]; (m[n] ||= { g: 0, f: z.f }).g += z.g * k * p; }); });
   Object.keys(s.r).forEach(id => REZBY[id]?.dazu && ekDazu(REZBY[id].dazu).forEach(n => m[n] ||= { g: 0, f: '' }));
   Object.entries(m).forEach(([n, x]) => { const da = s.ok[n], ok = da !== undefined && da >= x.g - .5, rest = !ok && da ? x.g - da : x.g; l.push({ k: 'r:' + n, n: n === 'Ei' ? 'Eier' : n, ok, m: x.g ? ekMenge(n, rest, x.f) : ['', ''], b: EKD.test(n) || !x.g && !EKF.test(n) ? 'z' : ekBereich(n) }); });
-  s.own.forEach(o => l.push({ k: 'o:' + o.id, n: o.t, ok: !!o.ok, m: [ekQ(o.q, o.u), ''], b: ekBereich(o.t), own: 1 }));
-  return l.sort((a, b) => a.n.localeCompare(b.n, 'de'));
+  s.own.forEach(o => l.push({ k: 'o:' + o.id, n: o.t, ok: !!o.ok, m: [ekQ(o.q, o.u), ''], b: mg.id === o.id ? mg.b : ekBereich(o.t), s: mg.id === o.id ? mg.s : o.t, own: 1 }));
+  return l.sort((a, b) => (a.s || a.n).localeCompare(b.s || b.n, 'de'));
 }
 const ekOffen = () => ekAlle().filter(x => !x.ok && x.b !== 'z').length;
 const ekSave = x => put('main', 'shop', { ...shop(), ...x });
 const ekPort = p => `${p} ${p === 1 ? 'Portion' : 'Portionen'}`;
-const ekZeile = x => { const an = x.own && !x.ok && mg.id === x.k.slice(2), t = an ? `${mg.v || '0'} ${EKE[mg.u][num(mg.v) > 1 ? 1 : 0]}` : x.m[0]; return `<li class="${x.ok ? 'ok' : an ? 'an' : ''}"><button data-a="shopok" data-v="${esc(x.k)}" aria-pressed="${x.ok}"><i>${HAKEN}</i><span>${esc(x.n)}</span>${x.m[0] && (!x.own || x.ok) ? `<b>${x.m[0]}${x.m[1] ? `<small>${x.m[1]}</small>` : ''}</b>` : ''}</button>${x.own ? `${x.ok ? '' : `<button class="ekmb ${t ? 'da' : ''}" data-a="shopmenge" data-v="${esc(x.k.slice(2))}" aria-expanded="${!!an}" aria-label="Menge für ${esc(x.n)}${t ? ': ' + t : ''}">${t || 'Menge'}</button>`}<button class="ico" data-a="shopweg" data-v="${esc(x.k.slice(2))}" aria-label="${esc(x.n)} löschen">×</button>` : ''}${an ? ekFeld() : ''}</li>`; };
+const ekZeile = x => { const an = x.own && !x.ok && mg.id === x.k.slice(2), t = an ? `${mg.v || '0'} ${EKE[mg.u][num(mg.v) > 1 ? 1 : 0]}` : x.m[0]; return `<li class="${x.ok ? 'ok' : an ? 'an' : ''}">${x.own && !x.ok ? `<button class="ekc" data-a="shopok" data-v="${esc(x.k)}" aria-pressed="false" aria-label="${esc(x.n)} abhaken"><i>${HAKEN}</i></button><button class="ekn" data-a="shopmenge" data-v="${esc(x.k.slice(2))}" aria-expanded="${!!an}"><span>${esc(x.n)}</span></button>` : `<button class="ekn" data-a="shopok" data-v="${esc(x.k)}" aria-pressed="${x.ok}"><i>${HAKEN}</i><span>${esc(x.n)}</span>${x.m[0] && (!x.own || x.ok) ? `<b>${x.m[0]}${x.m[1] ? `<small>${x.m[1]}</small>` : ''}</b>` : ''}</button>`}${x.own ? `${x.ok ? '' : `<button class="ekmb ${t ? 'da' : ''}" data-a="shopmenge" data-v="${esc(x.k.slice(2))}" aria-expanded="${!!an}" aria-label="Menge für ${esc(x.n)}${t ? ': ' + t : ''}">${t || 'Menge'}</button>`}<button class="ico" data-a="shopweg" data-v="${esc(x.k.slice(2))}" aria-label="${esc(x.n)} löschen">×</button>` : ''}${an ? ekFeld() : ''}</li>`; };
 function ekListe() {
   const s = shop(), l = ekAlle(), da = l.filter(x => x.ok), of = l.filter(x => !x.ok), ids = Object.keys(s.r).filter(id => REZBY[id]), hat = new Set(s.own.map(o => o.t.toLowerCase())), alt = s.alt.filter(t => !hat.has(t.toLowerCase())).slice(0, 6);
   const gr = (t, x, c = '') => x.length ? `<h3 class="ekh">${t}</h3>${c}<ul class="ekl">${x.map(ekZeile).join('')}</ul>` : '';
@@ -321,7 +327,7 @@ function ekListe() {
 // Nimmt man ein Rezept weg, verschwinden auch die Haken der Zutaten, die nur dort vorkamen
 const ekRez = r => { const n = new Set(Object.keys(r).flatMap(id => REZBY[id] ? [...REZBY[id].z.map(z => (EKK[z.n] || [z.n])[0]), ...ekDazu(REZBY[id].dazu || '')] : [])); ekSave({ r, ok: Object.fromEntries(Object.entries(shop().ok).filter(([k]) => n.has(k))) }); };
 function ekDazuTun(neu) {
-  if (!ready()) return; mg.id = ''; const l = [], gleich = (a, b) => a.t.toLowerCase() === b.t.toLowerCase();
+  if (!ready()) return; mgEnde(); const l = [], gleich = (a, b) => a.t.toLowerCase() === b.t.toLowerCase();
   neu.map(ekLies).forEach(x => { x.t = x.t.trim().replace(/^./, c => c.toUpperCase()).slice(0, 60); if (!x.t) { if (x.q && l.length && !l.at(-1).q) Object.assign(l.at(-1), { q: x.q, u: x.u }); return; } const da = l.findIndex(o => gleich(o, x)); if (da < 0) l.push(x); else if (x.q) l[da] = x; });
   const s = shop(), offen = x => s.own.find(o => !o.ok && gleich(o, x)); if (!l.length) return toast('Schreib noch dazu, was du brauchst.');
   if (l.every(x => { const o = offen(x); return o && (!x.q || o.q === x.q && o.u === x.u); })) return toast('Das steht schon auf der Liste.');
@@ -1627,26 +1633,26 @@ const A = {
   rport(n) { rz.p = Math.min(12, Math.max(1, rz.p + +n)); redraw(); }, reat(k) { rz.e = k; redraw(); },
   rmerk(id) { if (!ready()) return; const l = rMerk(), an = !l.includes(id); put('main', 'settings', { ...S.settings, rez: an ? [...l, id] : l.filter(x => x !== id) }); redraw(); toast(an ? 'Gemerkt. Du findest es in den Rezepten unter „Gemerkt“.' : 'Nicht mehr gemerkt.'); },
   shopok(k) {
-    if (!ready()) return; const s = shop(), x = ekAlle().find(x => x.k === k), n = k.slice(2); if (!x) return;
-    if (x.own && mg.id === n) mg.id = '';
+    if (!ready()) return; mgEnde(); const s = shop(), x = ekAlle().find(x => x.k === k), n = k.slice(2); if (!x) return;
     if (x.own) ekSave({ own: s.own.map(o => o.id === n ? { ...o, ok: o.ok ? 0 : 1 } : o) });
     else { const ok = { ...s.ok }; if (x.ok) delete ok[n]; else ok[n] = Object.entries(s.r).reduce((a, [id, p]) => a + (REZBY[id]?.z || []).reduce((b, z) => { const [m, f] = EKK[z.n] || [z.n, 1]; return m === n ? b + z.g * f * p : b; }, 0), 0); ekSave({ ok }); }
     ekZeig();
   },
-  shopweg(id) { const alt = S.shop, o = shop().own.find(o => o.id === id); if (!o) return; ekSave({ own: shop().own.filter(x => x.id !== id) }); ekZeig(); toast(`${o.t} gelöscht.`, 'Rückgängig', () => { put('main', 'shop', alt); ekZeig(); }); },
+  shopweg(id) { mgEnde(); const alt = S.shop, o = shop().own.find(o => o.id === id); if (!o) return; ekSave({ own: shop().own.filter(x => x.id !== id) }); ekZeig(); toast(`${o.t} gelöscht.`, 'Rückgängig', () => { put('main', 'shop', alt); ekZeig(); }); },
   shopalt(t) { ekDazuTun([t]); },
   shopmenge(id) {
-    if (!ready()) return; const o = shop().own.find(o => o.id === id); if (!o) return; if (mg.id === id) return A.mgzu();
-    mg = { id, v: inp(o.q), u: o.u || ekRat(o.t), neu: true }; ekZeig();
+    if (!ready()) return; if (mg.id === id) return A.mgzu(); mgEnde(); const o = shop().own.find(o => o.id === id); if (!o) return;
+    mg = { id, t: o.t, v: inp(o.q), u: o.u || ekRat(o.t), neu: true, b: ekBereich(o.t), s: o.t }; ekZeig();
     const f = $('.ekp', sheet)?.getBoundingClientRect(), b = sheet.getBoundingClientRect().bottom - 14; if (f?.bottom > b) sheet.scrollTop += f.bottom - b;
   },
-  mgein(k) { mg.u = k; mgSave(); }, mgzu() { mg.id = ''; ekZeig(); },
+  mgein(k) { mg.u = k; mgSave(); ekZeig(); }, mgzu() { mgEnde(); ekZeig(); },
   mgkey(k) {
     let v = mg.v; if (k === 'del') v = v.slice(0, -1); else if (k === ',') v = v.includes(',') ? mg.neu ? '0,' : v : (v || '0') + ','; else { v = mg.neu || v === '0' ? k : v + k; if (!/^\d{1,5}(,\d{0,2})?$/.test(v)) return; }
-    mg.v = v; mg.neu = false; mgSave();
+    mg.v = v; mg.neu = false; mgSave(); ekZeig();
   },
   // Was im Korb liegt, verschwindet. Was fehlte, bleibt als eigener Eintrag stehen.
   shopfertig() {
+    mgEnde();
     const alt = S.shop, l = ekAlle(), rest = l.filter(x => !x.ok && x.b !== 'z').map(x => x.own ? shop().own.find(o => 'o:' + o.id === x.k) : { id: uid(), ...(x.m[0] ? ekLies(x.m[0] + ' ' + x.n) : { t: x.n }) });
     put('main', 'shop', { ...shop(), r: {}, ok: {}, own: rest }); ekZeig(); sheet.scrollTop = 0; toast(rest.length ? 'Erledigt. Was noch fehlt, bleibt auf der Liste.' : 'Einkauf erledigt!', 'Rückgängig', () => { put('main', 'shop', alt); ekZeig(); });
   },
@@ -1791,6 +1797,7 @@ document.addEventListener('input', e => {
   else if (d.fv) {
     const f = fv.items[d.fv], g = num(t.value), b = f.b ||= { ...f }; if (g) { ['kcal', 'p', 'c', 'f'].forEach(k => f[k] = Math.round(b[k] * g / b.g * 10) / 10); f.g = g; $('#v-k' + d.fv).textContent = fmt(f.kcal) + ' kcal'; $('#v-sum').textContent = favSum(); }
   }
+  else if (t.id === 'ek-n') { mg.t = t.value; mgSave(); const n = $('.an .ekn span', sheet); if (n) n.textContent = t.value.trim() || mg.s; }
   else if (t.id === 'z-kcal' || t.dataset.m && t.dataset.u) macInput(t);
   else if (t.id === 'f-g' && foodBase) scale();
   else if (/^f-(kcal|p|c|f)$/.test(t.id)) foodBase = null;
@@ -1807,9 +1814,9 @@ document.addEventListener('change', async e => {
 document.addEventListener('click', e => { if (e.target.id === 'w-date') try { e.target.showPicker?.(); } catch {} });
 // Am Computer geht auch die normale Tastatur
 document.addEventListener('keydown', e => {
-  if (e.target.id === 'rq' && e.key === 'Enter') { e.preventDefault(); e.target.blur(); return; }
+  if (/^(rq|ek-n)$/.test(e.target.id) && e.key === 'Enter') { e.preventDefault(); e.target.blur(); return; }
   if (np && !sheet.open && e.target.dataset.g && !e.metaKey && !e.ctrlKey) { const k = e.key === 'Backspace' ? 'del' : e.key === '.' ? ',' : e.key; if (/^(\d|,|del)$/.test(k)) { e.preventDefault(); npKey(k); } else if (e.key === 'Enter') { e.preventDefault(); npGo(); } return; }
-  if (open?.name === 'shop' && sheet.open && mg.id && e.target.id !== 'ek-t' && !e.metaKey && !e.ctrlKey) { const k = e.key === 'Backspace' ? 'del' : e.key === '.' ? ',' : e.key; if (/^(\d|,|del)$/.test(k)) { e.preventDefault(); A.mgkey(k); } return; }
+  if (open?.name === 'shop' && sheet.open && mg.id && e.target.tagName !== 'INPUT' && !e.metaKey && !e.ctrlKey) { const k = e.key === 'Backspace' ? 'del' : e.key === '.' ? ',' : e.key; if (/^(\d|,|del)$/.test(k)) { e.preventDefault(); A.mgkey(k); } return; }
   if (open?.name === 'mass' && sheet.open && !e.metaKey && !e.ctrlKey && e.target.id !== 'm-date') { const k = e.key === 'Backspace' ? 'del' : e.key === '.' ? ',' : e.key; if (/^(\d|,|del)$/.test(k)) { e.preventDefault(); mKey(k); } return; }
   if (open?.name !== 'weight' || !sheet.open || e.metaKey || e.ctrlKey || e.target.id === 'w-date') return;
   const k = e.key === 'Backspace' ? 'del' : e.key === '.' ? ',' : e.key; if (/^(\d|,|del)$/.test(k)) { e.preventDefault(); A.key(k); } else if (e.key === 'Enter' && wgOk() && e.target.id !== 'wgb' && e.target.dataset.a !== 'close') { e.preventDefault(); $('#sheet form').requestSubmit(); }
