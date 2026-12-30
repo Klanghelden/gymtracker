@@ -6,5 +6,6 @@
   "workers_dev": true,
   "preview_urls": false,
   "send_metrics": false,
+  "triggers": { "crons": ["0,10,20,30 16,17 * * *"] },
   "kv_namespaces": [{ "binding": "ABO", "id": "254b0595e0e243939aaff642caf1d11f" }]
 }

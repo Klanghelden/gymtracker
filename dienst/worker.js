@@ -1,6 +1,7 @@
-// Schickt eine Nachricht aufs Handy, wenn jemand in der Challenge angefeuert wird. Läuft kostenlos bei Cloudflare Workers.
+// Schickt Nachrichten aufs Handy: wenn jemand in der Challenge angefeuert wird, und abends, wenn eine Serie zu reißen droht. Läuft kostenlos bei Cloudflare Workers.
 // Braucht nur den KV-Speicher ABO: darin liegen die Adressen der Handys und der Absender-Schlüssel, den der Dienst beim ersten Aufruf selbst erzeugt.
-// Jede Anfrage bringt die Anmeldung aus der App mit. Gespeichert wird nur die Push-Adresse je Person, nach 120 Tagen ohne Nutzung verfällt sie.
+// Jede Anfrage bringt die Anmeldung aus der App mit. Gespeichert werden je Person die Push-Adresse (verfällt nach 120 Tagen ohne Nutzung)
+// und, wer die Erinnerung will, der eine Tag, an dem die Serie in Gefahr ist. Ausgerechnet wird er auf dem Handy, Trainings kommen hier nie an.
 const PROJEKT = 'gymtracker-b06a2', APP = 'https://klanghelden.github.io';
 const DB = `https://firestore.googleapis.com/v1/projects/${PROJEKT}/databases/(default)/documents`;
 const JWKS = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
@@ -50,16 +51,46 @@ async function schluessel(env) {
 // ---------- Handys ----------
 const lesen = async (env, uid) => (await env.ABO.get('u:' + uid, 'json')) || [];
 const merken = (env, uid, l) => l.length ? env.ABO.put('u:' + uid, JSON.stringify(l), { expirationTtl: 120 * 86400 }) : env.ABO.delete('u:' + uid);
+// An alle Handys einer Person. Abgemeldete Handys werden dabei vergessen.
+async function schicken(env, uid, l, daten, ttl) {
+  const jwk = await schluessel(env), text = JSON.stringify(daten);
+  const r = await Promise.all(l.map(async x => {
+    try { return (await fetch(x.e, { method: 'POST', headers: { Authorization: await ausweis(x.e, jwk), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(ttl), Urgency: 'high' }, body: await packen(text, x.p, x.a) })).status; } catch { return 0; }
+  }));
+  const weg = l.filter((_, i) => r[i] === 404 || r[i] === 410).map(x => x.e);
+  if (weg.length) await merken(env, uid, (await lesen(env, uid)).filter(x => !weg.includes(x.e)));
+  return r.filter(s => s >= 200 && s < 300).length;
+}
+const berlin = (o, t = new Date()) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin', ...o }).format(t);
+// Läuft kurz nach 16 und 17 Uhr UTC, davon ist je nach Jahreszeit eins 18 Uhr in Deutschland
+async function abends(env, jetzt = new Date()) {
+  if (berlin({ hour: '2-digit' }, jetzt).slice(0, 2) !== '18') return 0;
+  const heute = berlin({ year: 'numeric', month: '2-digit', day: '2-digit' }, jetzt), dran = []; let cursor;
+  do { const s = await env.ABO.list({ prefix: 'r:', cursor }); dran.push(...s.keys.filter(k => k.metadata?.d === heute)); cursor = s.list_complete ? '' : s.cursor; } while (cursor && dran.length < 12);
+  let n = 0;
+  for (const k of dran.slice(0, 12)) { // der Rest kommt beim nächsten Lauf zehn Minuten später
+    const uid = k.name.slice(2); await env.ABO.delete(k.name); // erst löschen, damit nie zwei kommen
+    n += await schicken(env, uid, await lesen(env, uid), { k: 's', w: k.metadata.w, n: k.metadata.n }, 4 * 3600);
+  }
+  return n;
+}
 const WEGE = {
   async schluessel(req, env) { return { pub: pubVon(await schluessel(env)) }; }, // nur der öffentliche Teil
   async an(req, env, d) {
     const { uid } = await wer(req), s = d.sub || {}, p = s.keys?.p256dh, a = s.keys?.auth;
     if (typeof s.endpoint !== 'string' || s.endpoint.length > 1000 || !ZIEL.test(s.endpoint) || typeof p !== 'string' || typeof a !== 'string') throw new Nein(400);
     try { if (un(p).length !== 65 || un(a).length !== 16) throw 0; } catch { throw new Nein(400); }
-    await merken(env, uid, [{ e: s.endpoint, p, a }, ...(await lesen(env, uid)).filter(x => x.e !== s.endpoint)].slice(0, 3));
+    await merken(env, uid, [{ e: s.endpoint, p, a, ...(d.f === 0 ? { f: 0 } : {}) }, ...(await lesen(env, uid)).filter(x => x.e !== s.endpoint)].slice(0, 3));
     return { ok: 1 };
   },
-  async aus(req, env, d) { const { uid } = await wer(req); await merken(env, uid, (await lesen(env, uid)).filter(x => x.e !== d.endpoint)); return { ok: 1 }; },
+  async aus(req, env, d) { const { uid } = await wer(req), l = (await lesen(env, uid)).filter(x => x.e !== d.endpoint); await merken(env, uid, l); if (!l.length) await env.ABO.delete('r:' + uid); return { ok: 1 }; },
+  // Der Tag, an dem die Serie reißt, wenn nicht trainiert wird. Ohne Tag wird die Erinnerung gelöscht.
+  async serie(req, env, d) {
+    const { uid } = await wer(req); if (!d.d) { await env.ABO.delete('r:' + uid); return { ok: 1 }; }
+    const bis = /^\d{4}-\d\d-\d\d$/.test(d.d) ? Date.parse(d.d + 'T00:00:00Z') : NaN, z = (v, max) => Number.isInteger(v) && v >= 1 && v <= max;
+    if (!(bis > Date.now() - 2 * 864e5 && bis < Date.now() + 15 * 864e5) || !z(d.w, 9999) || !z(d.n, 7)) throw new Nein(400);
+    await env.ABO.put('r:' + uid, '1', { expirationTtl: Math.max(60, Math.ceil((bis - Date.now()) / 1000) + 2 * 86400), metadata: { d: d.d, w: d.w, n: d.n } }); return { ok: 1 };
+  },
   // Wer wen womit anfeuert, liest der Dienst selbst aus der Gruppe. So kann niemand Nachrichten erfinden.
   async feuer(req, env, d) {
     const { uid, t } = await wer(req), { g, to } = d;
@@ -67,18 +98,15 @@ const WEGE = {
     const hol = async u => { const r = await fetch(`${DB}/groups/${g}/members/${u}`, { headers: { Authorization: 'Bearer ' + t } }); if (!r.ok) throw new Nein(403); return (await r.json()).fields || {}; };
     const [ich] = await Promise.all([hol(uid), hol(to)]), e = String(ich.c?.stringValue || '').split(',').find(x => x.startsWith(to + ':')), [, k, at] = (e || '').split(':');
     if (!'fam'.includes(k || '-') || Math.abs(Date.now() - parseInt(at, 36)) > 10 * 6e4) throw new Nein(409);
-    const l = await lesen(env, to); if (!l.length) return { ok: 1, n: 0 };
+    const l = (await lesen(env, to)).filter(x => x.f !== 0); if (!l.length) return { ok: 1, n: 0 };
     const sperre = `t:${uid}:${to}`; if (await env.ABO.get(sperre)) return { ok: 1, n: 0 }; // höchstens eine Nachricht pro Minute und Person
     await env.ABO.put(sperre, '1', { expirationTtl: 60 });
-    const jwk = await schluessel(env), text = JSON.stringify({ n: String(ich.n?.stringValue || '').slice(0, 30), k, f: uid });
-    const r = await Promise.all(l.map(async x => {
-      try { return (await fetch(x.e, { method: 'POST', headers: { Authorization: await ausweis(x.e, jwk), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '43200', Urgency: 'high' }, body: await packen(text, x.p, x.a) })).status; } catch { return 0; }
-    }));
-    const da = l.filter((_, i) => r[i] !== 404 && r[i] !== 410); if (da.length < l.length) await merken(env, to, da); // abgemeldete Handys vergessen
-    return { ok: 1, n: r.filter(s => s >= 200 && s < 300).length };
+    return { ok: 1, n: await schicken(env, to, l, { n: String(ich.n?.stringValue || '').slice(0, 30), k, f: uid }, 43200) };
   }
 };
+export { abends };
 export default {
+  async scheduled(ev, env) { await abends(env); },
   async fetch(req, env) {
     const o = req.headers.get('Origin') || '', gut = o === APP || !!env.LOKAL && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o);
     const kopf = { 'Access-Control-Allow-Origin': gut ? o : APP, 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Max-Age': '86400', Vary: 'Origin' };
