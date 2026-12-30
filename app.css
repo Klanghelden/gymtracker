@@ -397,8 +397,11 @@ i.mp,.mc-p .bar b{background:var(--mp)}i.mc,.mc-c .bar b{background:var(--mk)}i.
 .rzbt.rzbt{grid-template-columns:auto 1fr}#sheet .rzbt .btn.two{padding:0 18px}
 .ekz{font-size:14px;opacity:.7}.ekwer{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 2px;margin-top:8px;text-align:left;font-weight:500}.ekwer span{flex:1;min-width:0;overflow-wrap:anywhere}.ekwer svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.ekwer+*{margin-top:4px}
 .ekl span .ekv{display:block;margin-top:1px;font-size:14px;font-weight:400;color:var(--mut)}.ekl .ok span .ekv{text-decoration:none;display:inline-block;width:100%}.liw{margin-top:12px}.liw li{padding:13px 0;border-bottom:1px solid var(--line);font-size:18px;font-weight:600;overflow-wrap:anywhere}.liw small{color:var(--mut);font-weight:400;margin-left:4px}
-.wzh{display:block;width:100%;height:auto;margin:14px 0 10px;fill:none}.wzh path{stroke:var(--steel);stroke-width:8;stroke-linecap:round}.wzh .gr{stroke-width:12;stroke-linecap:butt}.wzh rect{fill:var(--soft);stroke:var(--steel);stroke-width:1.5}.wzh .v{fill:var(--p);stroke:none}
-.wzh .r{--p:#e0182f}.wzh .b{--p:#1f5fe0}.wzh .g{--p:#12994a}.wzh .y{--p:#ffb800}.wzh .w{--p:#a6e22e}
-.wzt{font-size:17px}.wzt .num{font-size:30px}.vmon{font-size:19px;margin:22px 0 4px}
+.wt{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:12px}.wt li{display:grid;gap:7px;justify-items:center;font-size:14px;color:var(--mut)}.wt i{position:relative;overflow:hidden;width:100%;height:60px;border-radius:12px;background:var(--soft);display:grid;place-items:center;font-style:normal}
+.wt b{font:600 20px/1 var(--head)}.wt svg{position:relative;width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}.wt svg .f{fill:currentColor;stroke-width:1}
+.wt .r{--k1:#c50f2b;--k2:#ff4d3a;--kt:light-dark(#c50f2b,#ff6d60)}.wt .b{--k1:#1443c8;--k2:#3f90ff;--kt:light-dark(#1443c8,#6aa8ff)}.wt .g{--k1:#08753a;--k2:#25cc68;--kt:light-dark(#08753a,#3fdc80)}.wt .y{--k1:#ffcc12;--k2:#ff9500;--kt:light-dark(#9a6500,#ffcc12)}.wt .w{--k1:#c8fb4f;--k2:#86dd1c;--kt:light-dark(#4b7d00,#c8fb4f)}
+.wt .offen{color:var(--kt)}.wt .done{background:linear-gradient(150deg,var(--k1),var(--k2));color:#fff}.wt .done.y,.wt .done.w{color:#161616}.wt u{position:absolute;inset:auto 0 0;height:12px;background:linear-gradient(90deg,var(--k1),var(--k2))}
+.wt .now{color:var(--ink);font-weight:700}.wt .now i{box-shadow:inset 0 0 0 2.5px var(--ink)}.wtz .num{font-size:26px}
+.vmon{font-size:19px;margin:22px 0 4px}
 /* Oben bei Uhrzeit und WLAN immer dunkel, wie die Menüleiste. Neuere iPhones nehmen die Farbe von dem, was oben fest steht. */
 #oben{position:fixed;inset:0 0 auto;height:var(--top);background:#151515;z-index:2}@media(display-mode:standalone){#oben{height:max(var(--top),4px)}}

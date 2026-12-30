@@ -564,7 +564,7 @@ function hello(p, done, schon) {
   const txt = act ? 'Dein Training läuft noch. Bring es zu Ende!' : done ? any([`${done.name} ist geschafft. Stark!`, 'Für heute erledigt. Sei stolz auf dich!', `${done.name} ist abgehakt. Gut gemacht!`])
     : !S.plan ? 'Such dir einen Plan aus, dann kann es losgehen.' : schon ? `${schon.name} ist geschafft. Jetzt wartet noch ${p.name} auf dich.` : p ? any([`Heute ist ${p.name} dran. Du schaffst das!`, `${p.name} wartet auf dich. Los geht’s!`, `Bereit für ${p.name}? Der erste Schritt ist der schwerste.`, `Jede Einheit zählt. Heute: ${p.name}.`])
     : any(['Heute ist Pause. Erholung macht dich stärker.', 'Ruhetag. Den hast du dir verdient.', 'Heute darf dein Körper auftanken.']);
-  const tags = [!soll && wk ? `${wk} ${wk === 1 ? 'Einheit' : 'Einheiten'} diese Woche` : '', st.cur ? `Serie: ${wochen(st.cur)}` : '', S.settings.goals?.includes('ab') && diff <= -.5 ? `${fmt(-diff, 1)} kg leichter als am Anfang` : ''].filter(Boolean);
+  const tags = [!S.plan && wk ? `${wk} ${wk === 1 ? 'Einheit' : 'Einheiten'} diese Woche` : '', st.cur ? `Serie: ${wochen(st.cur)}` : '', S.settings.goals?.includes('ab') && diff <= -.5 ? `${fmt(-diff, 1)} kg leichter als am Anfang` : ''].filter(Boolean);
   return `<section class="hello"><p class="hd">${day(t).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</p><div class="hi1"><div><h1>Hallo${n ? ' ' + esc(n) : ''}!</h1></div>${BOLT}</div><p class="ht1">${esc(txt)}</p>${tags.length ? `<div class="tags">${tags.map(x => `<span>${x}</span>`).join('')}</div>` : ''}</section>`;
 }
 
@@ -618,9 +618,9 @@ const V = {
       h += `<section class="hero ${x ? col(x.color) : 'w'}"><div class="hfig">${fig}</div><span class="chip">${act ? 'Läuft gerade' : done ? 'Geschafft' : 'Heute'}</span><h2>${esc(x ? x.name : 'Pause')}</h2>`
         + (act ? `<p class="meta">${act.kind ? 'Mach da weiter, wo du aufgehört hast.' : `Geschaffte Sätze: ${act.ex.reduce((a, e) => a + e.sets.filter(s => s.ok).length, 0)}`}</p><div class="acts"><button class="btn" data-a="gym">Weiter trainieren</button></div>`
           : done ? `<p class="meta">${done.kind ? doneTxt(done) : `${(n => `${n} ${n === 1 ? 'Satz' : 'Sätze'}`)(done.ex.reduce((a, e) => a + e.sets.length, 0))}, ${fmt(vol(done))} kg bewegt`}</p><div class="acts"><button class="btn two" data-a="other">Noch ein Training</button></div>`
-          : p ? `<p class="meta">${p.kind ? about(p) : `${p.ex.length} Übungen, ${sets} Sätze`}</p><div class="acts"><button class="btn" data-a="start" data-v="${esc(p.id)}">${p.kind === 'sport' ? 'Als erledigt eintragen' : p.kind ? KIND[p.kind] + ' starten' : 'Training starten'}</button><button class="btn two" data-a="other">Spontan trainieren</button></div>${p.kind === 'hiit' ? `<button class="link hk" data-a="course" data-v="${esc(p.id)}">Ich mache das als Kurs</button>` : ''}`
+          : p ? `<p class="meta">${p.kind ? about(p) : `${p.ex.length} ${p.ex.length === 1 ? 'Übung' : 'Übungen'}, ${sets} ${sets === 1 ? 'Satz' : 'Sätze'}`}</p><div class="acts"><button class="btn" data-a="start" data-v="${esc(p.id)}">${p.kind === 'sport' ? 'Als erledigt eintragen' : p.kind ? KIND[p.kind] + ' starten' : 'Training starten'}</button><button class="btn two" data-a="other">Spontan trainieren</button></div>${p.kind === 'hiit' ? `<button class="link hk" data-a="course" data-v="${esc(p.id)}">Ich mache das als Kurs</button>` : ''}`
           : `<p class="meta">Heute ist kein Training geplant.</p><div class="acts"><button class="btn" data-a="other">Trotzdem trainieren</button></div>`) + '</section>';
-      h += wochenziel(p && !done);
+      h += wocheHome();
     }
     return h + crewHome() + backupHint() + foodHead(t, `<button class="btn two wide" style="margin-top:18px" data-a="food">Essen eintragen</button>`);
   },
@@ -718,14 +718,14 @@ function backupDays() {
   const from = S.settings.backup || [...Object.values(S.workouts).map(w => w.date), ...Object.keys(S.weights), ...Object.keys(S.body), ...Object.keys(S.food).filter(d => items(d).length)].sort()[0];
   return from ? Math.round((day(iso()) - day(from)) / 864e5) : 0;
 }
-// Wochenziel auf der Startseite: jedes geplante Training legt auf beiden Seiten eine Scheibe in seiner Farbe auf die Hantel. Die Wochentage stehen beim Plan.
-function wochenziel(offen) {
-  if (!S.plan.week.some(Boolean)) return '';
-  const t = iso(), { n, plus, ok } = streak().now, g = soll(), l = history().filter(w => !w.x && monday(w.date) === monday(t)).reverse(), z = Math.min(7, Math.max(g, n)), b = Math.min(24, 112 / z - 3);
-  const platte = (x, i) => `<rect class="${l[i] ? 'v ' + col(l[i].color) : ''}" x="${x.toFixed(1)}" y="${5 + i * 2}" width="${b.toFixed(1)}" height="${82 - i * 4}" rx="5"/>`;
-  const hantel = `<svg class="wzh" viewBox="0 0 340 92" aria-hidden="true"><path class="st" d="M8 46H332"/><path class="gr" d="M122 46H218"/>${[...Array(z)].map((_, i) => platte(224 + i * (b + 3), i) + platte(116 - b - i * (b + 3), i)).join('')}</svg>`;
-  const k = [1, 2, 3, 4, 5, 6, 7].find(i => planned(shift(t, i))), q = planned(shift(t, k)), wann = k === 1 ? 'morgen' : `am ${k === 7 ? 'nächsten ' : ''}${WDL[wd(shift(t, k))]}`;
-  return `<section class="sec"><h2>${ok ? 'Wochenziel geschafft' : 'Dein Wochenziel'}${ok ? CHECK : ''}</h2>${hantel}<p class="wzt"><span class="num">${n} von ${g}</span> ${g === 1 ? 'Training' : 'Trainings'}${plus ? `, dazu ${plus} zusätzlich` : ''}</p><p class="mut">${offen ? 'Danach' : 'Als Nächstes'}: ${esc(q.name)} ${wann}</p></section>`;
+// Woche auf der Startseite: je Tag eine Kachel mit dem, was wirklich gemacht wurde, auch Extra-Sport. Offene Plantage zeigen nur ihr Zeichen. Der Plan selbst steht unter Plan.
+function wocheHome() {
+  const t = iso(), m = monday(t), { n, ok } = streak().now, g = S.plan.week.filter(Boolean).length, alle = history();
+  const tage = WD.map((w, i) => {
+    const d = shift(m, i), p = byId(S.plan.week[i]), l = alle.filter(x => x.date === d), x = l.find(x => p && x.dayId === p.id) || l[0], y = l.find(y => y !== x && col(y.color) !== col(x.color)), z = x || p;
+    return `<li class="${d === t ? 'now' : ''}" aria-label="${WDL[i]}: ${x ? l.map(x => esc(x.name)).join(' und ') + ', erledigt' : p ? esc(p.name) + (d < t ? ', nicht gemacht' : ', geplant') : 'Pause'}"><span>${w}</span><i class="${x ? 'done ' + col(x.color) : p && d >= t ? 'offen ' + col(p.color) : ''}">${y ? `<u class="${col(y.color)}"></u>` : ''}${z ? kIcon(z) : `<b>${+d.slice(8)}</b>`}</i></li>`;
+  }).join('');
+  return `<section class="sec"><div class="row"><h2>Diese Woche</h2><p class="wtz"><span class="num">${g ? `${n} von ${g}` : alle.filter(x => x.date >= m && x.date <= t).length}</span> geschafft${g && ok ? CHECK : ''}</p></div><ul class="wt">${tage}</ul></section>`;
 }
 function backupHint() {
   const n = backupDays(); if (!S.local || act || n < 14 || S.settings.bkLater > iso()) return '';
