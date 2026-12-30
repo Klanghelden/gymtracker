@@ -1241,17 +1241,41 @@ let rest = null, tick = null, saveT = null, audio = null, cur = 0;
 const P = [[25, 'r', 72, 17], [20, 'b', 72, 15], [15, 'y', 72, 13], [10, 'g', 72, 11], [5, 'w', 46, 10], [2.5, 'k', 38, 9], [1.25, 'k', 30, 7]];
 function saveAct() { clearTimeout(saveT); saveT = setTimeout(() => { if (act) put('main', 'active', clone(act)); }, 700); }
 function openGym() { if (!act) return; keepOn(); if (act.kind) return openHi(); gym.className = col(act.color); const i = act.ex.findIndex(e => e.sets.some(s => !s.ok)); cur = Math.max(0, i); drawGym(); if (!gym.open) { (gym.showModal(), MV.run()); gym.focus(); } clearInterval(tick); tick = setInterval(clock, 500); snap(); }
-gym.addEventListener('close', () => { if (act?.kind) hiPause(); wake?.release().catch(() => {}); wake = null; clearInterval(tick); clearTimeout(saveT); if (act) put('main', 'active', clone(act)); else render(); snap(); });
-gym.addEventListener('cancel', e => { if (sheet.open) e.preventDefault(); });
+gym.addEventListener('close', () => { npAus(); if (act?.kind) hiPause(); wake?.release().catch(() => {}); wake = null; clearInterval(tick); clearTimeout(saveT); if (act) put('main', 'active', clone(act)); else render(); snap(); });
+gym.addEventListener('cancel', e => { if (sheet.open) e.preventDefault(); else if (np) { e.preventDefault(); npAus(); } });
 const mmss = n => Math.floor(n / 60) + ':' + pad(n % 60);
 // Kopfzeile im Training: Pfeil nach unten legt das Training ab, „Fertig“ schließt es ab
 const gymTop = (mid, end) => `<div class="gt"><button class="gmin" data-a="min" aria-label="Training ablegen und später weitermachen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button><div>${mid}</div><button class="gend" ${end}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg>Fertig</button></div>`;
 const noteOf = n => S.notes?.list?.[n] || '';
+// Eigenes Tastenfeld für Kilo und Wiederholungen. Die Felder sind schreibgeschützt, damit die Tastatur vom Handy zu bleibt.
+let np = null;
+const npEl = () => np && $(`#${np.g}-${np.i}-${np.j}`);
+function npAn(t) {
+  if (npEl() === t) return; npAus(true); np = { i: t.dataset.i, j: t.dataset.j, g: t.dataset.g, neu: true, at: Date.now() }; t.classList.add('nkan');
+  const kg = np.g === 'kg', b = document.createElement('div'); b.id = 'nkp'; b.setAttribute('role', 'group'); b.setAttribute('aria-label', 'Tastenfeld');
+  b.innerHTML = `<div class="keys">${['1', '2', '3', '4', '5', '6', '7', '8', '9', kg ? ',' : '', '0', 'del'].map(k => k ? `<button type="button" data-a="npkey" data-v="${k}" ${k === 'del' ? DEL : k === ',' ? 'aria-label="Komma">,' : '>' + k}</button>` : '<i></i>').join('')}<button type="button" class="nkw" data-a="npgo">${kg ? 'Weiter' : 'Fertig'}</button></div>`;
+  b.addEventListener('mousedown', e => e.preventDefault()); gym.append(b); gym.classList.add('nko');
+  // Die Zeile muss zwischen Kopf und Tastenfeld zu sehen sein
+  const z = t.closest('.set').getBoundingClientRect(), o = $('.gh', gym).getBoundingClientRect().bottom + 8, u = b.getBoundingClientRect().top - 12; if (z.bottom > u) gym.scrollTop += z.bottom - u; else if (z.top < o) gym.scrollTop -= o - z.top;
+}
+function npAus(weiter) {
+  if (!np) return; const t = npEl(); np = null; $('#nkp')?.remove();
+  if (t) { t.classList.remove('nkan'); t.value = inp(num(t.value)); if (!weiter) t.blur(); } if (!weiter) gym.classList.remove('nko');
+}
+function npKey(k) {
+  const t = npEl(); if (!t) return; let v = t.value; const kg = np.g === 'kg';
+  if (k === 'del') v = v.slice(0, -1); else if (k === ',') { if (!kg) return; if (!v.includes(',')) v = (v || '0') + ','; else if (np.neu) v = '0,'; } else { v = np.neu || v === '0' ? k : v + k; if (!(kg ? /^\d{1,4}(,\d{0,2})?$/ : /^\d{1,4}$/).test(v)) return; }
+  np.neu = false; t.value = v; t.dispatchEvent(new Event('input', { bubbles: true }));
+}
+function npGo() { if (np?.g === 'kg') $(`#r-${np.i}-${np.j}`).focus(); else npAus(); }
+// Beim Antippen kann die Zeile unter dem Finger wegrollen, dieser Klick darf das Feld nicht gleich wieder schließen
+document.addEventListener('click', e => { if (np && Date.now() - np.at > 350 && !e.target.closest('#nkp') && !e.target.dataset.g) npAus(); }, true);
 function drawGym() {
+  npAus();
   const y = gym.scrollTop;
   gym.innerHTML = `<div class="gh">${gymTop(`<small>${esc(act.name)}</small><span class="num" id="clock"></span>`, 'data-a="sheet" data-v="finish"')}<div id="now"></div><div class="gp" aria-hidden="true"><b id="gp"></b></div></div><div class="gw"><div class="row rp0"><span>Satzpause<small>Startet, sobald du einen Satz abhakst</small></span><div class="stp" role="group" aria-label="Satzpause"><button data-a="rstep" data-v="-15" aria-label="15 Sekunden kürzer">−</button><b id="rlen">${mmss(restLen())}</b><button data-a="rstep" data-v="15" aria-label="15 Sekunden länger">+</button></div></div>${act.ex.map((e, i) => {
     const l = lastFor(e.n), m = !e.u && mehrKg(e.n, act.dayId, e.r), up = m && e.sets.some(s => !s.ok && s.kg === m.kg);
-    return `<section class="ex"><div class="row"><button class="icb" data-a="how" data-v="${esc(e.n)}" aria-label="${esc(e.n)}: So geht’s">${exIcon(e.n)}</button><h3 style="flex:1">${esc(e.n)}</h3><button class="ico" data-a="gdel" data-v="${i}" aria-label="${esc(e.n)} entfernen">×</button></div><small>${e.r ? 'Ziel ' + esc(e.r) + (e.u ? ' ' : ' Wdh. ') : ''}${l.length ? 'Letztes Mal: ' + l.map(s => setTxt(s, e.u)).join(', ') : ''}</small><button class="nz ${noteOf(e.n) ? 'da' : ''}" data-a="note" data-v="${i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4l3.5 3.5L8.5 19zM14 6.5l3.5 3.5"/></svg><span>${esc(noteOf(e.n)) || 'Notiz'}</span></button>${up ? `<div class="mkg"><p><b>Zeit für mehr Gewicht</b><span>${fmt(m.kg, 2)} kg hast du zweimal geschafft.</span></p><button class="btn" data-a="mehrkg" data-v="${i}">${fmt(m.neu, 2)} kg nehmen</button></div>` : ''}<div class="set sh" aria-hidden="true"><span></span><span>${e.u === 'min' ? '' : 'kg'}</span><span>${UN[e.u || '']}</span><span></span></div>${e.sets.map((s, j) => `<div class="set ${s.ok ? 'ok' : ''} ${e.u === 'min' ? 'nokg' : ''}"><span class="num" style="font-size:20px">${j + 1}</span><input id="kg-${i}-${j}" data-i="${i}" data-j="${j}" data-g="kg" inputmode="decimal" value="${inp(s.kg)}" autocomplete="off" aria-label="Satz ${j + 1} Gewicht in kg"><input id="r-${i}-${j}" data-i="${i}" data-j="${j}" data-g="r" inputmode="numeric" value="${s.r || ''}" autocomplete="off" aria-label="Satz ${j + 1} ${UN[e.u || '']}"><button data-a="ok" data-v="${i}" data-x="${j}" aria-pressed="${!!s.ok}" aria-label="Satz ${j + 1} geschafft"><svg viewBox="0 0 24 24"><path d="M4 13l5 5L20 6"/></svg></button></div>`).join('')}<div class="row"><button class="link" data-a="gadd" data-v="${i}">Satz dazu</button>${e.sets.length > 1 ? `<button class="link" data-a="gsub" data-v="${i}">Letzten Satz weg</button>` : ''}</div></section>`;
+    return `<section class="ex"><div class="row"><button class="icb" data-a="how" data-v="${esc(e.n)}" aria-label="${esc(e.n)}: So geht’s">${exIcon(e.n)}</button><h3 style="flex:1">${esc(e.n)}</h3><button class="ico" data-a="gdel" data-v="${i}" aria-label="${esc(e.n)} entfernen">×</button></div><small>${e.r ? 'Ziel ' + esc(e.r) + (e.u ? ' ' : ' Wdh. ') : ''}${l.length ? 'Letztes Mal: ' + l.map(s => setTxt(s, e.u)).join(', ') : ''}</small><button class="nz ${noteOf(e.n) ? 'da' : ''}" data-a="note" data-v="${i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4l3.5 3.5L8.5 19zM14 6.5l3.5 3.5"/></svg><span>${esc(noteOf(e.n)) || 'Notiz'}</span></button>${up ? `<div class="mkg"><p><b>Zeit für mehr Gewicht</b><span>${fmt(m.kg, 2)} kg hast du zweimal geschafft.</span></p><button class="btn" data-a="mehrkg" data-v="${i}">${fmt(m.neu, 2)} kg nehmen</button></div>` : ''}<div class="set sh" aria-hidden="true"><span></span><span>${e.u === 'min' ? '' : 'kg'}</span><span>${UN[e.u || '']}</span><span></span></div>${e.sets.map((s, j) => `<div class="set ${s.ok ? 'ok' : ''} ${e.u === 'min' ? 'nokg' : ''}"><span class="num" style="font-size:20px">${j + 1}</span><input id="kg-${i}-${j}" data-i="${i}" data-j="${j}" data-g="kg" readonly inputmode="none" value="${inp(s.kg)}" autocomplete="off" aria-label="Satz ${j + 1} Gewicht in kg"><input id="r-${i}-${j}" data-i="${i}" data-j="${j}" data-g="r" readonly inputmode="none" value="${s.r || ''}" autocomplete="off" aria-label="Satz ${j + 1} ${UN[e.u || '']}"><button data-a="ok" data-v="${i}" data-x="${j}" aria-pressed="${!!s.ok}" aria-label="Satz ${j + 1} geschafft"><svg viewBox="0 0 24 24"><path d="M4 13l5 5L20 6"/></svg></button></div>`).join('')}<div class="row"><button class="link" data-a="gadd" data-v="${i}">Satz dazu</button>${e.sets.length > 1 ? `<button class="link" data-a="gsub" data-v="${i}">Letzten Satz weg</button>` : ''}</div></section>`;
   }).join('')}<button class="btn two wide" style="margin-top:20px" data-a="gpick">Übungen hinzufügen</button><button class="btn wide" style="margin-top:10px" data-a="sheet" data-v="finish">Training abschließen</button></div><div class="rest" id="rest" hidden><span class="num" id="rt"></span><button data-a="more">+30 s</button><button data-a="skip">Weiter</button></div>`;
   gym.scrollTop = y; drawNow(); clock();
 }
@@ -1455,6 +1479,7 @@ const A = {
     } else { rest = null; delete e.pr; }
     drawNow(); clock(); saveAct();
   },
+  npkey: npKey, npgo: npGo,
   mehrkg(i) { const e = act.ex[i], m = mehrKg(e.n, act.dayId, e.r); if (!m) return; e.sets.forEach(s => { if (!s.ok && s.kg === m.kg) s.kg = m.neu; }); cur = +i; drawGym(); saveAct(); },
   gadd(i) { const s = act.ex[i].sets, l = s.at(-1); s.push({ kg: l?.kg || 0, r: l?.r || 0, ok: false }); cur = +i; drawGym(); saveAct(); },
   gsub(i) { act.ex[i].sets.pop(); drawGym(); saveAct(); },
@@ -1640,7 +1665,7 @@ document.addEventListener('input', e => {
   else if (/^f-(kcal|p|c|f)$/.test(t.id)) foodBase = null;
   if (sheet.open) snap();
 });
-document.addEventListener('focusin', e => { if (e.target.dataset?.g) { cur = +e.target.dataset.i; drawNow(); e.target.select(); } else if (e.target.id === 'f-g') e.target.select(); });
+document.addEventListener('focusin', e => { if (e.target.dataset?.g) { cur = +e.target.dataset.i; drawNow(); npAn(e.target); } else if (e.target.id === 'f-g') e.target.select(); });
 document.addEventListener('change', async e => {
   if (e.target.id === 'm-date') { const d = e.target.value; ms.d = d && d <= iso() ? d : iso(); ms.neu = true; redraw(); return; }
   if (e.target.id === 'w-date') { if (!e.target.value || e.target.value > iso()) e.target.value = iso(); wg.d = e.target.value; $('#wgdt').textContent = nice(wg.d); return; }
@@ -1652,6 +1677,7 @@ document.addEventListener('click', e => { if (e.target.id === 'w-date') try { e.
 // Am Computer geht auch die normale Tastatur
 document.addEventListener('keydown', e => {
   if (e.target.id === 'rq' && e.key === 'Enter') { e.preventDefault(); e.target.blur(); return; }
+  if (np && !sheet.open && e.target.dataset.g && !e.metaKey && !e.ctrlKey) { const k = e.key === 'Backspace' ? 'del' : e.key === '.' ? ',' : e.key; if (/^(\d|,|del)$/.test(k)) { e.preventDefault(); npKey(k); } else if (e.key === 'Enter') { e.preventDefault(); npGo(); } return; }
   if (open?.name === 'mass' && sheet.open && !e.metaKey && !e.ctrlKey && e.target.id !== 'm-date') { const k = e.key === 'Backspace' ? 'del' : e.key === '.' ? ',' : e.key; if (/^(\d|,|del)$/.test(k)) { e.preventDefault(); mKey(k); } return; }
   if (open?.name !== 'weight' || !sheet.open || e.metaKey || e.ctrlKey || e.target.id === 'w-date') return;
   const k = e.key === 'Backspace' ? 'del' : e.key === '.' ? ',' : e.key; if (/^(\d|,|del)$/.test(k)) { e.preventDefault(); A.key(k); } else if (e.key === 'Enter' && wgOk() && e.target.id !== 'wgb' && e.target.dataset.a !== 'close') { e.preventDefault(); $('#sheet form').requestSubmit(); }
