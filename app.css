@@ -397,3 +397,4 @@ i.mp,.mc-p .bar b{background:var(--mp)}i.mc,.mc-c .bar b{background:var(--mk)}i.
 .ekp{flex:1 0 100%;padding:4px 0 16px}.ekp .effs button{min-height:42px;padding:0 4px;font-size:15px}#sheet .ekp .keys{margin-top:10px}.ekp .keys button{min-height:46px;font-size:26px}
 .ekl span{hyphens:auto;-webkit-hyphens:auto}
 .ekl .ekc{flex:none;width:41px;min-height:54px;padding:0 13px 0 0;display:grid;place-items:center start}#sheet .ekp input{margin:2px 0 10px}
+.rzbt.rzbt{grid-template-columns:auto 1fr}#sheet .rzbt .btn.two{padding:0 18px}
