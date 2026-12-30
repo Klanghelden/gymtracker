@@ -268,6 +268,14 @@ function record(e, sets, before = Infinity) {
   const val = !e.u && [...old, ...sets].some(s => s.kg) ? e1 : s => s.r, top = sets.reduce((a, s) => val(s) > val(a) ? s : a);
   return val(top) > Math.max(...old.map(val)) + .01 ? top : null;
 }
+// Mehr Gewicht vorschlagen: zweimal hintereinander mit demselben Gewicht drei Sätze (oder alle, wenn weniger geplant sind) und jedes Mal genug Wiederholungen
+function mehrKg(n, dayId, ziel) {
+  if (n === 'Klimmzüge mit Unterstützung') return null; // hier hilft das Gewicht mit
+  const p = byId(dayId)?.ex.find(e => e.n === n), r = ziel || p?.r || EXBY[n]?.r || '', need = Math.min(3, Math.round(num(p?.s)) || 3), min = parseInt(r) || 1; if (unit(r)) return null;
+  const z = history().filter(w => !w.kind).map(w => w.ex.find(e => e.n === n)).filter(Boolean).slice(0, 2).map(e => { const kg = e.u ? 0 : Math.max(...e.sets.map(s => s.kg)), t = e.sets.filter(s => s.kg === kg); return t.length >= need && t.every(s => s.r >= min) ? kg : 0; });
+  if (z.length < 2 || !z[0] || z[0] !== z[1]) return null; const kg = z[0];
+  return { kg, neu: kg + (kg < 10 ? 1 : kg >= 80 && !EXBY[n]?.b ? 5 : 2.5) };
+}
 const monday = s => shift(s, -wd(s)), soll = () => Math.max(1, S.plan?.week.filter(Boolean).length || 0), wochen = n => `${n} ${n === 1 ? 'Woche' : 'Wochen'}`;
 // Zusätzlich (x: 1) ist ein Training an einem freien Tag oder das zweite an einem Trainingstag. Es zählt nicht zu den geplanten Einheiten.
 // Verpasstes nachgeholt: vor diesem Tag war diese Woche mehr geplant als gemacht. Das zählt für die Serie, auch an einem freien Tag.
@@ -357,7 +365,8 @@ let sm = null;
 function summary(w, undo) {
   const last = history().find(x => x.start < w.start && x.dayId === w.dayId && x.name === w.name && !x.kind === !w.kind), st = streak(), today = monday(w.date) === monday(iso());
   const pr = w.kind ? [] : w.ex.map(e => { const s = record(e, e.sets, w.start); return s && [e.n, setTxt(s, e.u)]; }).filter(Boolean), more = last && !w.kind ? vol(w) - vol(last) : 0;
-  sm = { w, undo, pr, more, st, today, hit: today && !w.x && st.now.ok && st.now.n === soll() }; openSheet('sum'); if (pr.length || sm.hit) party(pr.length && sm.hit ? 140 : 90);
+  const up = w.kind ? [] : w.ex.map(e => { const m = !e.u && mehrKg(e.n, w.dayId); return m && [e.n, fmt(m.neu, 2) + ' kg']; }).filter(Boolean);
+  sm = { w, undo, up, pr, more, st, today, hit: today && !w.x && st.now.ok && st.now.n === soll() }; openSheet('sum'); if (pr.length || sm.hit) party(pr.length && sm.hit ? 140 : 90);
 }
 
 // ---------- Begrüßung ----------
@@ -957,10 +966,11 @@ const SH = {
 <h3 class="rz3">Eine Portion eintragen</h3>${S.day === iso() ? '' : `<p class="mut">Für ${nice(S.day).replace('Gestern', 'gestern')}</p>`}<div class="meals" role="group" aria-label="Eintragen bei">${Object.entries(MEALS).map(([k, [n]]) => `<button type="button" data-a="reat" data-v="${k}" aria-pressed="${rz.e === k}">${mealSvg(k)}${n}</button>`).join('')}</div>
 <div class="pbot hbt"><button class="btn two" data-a="rback">Alle Rezepte</button><button class="btn" data-a="rlog" data-v="${id}">Eintragen</button></div>`; },
   sum: () => {
-    const { w, pr, more, st, today, hit, undo } = sm, sets = w.ex.reduce((a, e) => a + e.sets.length, 0), kg = vol(w), n = S.settings.name, left = soll() - st.now.n;
+    const { w, up, pr, more, st, today, hit, undo } = sm, sets = w.ex.reduce((a, e) => a + e.sets.length, 0), kg = vol(w), n = S.settings.name, left = soll() - st.now.n;
     const f = [[fmt(w.min), w.min === 1 ? 'Minute' : 'Minuten'], ...(w.kind === 'sport' ? [] : [[fmt(sets), w.home ? (sets === 1 ? 'Übung' : 'Übungen') : w.kind ? (sets === 1 ? 'Intervall' : 'Intervalle') : sets === 1 ? 'Satz' : 'Sätze']]), ...(kg ? [[fmt(kg), 'kg bewegt']] : []), ...(w.kcal ? [[fmt(w.kcal), 'kcal, etwa']] : [])];
     return head(`Stark${n ? ', ' + esc(n) : ''}!`) + `<p class="mut">${esc(w.name)}, ${nice(w.date).replace(/^(Heute|Gestern)$/, x => x.toLowerCase())}</p><div class="sums">${f.map(([a, b]) => `<div><span class="num">${a}</span><small>${b}</small></div>`).join('')}</div>`
       + (pr.length ? `<div class="prs"><h3>${pr.length === 1 ? 'Neue Bestleistung' : 'Neue Bestleistungen'}</h3><ul>${pr.map(([a, b]) => `<li><span>${esc(a)}</span><b>${b}</b></li>`).join('')}</ul></div>` : '')
+      + (up.length ? `<div class="prs"><h3>Nächstes Mal mehr Gewicht</h3><ul>${up.map(([a, b]) => `<li><span>${esc(a)}</span><b>${b}</b></li>`).join('')}</ul></div>` : '')
       + (more > 0 ? `<p class="suml">${fmt(more)} kg mehr bewegt als beim letzten Mal.</p>` : '')
       + (w.x ? `<p class="suml"><b>Das war eine zusätzliche Einheit. Stark!</b></p>` : '')
       + (today ? `<p class="suml">${st.now.ok ? `<b>${hit ? 'Wochenziel geschafft!' : 'Dein Wochenziel hast du schon geschafft.'}</b> Deine Serie: ${wochen(st.cur)} am Stück.` : `Diese Woche: ${st.now.n} von ${soll()} Einheiten. ${left === 1 ? 'Noch eine' : `Noch ${left}`} bis zum Wochenziel.`}</p>` : '')
@@ -1240,8 +1250,8 @@ const noteOf = n => S.notes?.list?.[n] || '';
 function drawGym() {
   const y = gym.scrollTop;
   gym.innerHTML = `<div class="gh">${gymTop(`<small>${esc(act.name)}</small><span class="num" id="clock"></span>`, 'data-a="sheet" data-v="finish"')}<div id="now"></div><div class="gp" aria-hidden="true"><b id="gp"></b></div></div><div class="gw"><div class="row rp0"><span>Satzpause<small>Startet, sobald du einen Satz abhakst</small></span><div class="stp" role="group" aria-label="Satzpause"><button data-a="rstep" data-v="-15" aria-label="15 Sekunden kürzer">−</button><b id="rlen">${mmss(restLen())}</b><button data-a="rstep" data-v="15" aria-label="15 Sekunden länger">+</button></div></div>${act.ex.map((e, i) => {
-    const l = lastFor(e.n);
-    return `<section class="ex"><div class="row"><button class="icb" data-a="how" data-v="${esc(e.n)}" aria-label="${esc(e.n)}: So geht’s">${exIcon(e.n)}</button><h3 style="flex:1">${esc(e.n)}</h3><button class="ico" data-a="gdel" data-v="${i}" aria-label="${esc(e.n)} entfernen">×</button></div><small>${e.r ? 'Ziel ' + esc(e.r) + (e.u ? ' ' : ' Wdh. ') : ''}${l.length ? 'Letztes Mal: ' + l.map(s => setTxt(s, e.u)).join(', ') : ''}</small><button class="nz ${noteOf(e.n) ? 'da' : ''}" data-a="note" data-v="${i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4l3.5 3.5L8.5 19zM14 6.5l3.5 3.5"/></svg><span>${esc(noteOf(e.n)) || 'Notiz'}</span></button><div class="set sh" aria-hidden="true"><span></span><span>${e.u === 'min' ? '' : 'kg'}</span><span>${UN[e.u || '']}</span><span></span></div>${e.sets.map((s, j) => `<div class="set ${s.ok ? 'ok' : ''} ${e.u === 'min' ? 'nokg' : ''}"><span class="num" style="font-size:20px">${j + 1}</span><input id="kg-${i}-${j}" data-i="${i}" data-j="${j}" data-g="kg" inputmode="decimal" value="${inp(s.kg)}" autocomplete="off" aria-label="Satz ${j + 1} Gewicht in kg"><input id="r-${i}-${j}" data-i="${i}" data-j="${j}" data-g="r" inputmode="numeric" value="${s.r || ''}" autocomplete="off" aria-label="Satz ${j + 1} ${UN[e.u || '']}"><button data-a="ok" data-v="${i}" data-x="${j}" aria-pressed="${!!s.ok}" aria-label="Satz ${j + 1} geschafft"><svg viewBox="0 0 24 24"><path d="M4 13l5 5L20 6"/></svg></button></div>`).join('')}<div class="row"><button class="link" data-a="gadd" data-v="${i}">Satz dazu</button>${e.sets.length > 1 ? `<button class="link" data-a="gsub" data-v="${i}">Letzten Satz weg</button>` : ''}</div></section>`;
+    const l = lastFor(e.n), m = !e.u && mehrKg(e.n, act.dayId, e.r), up = m && e.sets.some(s => !s.ok && s.kg === m.kg);
+    return `<section class="ex"><div class="row"><button class="icb" data-a="how" data-v="${esc(e.n)}" aria-label="${esc(e.n)}: So geht’s">${exIcon(e.n)}</button><h3 style="flex:1">${esc(e.n)}</h3><button class="ico" data-a="gdel" data-v="${i}" aria-label="${esc(e.n)} entfernen">×</button></div><small>${e.r ? 'Ziel ' + esc(e.r) + (e.u ? ' ' : ' Wdh. ') : ''}${l.length ? 'Letztes Mal: ' + l.map(s => setTxt(s, e.u)).join(', ') : ''}</small><button class="nz ${noteOf(e.n) ? 'da' : ''}" data-a="note" data-v="${i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4l3.5 3.5L8.5 19zM14 6.5l3.5 3.5"/></svg><span>${esc(noteOf(e.n)) || 'Notiz'}</span></button>${up ? `<div class="mkg"><p><b>Zeit für mehr Gewicht</b><span>${fmt(m.kg, 2)} kg hast du zweimal geschafft.</span></p><button class="btn" data-a="mehrkg" data-v="${i}">${fmt(m.neu, 2)} kg nehmen</button></div>` : ''}<div class="set sh" aria-hidden="true"><span></span><span>${e.u === 'min' ? '' : 'kg'}</span><span>${UN[e.u || '']}</span><span></span></div>${e.sets.map((s, j) => `<div class="set ${s.ok ? 'ok' : ''} ${e.u === 'min' ? 'nokg' : ''}"><span class="num" style="font-size:20px">${j + 1}</span><input id="kg-${i}-${j}" data-i="${i}" data-j="${j}" data-g="kg" inputmode="decimal" value="${inp(s.kg)}" autocomplete="off" aria-label="Satz ${j + 1} Gewicht in kg"><input id="r-${i}-${j}" data-i="${i}" data-j="${j}" data-g="r" inputmode="numeric" value="${s.r || ''}" autocomplete="off" aria-label="Satz ${j + 1} ${UN[e.u || '']}"><button data-a="ok" data-v="${i}" data-x="${j}" aria-pressed="${!!s.ok}" aria-label="Satz ${j + 1} geschafft"><svg viewBox="0 0 24 24"><path d="M4 13l5 5L20 6"/></svg></button></div>`).join('')}<div class="row"><button class="link" data-a="gadd" data-v="${i}">Satz dazu</button>${e.sets.length > 1 ? `<button class="link" data-a="gsub" data-v="${i}">Letzten Satz weg</button>` : ''}</div></section>`;
   }).join('')}<button class="btn two wide" style="margin-top:20px" data-a="gpick">Übungen hinzufügen</button><button class="btn wide" style="margin-top:10px" data-a="sheet" data-v="finish">Training abschließen</button></div><div class="rest" id="rest" hidden><span class="num" id="rt"></span><button data-a="more">+30 s</button><button data-a="skip">Weiter</button></div>`;
   gym.scrollTop = y; drawNow(); clock();
 }
@@ -1445,6 +1455,7 @@ const A = {
     } else { rest = null; delete e.pr; }
     drawNow(); clock(); saveAct();
   },
+  mehrkg(i) { const e = act.ex[i], m = mehrKg(e.n, act.dayId, e.r); if (!m) return; e.sets.forEach(s => { if (!s.ok && s.kg === m.kg) s.kg = m.neu; }); cur = +i; drawGym(); saveAct(); },
   gadd(i) { const s = act.ex[i].sets, l = s.at(-1); s.push({ kg: l?.kg || 0, r: l?.r || 0, ok: false }); cur = +i; drawGym(); saveAct(); },
   gsub(i) { act.ex[i].sets.pop(); drawGym(); saveAct(); },
   gdel(i) { const [e] = act.ex.splice(i, 1); cur = Math.min(cur, Math.max(0, act.ex.length - 1)); drawGym(); saveAct(); toast('Übung entfernt.', 'Rückgängig', () => { act?.ex.splice(i, 0, e); if (act) { drawGym(); saveAct(); } }); },
