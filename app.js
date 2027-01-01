@@ -182,12 +182,40 @@ const setTxt = (s, u = '') => s.kg ? `${fmt(s.kg, 2)} kg × ${s.r}${u ? ' ' + UN
 const KI = {
   kraft: '<path d="M8 12h8M6.500 6.500v11M17.500 6.500v11M3 9.500v5M21 9.500v5"/>',
   hiit: '<path class="f" d="M13.500 2.800L5.500 13.500h5.300l-1.500 7.700 8.700-11.200h-5.500z"/>',
-  mobil: '<circle class="f" cx="12" cy="4.800" r="2.100"/><path d="M12 9.500v4.500M12 9.800L6 14M12 9.800L18 14M4 19.500c3.500.6 6-.8 8-3 2 2.200 4.500 3.600 8 3"/>',
-  ball: '<circle cx="12" cy="12" r="8.800"/><path class="f" d="M12 8.200l3.700 2.700-1.400 4.300H9.700l-1.400-4.300z"/><path d="M12 8V3.500M15.800 11l4.600-1.500M14.300 15.300l2.800 3.800M9.700 15.300l-2.800 3.800M8.200 11L3.600 9.500"/>',
-  zeit: '<circle cx="12" cy="13.500" r="7.500"/><path d="M12 13.500V9.500M9.500 2.800h5M12 2.800V6M18.300 7.200l1.300-1.300"/>'
+  mobil: '<circle class="f" cx="12" cy="4.800" r="2.100"/><path d="M12 9.500v4.500M12 9.800L6 14M12 9.800L18 14M4 19.500c3.500.6 6-.8 8-3 2 2.200 4.500 3.600 8 3"/>'
 };
-const BALL = ['Fußball', 'Rugby', 'Tennis', 'Basketball', 'Handball', 'Volleyball', 'Badminton', 'Squash', 'Padel', 'Tischtennis', 'Hockey', 'Golf'];
-const kIcon = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${KI[isHK(d) ? 'hiit' : d.kind === 'sport' ? (BALL.includes(d.sport) ? 'ball' : 'zeit') : d.kind || 'kraft']}</svg>`;
+// Ein eigenes Zeichen je Sportart. Selbst eingetragene Sportarten bekommen über Stichwörter das ähnlichste, sonst den Stern.
+const KS = {
+  'Fußball': '<circle cx="12" cy="12" r="8.800"/><path class="f" d="M12 8.200l3.700 2.700-1.400 4.300H9.700l-1.400-4.300z"/><path d="M12 8V3.500M15.800 11l4.600-1.500M14.300 15.300l2.800 3.800M9.700 15.300l-2.800 3.800M8.200 11L3.600 9.500"/>',
+  'Jumping Fitness': '<circle class="f" cx="12" cy="3.800" r="2"/><path d="M6.500 5.500L12 8.500l5.500-3M12 8.500V12M12 12l-3.500 3.500M12 12l3.500 3.500M3 18.500c6 2 12 2 18 0M5 19v3M19 19v3"/>',
+  'Rugby': '<path d="M4.500 19.500C2.500 11 10 3 19.500 4.500 21 14 13 21.500 4.500 19.500z"/><path d="M8.500 15.500l7-7M9.800 11.300l2.900 2.900M12.300 8.800l2.900 2.900"/>',
+  'Tennis': '<circle cx="14.500" cy="8.500" r="6"/><path d="M10.200 12.800L3.500 19.500M11.500 7l4.500 4.500M14.500 4.500L18.500 8.500" /><circle class="f" cx="18.500" cy="19" r="2"/>',
+  'Basketball': '<circle cx="12" cy="12" r="8.800"/><path d="M12 3.200v17.600M3.200 12h17.600M5.800 5.800c3.500 3.600 3.500 8.800 0 12.400M18.200 5.800c-3.500 3.600-3.500 8.800 0 12.400"/>',
+  'Handball': '<circle class="f" cx="5.500" cy="4.500" r="2.600"/><circle class="f" cx="13.500" cy="5" r="2"/><path d="M6.500 9.500l6 .5 6.500 2.500M12.500 10L11 15l4.500 2 .5 4.500M11 15l-3 3.500-4.500.5"/>',
+  'Volleyball': '<circle cx="12" cy="12" r="8.800"/><path d="M12 12C11.500 8.500 12.500 5.500 15 3.700M12 12c3.300-1.300 6.400-.6 8.800 1.200M12 12c-2.700 2.200-3.600 5.300-3 8.300M7.500 4.500C6 8.500 7 12 9.700 15.800M20 8.500c-4-1.500-7.500-.5-8.300 0M17.500 18.800c-.8-3-2.500-5-4-6"/>',
+  'Badminton': '<path d="M7.200 12.200L12 3.500M11.800 16.800L20.500 12M9.500 14.500L18 6M12 3.500l6 2.500 2.500 6M9.700 8l6.300 6.300"/><path class="f" d="M6.300 12.800l4.900 4.900a3.500 3.500 0 1 1-4.900-4.900z"/>',
+  'Squash': '<ellipse cx="15" cy="8" rx="4.300" ry="6" transform="rotate(45 15 8)"/><path d="M10.800 12.200L3.500 19.500M12.500 7.500l4 4M15.500 4.500l4 4"/><circle class="f" cx="18" cy="19" r="1.600"/>',
+  'Padel': '<path d="M8.800 13.200C6 8 10 2.800 14.500 3c4 .2 6.500 3 6.500 6.500 0 4.500-5 8-10.200 5.700z"/><path d="M9.300 14.700L4 20"/><path d="M13 7.500h.01M16.500 7.500h.01M13 11h.01M16.500 11h.01"/>',
+  'Tischtennis': '<circle class="f" cx="10.500" cy="9" r="6.500"/><path d="M13.500 14l5 6" stroke-width="3.400"/><circle cx="19.500" cy="7" r="1.700"/>',
+  'Laufen': '<circle class="f" cx="15" cy="4" r="2.100"/><path d="M13 8.500L10.500 14l4.200 2.500-1 5M10.500 14l-2 4H4M13 8.500l-4.500.5-2 3.500M13 8.500l3 3.500 3.500-.5"/>',
+  'Radfahren': '<circle cx="5.700" cy="16" r="3.900"/><circle cx="18.300" cy="16" r="3.900"/><path d="M5.700 16L9 9.500h6.800L12 16H5.700M9 9.500L12 16M18.300 16L15 6.500h2.500M7.500 6.800h3M9 9.500L8.700 7"/>',
+  'Schwimmen': '<circle class="f" cx="18" cy="9.500" r="2.200"/><path d="M4.500 13.500L12 9.500 9 5.800l5.500-1.600M12 9.500l3 3.500M2.500 18c1.600-1.600 3.200-1.600 4.800 0s3.200 1.600 4.700 0 3.200-1.600 4.800 0 3.200 1.600 4.700 0"/>',
+  'Wandern': '<path d="M2.500 19.500L9.300 6.500l4.200 7.800 2.300-3.800 5.700 9z"/><path d="M7.300 10.500l2 1.500 2-1.500"/><circle class="f" cx="18" cy="5.500" r="1.800"/>',
+  'Klettern': '<path d="M3.500 2.500v19"/><circle class="f" cx="12.500" cy="6.500" r="2.100"/><path d="M3.800 5.500L8 9.500l5 2M8.500 10l4.500 1.500V16l-5 1.500-4 1M13 16l2.500 5.500M13 11.500l6-1M19 2.500v8"/>',
+  'Boxen': '<path d="M6.500 16.500V9a5 5 0 0 1 5-5H14a5 5 0 0 1 5 5v2.500a5 5 0 0 1-2 4v1z"/><path d="M6.500 12.500C3 12.500 3 7.500 6.500 8h5a2 2 0 0 1 0 4h-2M7.500 20.500h9"/>',
+  'Kampfsport': '<circle class="f" cx="6.500" cy="4.500" r="2.100"/><path d="M8 9l2.500 5L21 6.500M10.500 14L8 21.500M8 9l5.500-1M8 9l-4.500 3 2.500 2.500"/>',
+  'Yoga': '<path d="M12 4.500c-4 4.500-4 9.500 0 14 4-4.500 4-9.500 0-14z"/><path d="M8.800 9C6.500 8 4.700 8 4.700 8c0 5.500 2.500 9.500 7.300 10.500 4.800-1 7.300-5 7.300-10.500 0 0-1.800 0-4.100 1M4.300 13.500l-2.300.5c1.500 3.500 5 5 10 4.500 5 .5 8.500-1 10-4.500l-2.300-.5"/>',
+  'Tanzen': '<circle class="f" cx="13" cy="4" r="2.100"/><path d="M12.500 8.500L11.500 14M12.500 8.500L7 7.500 4.500 3.500M12.500 8.500l4.500 2.500 3-3M11.500 14l4.500 3-1 4.500M11.500 14L9 17.500l-5 1"/>',
+  'Hockey': '<path d="M17.500 2.500L11 16.500c-1 2.500-3 3.500-5 3.500-3.500 0-3.500-4 0-4h2.500"/><circle class="f" cx="18" cy="18.500" r="2.200"/>',
+  'Inlineskaten': '<path d="M6 3h6v5.500l5.500 2A3.500 3.500 0 0 1 20 14v1.500H6z"/><path d="M9.500 7H12"/><circle class="f" cx="7" cy="19.800" r="1.500"/><circle class="f" cx="13" cy="19.800" r="1.500"/><circle class="f" cx="19" cy="19.800" r="1.500"/>',
+  'Rudern': '<circle class="f" cx="9" cy="4.500" r="2.100"/><path d="M8.500 9L7 14M8.500 9.500l6 1M12 7l7 10.500M2.500 14.500h16M2.500 19.500c1.600-1.600 3.200-1.600 4.800 0s3.200 1.600 4.700 0 3.200-1.600 4.800 0 3.200 1.600 4.700 0"/>',
+  'Skifahren': '<circle class="f" cx="15.500" cy="4" r="2.100"/><path d="M13 8l-4 4 4.500 2-2 4M13 8l4.500 3.500h3M2.500 14.500l17 6.500c1 .3 1.800 0 2.300-.8M8 9L4.500 11.500"/>',
+  'Golf': '<path d="M9 18.500V3l9 3.500L9 10.500"/><path d="M4 18.500c0-1.700 16-1.700 16 0s-16 1.700-16 0z"/>',
+  Sonst: '<path d="M12 3l2.700 5.700 6.300.8-4.600 4.300 1.200 6.200-5.600-3.100L6.400 20l1.200-6.200L3 9.500l6.300-.8z"/>'
+};
+const KSW = [[/schwimm|aqua|kraul|tauch/, 'Schwimmen'], [/langlauf|ski|snowboard/, 'Skifahren'], [/eislauf|skate|rollschuh|schlittschuh/, 'Inlineskaten'], [/jogg|lauf|renn|marathon|sprint/, 'Laufen'], [/rad|bike|spinning|cycling/, 'Radfahren'], [/kletter|boulder/, 'Klettern'], [/wander|spazier|walk|gehen|trekking/, 'Wandern'], [/padel/, 'Padel'], [/tischtennis|ping/, 'Tischtennis'], [/tennis/, 'Tennis'], [/yoga|pilates|dehn|stretch|meditat/, 'Yoga'], [/box/, 'Boxen'], [/karate|judo|kung|taekwon|jiu|mma|ringen|aikido|kampf/, 'Kampfsport'], [/tanz|dance|zumba|ballett/, 'Tanzen'], [/ruder|kanu|kajak|paddel|stand.?up/, 'Rudern'], [/trampolin|jump/, 'Jumping Fitness'], [/hockey/, 'Hockey'], [/volley/, 'Volleyball'], [/fu(ß|ss)ball|kick/, 'Fußball'], [/football/, 'Rugby'], [/golf/, 'Golf']];
+const ksOf = n => KS[n] || KS[(KSW.find(([x]) => x.test((n || '').toLowerCase())) || [])[1]] || KS.Sonst;
+const kIcon = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${isHK(d) ? KI.hiit : d.kind === 'sport' ? ksOf(d.sport) : KI[d.kind || 'kraft']}</svg>`;
 const EFF = { 1: ['Locker', .8], 2: ['Mittel', 1], 3: ['Hart', 1.2] };
 
 // ---------- Mahlzeiten ----------
@@ -627,8 +655,8 @@ const V = {
   plan() {
     if (!S.plan) return `<div class="top"><h1>Plan wählen</h1></div><section class="sec">${splitList()}</section>`;
     return `<div class="top"><h1>${esc(S.plan.name)}</h1><button class="link" data-a="sheet" data-v="splits">Plan wechseln</button> <button class="link" data-a="sheet" data-v="planname" data-x="rename">Umbenennen</button></div>
-${S.plan.days.length ? '' : '<section class="sec"><p class="empty">Dein Plan ist noch leer. Leg einen Trainingstag an und wähle dabei gleich die Wochentage.</p><button class="btn wide" style="margin-top:14px" data-a="edit" data-v="">Trainingstag anlegen</button></section>'}${!S.plan.days.length ? '' : `<section class="sec"><div class="row"><h2>Deine Woche</h2><button class="link" data-a="sheet" data-v="cal">In den Kalender</button></div><ul class="week wkb">${WDL.map((w, i) => { const d = byId(S.plan.week[i]), tag = shift(monday(iso()), i), ok = d && history().some(x => x.date === tag && (x.dayId === d.id || !neben(x, d))); return `<li class="${tag === iso() ? 'now' : ''}"><button data-a="sheet" data-v="weekday" data-x="${i}" aria-label="${w}: ${esc(d ? d.name : 'Pause')}${ok ? ', erledigt' : ''}, ändern"><i class="${d ? col(d.color) : 'off'} ${ok ? 'done' : ''}">${d ? kIcon(d) : ''}</i><b>${WD[i]}</b><span>${esc(d ? d.name : 'Pause')}</span></button></li>`; }).join('')}</ul><p class="wkh">Tippe einen Tag an, um ihn zu ändern.</p></section>
-<section class="sec"><h2>Trainingstage</h2>${S.plan.days.map(d => `<article class="day ${col(d.color)}"><div class="row"><h3>${esc(d.name)}</h3><button class="link" data-a="edit" data-v="${esc(d.id)}">Bearbeiten</button></div>${d.kind ? `<p>${about(d)}</p>` : ''}<ul>${d.kind === 'sport' ? `<li>${sIcon(d.sport)}<span>${esc(d.sport)}</span><span></span></li>` : d.ex.map(e => `<li>${exIcon(e.n)}<span>${esc(e.n)}</span><span>${d.kind ? d.work + ' s' : `${e.s} × ${esc(e.r)}`}</span></li>`).join('')}</ul></article>`).join('')}
+${S.plan.days.length ? '' : '<section class="sec"><p class="empty">Dein Plan ist noch leer. Leg einen Trainingstag an und wähle dabei gleich die Wochentage.</p><button class="btn wide" style="margin-top:14px" data-a="edit" data-v="">Trainingstag anlegen</button></section>'}${!S.plan.days.length ? '' : `<section class="sec"><div class="row"><h2>Deine Woche</h2><button class="link" data-a="sheet" data-v="cal">In den Kalender</button></div>${wochePlan()}<p class="wkh">Tippe einen Tag an, um ihn zu ändern.</p></section>
+<section class="sec"><h2>Trainingstage</h2>${S.plan.days.map(d => `<details class="day ${col(d.color)}"><summary>${kIcon(d)}<span class="t"><b>${esc(d.name)}</b><small>${tagTxt(d)}</small></span></summary><div class="dayi">${d.kind ? `<p>${about(d)}</p>` : ''}<ul>${d.kind === 'sport' ? `<li>${sIcon(d.sport)}<span>${esc(d.sport)}</span><span></span></li>` : d.ex.map(e => `<li>${exIcon(e.n)}<span>${esc(e.n)}</span><span>${d.kind ? d.work + ' s' : `${e.s} × ${esc(e.r)}`}</span></li>`).join('')}</ul><button class="btn wide" data-a="edit" data-v="${esc(d.id)}">Bearbeiten</button></div></details>`).join('')}
 <button class="btn two wide" style="margin-top:14px" data-a="edit" data-v="">Trainingstag hinzufügen</button></section>`}`;
   },
   essen() {
@@ -719,6 +747,15 @@ function backupDays() {
   return from ? Math.round((day(iso()) - day(from)) / 864e5) : 0;
 }
 // Woche auf der Startseite: je Tag eine Kachel mit dem, was wirklich gemacht wurde, auch Extra-Sport. Offene Plantage zeigen nur ihr Zeichen. Der Plan selbst steht unter Plan.
+// Im Plan dieselben Kacheln, aber nur mit dem, was geplant ist. Antippen ändert den Tag.
+function wochePlan() {
+  const t = iso(), m = monday(t), alle = history();
+  return `<ul class="wt">${WD.map((w, i) => {
+    const d = shift(m, i), p = byId(S.plan.week[i]), ok = p && alle.some(x => x.date === d && (x.dayId === p.id || !neben(x, p)));
+    return `<li class="${d === t ? 'now' : ''}"><button data-a="sheet" data-v="weekday" data-x="${i}" aria-label="${WDL[i]}: ${esc(p ? p.name : 'Pause')}${ok ? ', erledigt' : ''}, ändern"><span>${w}</span><i class="${p ? (ok ? 'done ' : 'offen ') + col(p.color) : ''}">${p ? kIcon(p) : `<b>${+d.slice(8)}</b>`}</i></button></li>`;
+  }).join('')}</ul>`;
+}
+const tagTxt = d => { const l = WDL.filter((_, i) => S.plan.week[i] === d.id); return !l.length ? daySub(d) : l.length < 3 ? l.join(' und ') : l.length === 7 ? 'Jeden Tag' : WD.filter((_, i) => S.plan.week[i] === d.id).join(', '); };
 function wocheHome() {
   const t = iso(), m = monday(t), { n, ok } = streak().now, g = S.plan.week.filter(Boolean).length, alle = history();
   const tage = WD.map((w, i) => {
@@ -1598,7 +1635,7 @@ const A = {
   oplan(i) { const n = onb.name; onb = null; S.tab = 'heute'; A.split(i); toast(n ? `Dein Plan steht, ${n}. Los geht’s!` : 'Dein Plan steht. Los geht’s!'); },
   oown() { onb = null; S.tab = 'plan'; render(); openSheet('planname', 'new'); },
   oall() { tDays = onb.days; onb = null; S.tab = 'plan'; render(); scrollTo(0, 0); },
-  tab(v) { S.tab = v; S.allw = false; cal = { m: '', d: '' }; if (v === 'essen') S.day = iso(); render(); scrollTo(0, 0); snap(); },
+  tab(v) { if (v !== S.tab) $$('details', view).forEach(d => d.open = false); S.tab = v; S.allw = false; cal = { m: '', d: '' }; if (v === 'essen') S.day = iso(); render(); scrollTo(0, 0); snap(); },
   sheet(v, x) { openSheet(v, x); }, close: closeSheet, other() { openSheet('other'); }, otab(k) { otab = k; redraw(); }, look(k) { lookY = sheet.scrollTop; openSheet('look', k); }, lookback() { openSheet('other'); sheet.scrollTop = lookY; }, food(v) { if (S.tab !== 'essen') S.day = iso(); fm = { m: v || mealAt(new Date()), id: '' }; openSheet('food'); },
   foodedit(v) { const f = S.food[S.day]?.items[v]; if (!f) return; fm = { m: mealOf(f), id: v }; openSheet('food'); },
   macro(v) { zi.own = !!v; if (!v) Object.assign(zi, autoPct()); $('#mbox').innerHTML = macBox(); },
