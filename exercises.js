@@ -462,7 +462,7 @@ const FIG = (() => {
 })();
 const ICONS = {};
 // Übungen mit echter 3D-Figur: Name der Dateien in film/ (Standbild .webp, Clip -h.mp4 für hellen und -d.mp4 für dunklen Grund). Bisher nur der Mann, sonst bleibt die Zeichnung.
-const FILM = { 'Beinstrecker': 'beinstrecker' };
+const FILM = { 'Bankdrücken': 'bankdruecken', 'Bankdrücken Kurzhantel': 'bankdruecken-kh', 'Schrägbankdrücken Langhantel': 'schraegbank-lh', 'Schrägbankdrücken Kurzhantel': 'schraegbank-kh', 'Negativbankdrücken': 'negativ-lh', 'Bankdrücken Multipresse': 'bankdruecken-multi', 'Schrägbankdrücken Multipresse': 'schraegbank-multi', 'Brustpresse': 'brustpresse', 'Schrägbrustpresse Maschine': 'brustpresse-schraeg', 'Butterfly': 'butterfly', 'Fliegende Kurzhantel': 'fliegende-kh', 'Fliegende am Kabel': 'fliegende-kabel', 'Fliegende am Kabel von unten': 'fliegende-kabel-unten', 'Dips': 'dips', 'Liegestütze': 'liegestuetze', 'Überzüge Kurzhantel': 'ueberzuege-kh', 'Klimmzüge': 'klimmzuege', 'Klimmzüge Untergriff': 'klimmzuege-untergriff', 'Enges Bankdrücken': 'enges-bankdruecken', 'Diamant-Liegestütze': 'diamant-liegestuetze', 'Beinstrecker': 'beinstrecker', 'Floor Press': 'floor-press', 'Negativbankdrücken Kurzhantel': 'negativ-kh', 'Liegestütze mit erhöhten Füßen': 'liegestuetze-erhoeht', 'Liegestütze auf Knien': 'liegestuetze-knie' };
 const film = n => FEM.k === 'm' && FILM[n] || '';
 const exIcon = name => film(name) ? `<img class="exi" src="film/${film(name)}.webp" width="400" height="400" alt="" loading="lazy" data-n="${name}">` : exZeichen(name);
 const exZeichen = name => ICONS[FEM.k + name] ||= (e => `<svg class="exi ${FEM.cls}" viewBox="0 0 64 64" aria-hidden="true">${figure(POSE[e.k], e)}</svg>`)(EXBY[name] || SPORTBY[name] || { k: 'none' });
