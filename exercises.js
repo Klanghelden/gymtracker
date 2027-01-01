@@ -461,7 +461,11 @@ const FIG = (() => {
   return { f, blob, disc, ax, part, P, pts, arm, leg, face, front, UA, len, kv, ks, kA, kS, fx };
 })();
 const ICONS = {};
-const exIcon = name => ICONS[FEM.k + name] ||= (e => `<svg class="exi ${FEM.cls}" viewBox="0 0 64 64" aria-hidden="true">${figure(POSE[e.k], e)}</svg>`)(EXBY[name] || SPORTBY[name] || { k: 'none' });
+// Übungen mit echter 3D-Figur: Name der Dateien in film/ (Standbild .webp, Clip -h.mp4 für hellen und -d.mp4 für dunklen Grund). Bisher nur der Mann, sonst bleibt die Zeichnung.
+const FILM = { 'Beinstrecker': 'beinstrecker' };
+const film = n => FEM.k === 'm' && FILM[n] || '';
+const exIcon = name => film(name) ? `<img class="exi" src="film/${film(name)}.webp" width="400" height="400" alt="" loading="lazy" data-n="${name}">` : exZeichen(name);
+const exZeichen = name => ICONS[FEM.k + name] ||= (e => `<svg class="exi ${FEM.cls}" viewBox="0 0 64 64" aria-hidden="true">${figure(POSE[e.k], e)}</svg>`)(EXBY[name] || SPORTBY[name] || { k: 'none' });
 // Steht einfach da, für die Auswahl des Körpers: ein Umriss aus einem Guss, darüber Kleidung und Haare. Angaben für die rechte Hälfte [Abstand zur Mitte, Höhe, 1 = Ecke], links wird gespiegelt
 const STEH = {
   m: {
