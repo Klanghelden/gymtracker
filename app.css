@@ -409,3 +409,5 @@ i.mp,.mc-p .bar b{background:var(--mp)}i.mc,.mc-c .bar b{background:var(--mk)}i.
 .krs{margin-top:14px;font-size:17px;line-height:1.4}.krm{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}.krm p{padding:12px 4px;border-radius:14px;background:var(--soft);text-align:center}.krm .num{display:block;font-size:24px}.krm small{font-size:13.5px}.krbtn{margin-top:10px}.onb .rwt{color:var(--mut)}
 .oort{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}.oort button{display:grid;gap:2px;justify-items:start;padding:11px 14px;border-radius:14px;background:#ffffff17;text-align:left}.oort b{font-size:18px}.oort small{font-size:14px;color:var(--mut)}.oort [aria-pressed=true]{background:#b9f34a2b;box-shadow:0 0 0 3px #b9f34a}.oort~h2{margin-top:24px}.oort~.onum{margin-top:14px}.oort~.ogo{margin-top:12px}.oort~.ogo .rw{min-height:54px}
 .eh{margin-top:16px}.eh b{display:block}
+
+.exa{display:flex;flex-wrap:wrap;gap:2px 18px}.exa .nz.da{flex:1 0 100%}
