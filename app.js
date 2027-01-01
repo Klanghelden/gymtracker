@@ -480,15 +480,17 @@ function record(e, sets, before = Infinity) {
   const val = !e.u && [...old, ...sets].some(s => s.kg) ? e1 : s => s.r, top = sets.reduce((a, s) => val(s) > val(a) ? s : a);
   return val(top) > Math.max(...old.map(val)) + .01 ? top : null;
 }
+// Abstand zum nächsten Gewicht: unter 10 kg 1, sonst 2,5. Wer 12, 14 oder 18 kg eingetragen hat, trainiert mit Kurzhanteln in 2-kg-Schritten.
+const stufe = (n, kg) => kg < 10 ? 1 : !EXBY[n]?.b && kg <= 50 && kg % 2 === 0 && kg % 2.5 ? 2 : !EXBY[n]?.b && kg <= 50 && kg % 2 === 0 && history().some(w => !w.kind && w.ex.some(e => e.n === n && !e.u && e.sets.some(s => s.kg >= 10 && s.kg % 2 === 0 && s.kg % 2.5))) ? 2 : 2.5;
 // Mehr Gewicht vorschlagen: zweimal hintereinander mit demselben Gewicht drei Sätze (oder alle, wenn weniger geplant sind) und jedes Mal genug Wiederholungen
 function mehrKg(n, dayId, ziel) {
   if (n === 'Klimmzüge mit Unterstützung') return null; // hier hilft das Gewicht mit
   const p = byId(dayId)?.ex.find(e => e.n === n), r = ziel || p?.r || EXBY[n]?.r || '', need = Math.min(3, Math.round(num(p?.s)) || 3), min = parseInt(r) || 1; if (unit(r)) return null;
-  const z = history().filter(w => !w.kind).map(w => w.ex.find(e => e.n === n)).filter(Boolean).slice(0, 2).map(e => { const kg = e.u ? 0 : Math.max(...e.sets.map(s => s.kg)), t = e.sets.filter(s => s.kg === kg); return t.length >= need && t.every(s => s.r >= min) ? { kg, r: Math.min(...t.map(s => s.r)) } : 0; });
+  const z = history().filter(w => !w.kind).map(w => w.ex.find(e => e.n === n)).filter(Boolean).slice(0, 2).map(e => { const kg = e.u ? 0 : Math.max(...e.sets.map(s => s.kg)), t = e.sets.filter(s => s.kg === kg); return kg > 0 && t.length >= need && t.every(s => s.r >= min) ? { kg, r: Math.min(...t.map(s => s.r)) } : 0; });
   if (z.length < 2 || !z[0] || z[0].kg !== z[1].kg) return null;
   // Beide Male weit über dem Ziel: so viel mehr, dass es danach wieder für die geplanten Wiederholungen reicht, höchstens ein Fünftel
-  const kg = z[0].kg, st = kg < 10 ? 1 : 2.5, std = kg + (kg >= 80 && !EXBY[n]?.b ? 5 : st), max = parseInt(r.split(/[–-]/)[1]) || min, w = Math.min(z[0].r, z[1].r, 20);
-  const neu = w < max + 3 ? std : Math.max(std, Math.floor(Math.min(kg * (1 + w / 30) / (1 + (min + 1) / 30), kg * 1.2) / st + 1e-9) * st);
+  const kg = z[0].kg, st = stufe(n, kg), std = kg + (kg >= 80 && !EXBY[n]?.b ? 5 : st), max = parseInt(r.split(/[–-]/)[1]) || min, w = Math.min(z[0].r, z[1].r, 20);
+  const neu = w < max + 3 ? std : Math.max(std, kg + Math.floor((Math.min(kg * (1 + w / 30) / (1 + (min + 1) / 30), kg * 1.2) - kg) / st + 1e-9) * st);
   return { kg, neu, leicht: neu > std };
 }
 const monday = s => shift(s, -wd(s)), // Wer mitten in der Woche anfängt (settings.ab), für den zählen in dieser Woche nur die Trainingstage ab dann
@@ -598,7 +600,8 @@ const weiter = () => { for (let i = 1; i < 8; i++) { const p = planned(shift(iso
 // An einem freien Tag: das erste geplante Training dieser Woche, das ausgefallen ist
 function verpasst() {
   const t = iso(), m = monday(t), l = S.plan.week.slice(0, wd(t)).map((id, i) => [id, i]).filter(([id, i]) => byId(id) && i >= abTag(m)), w = Object.values(S.workouts).filter(o => !o.x && o.date >= m && o.date <= t);
-  if (l.length <= w.length) return null; w.forEach(o => { const k = l.findIndex(([id]) => id === o.dayId); if (k >= 0) l.splice(k, 1); });
+  if (l.length <= w.length) return null; const weg = f => { const k = l.findIndex(f); if (k >= 0) l.splice(k, 1); return k >= 0; }; // erst die Trainings am richtigen Tag abziehen, dann die nachgeholten
+  w.filter(o => !weg(([id, i]) => id === o.dayId && i === wd(o.date))).forEach(o => weg(([id]) => id === o.dayId));
   return { p: byId(l[0][0]), tag: l[0][1] === wd(t) - 1 ? 'gestern' : 'am ' + WDL[l[0][1]] };
 }
 
@@ -1827,7 +1830,7 @@ const A = {
   gdel(i) { if (act.ex[i].sets.some(s => s.ok)) openSheet('weg', i); else A.gweg(i); },
   gweg(i) { closeSheet(); gymTausch(() => { act.ex.splice(i, 1); cur = Math.min(cur, Math.max(0, act.ex.length - 1)); }, `${act.ex[i].n} ist für heute weg.`); },
   gswap(i) { openPick('gswap', +i); },
-  gleicht() { gymTausch(() => { const f = ruhe(history().find(w => !w.kind)) >= 28 ? .8 : .9; act.leicht = 1; act.ex.forEach(e => e.n !== 'Klimmzüge mit Unterstützung' && e.sets.forEach(s => { if (!s.ok && s.kg) s.kg = Math.max(e.b ? Math.min(20, s.kg) : 1, s.kg < 10 ? Math.floor(s.kg * f) : Math.floor(s.kg * f / 2.5) * 2.5); })); }, 'Alle Gewichte sind jetzt etwas leichter.'); },
+  gleicht() { gymTausch(() => { const f = ruhe(history().find(w => !w.kind)) >= 28 ? .8 : .9; act.leicht = 1; act.ex.forEach(e => e.n !== 'Klimmzüge mit Unterstützung' && e.sets.forEach(s => { if (!s.ok && s.kg) s.kg = Math.max(e.b ? Math.min(20, s.kg) : 1, s.kg - Math.ceil(s.kg * (1 - f) / stufe(e.n, s.kg) - 1e-9) * stufe(e.n, s.kg)); })); }, 'Alle Gewichte sind jetzt etwas leichter.'); },
   more() { rest.end = Math.max(rest.end, Date.now()) + 30000; rest.len += 30; rest.rung = false; clock(); }, skip() { rest = null; clock(); },
   finish() {
     if (act.kind) {
