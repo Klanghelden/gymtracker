@@ -32,6 +32,17 @@ const DAYS = {
   mobNach: ['Mobilität nach dem Training', 'b', ['Hüftbeuger dehnen|1|', 'Beinrückseite dehnen|1|', 'Waden dehnen|1|', 'Brust dehnen|1|', 'Kindhaltung|1|'], { kind: 'mobil', work: 45, rest: 10, rounds: 1 }],
   mobAbend: ['Mobilität am Abend', 'r', ['Schmetterling|1|', 'Taube|1|', 'Beinrückseite dehnen|1|', 'Kindhaltung|1|'], { kind: 'mobil', work: 60, rest: 10, rounds: 2 }],
   home: ['Zuhause ohne Geräte', 'g', ['Kniebeuge ohne Gewicht|4|15–25', 'Liegestütze|4|10–20', 'Reverse Lunges|3|8–12', 'Glute Bridge|3|15–20', 'Crunches|3|15–20', 'Plank|3|40 s']],
+  // Einstieg: einfache Übungen an Geräten, mehr Wiederholungen
+  startA: ['Einstieg A', 'r', ['Beinpresse|3|10–12', 'Brustpresse|3|10–12', 'Latzug|3|10–12', 'Schulterpresse Maschine|2|10–12', 'Plank|3|20 s']],
+  startB: ['Einstieg B', 'b', ['Goblet Squats|3|10–12', 'Kabelrudern|3|10–12', 'Schrägbrustpresse Maschine|3|10–12', 'Beinbeuger|3|10–12', 'Crunches|2|12–15']],
+  startC: ['Einstieg C', 'y', ['Beinpresse|3|10–12', 'Butterfly|3|10–12', 'Latzug eng|3|10–12', 'Glute Bridge|3|12–15', 'Rückenstrecker|2|10–12']],
+  // Zu Hause ohne Geräte, erst leicht, dann fordernd
+  zuA: ['Zuhause A', 'r', ['Kniebeuge ohne Gewicht|3|10–15', 'Liegestütze auf Knien|3|8–12', 'Glute Bridge|3|12–15', 'Bird Dog|3|8–10', 'Plank|3|20 s']],
+  zuB: ['Zuhause B', 'b', ['Reverse Lunges|3|8–10', 'Bankdips|3|8–12', 'Donkey Kicks|3|12–15', 'Superman|3|10–12', 'Crunches|3|12–15']],
+  zuC: ['Zuhause C', 'y', ['Sumo Squats ohne Gewicht|3|12–15', 'Liegestütze auf Knien|3|8–12', 'Wandsitzen|3|30 s', 'Dead Bug|3|8–10', 'Seitstütz|2|20 s']],
+  zuSA: ['Zuhause stark A', 'r', ['Kniebeuge ohne Gewicht|4|20–25', 'Liegestütze|4|10–20', 'Hip Thrust einbeinig|3|10–12', 'Bicycle Crunches|3|15–20', 'Plank|3|60 s']],
+  zuSB: ['Zuhause stark B', 'b', ['Reverse Lunges|4|12–15', 'Pike Push-ups|3|6–10', 'Bankdips|3|12–15', 'Superman|3|12–15', 'Beinheben liegend|3|10–15']],
+  zuSC: ['Zuhause stark C', 'y', ['Pistol Squats|3|4–6', 'Diamant-Liegestütze|3|8–12', 'Seitliche Ausfallschritte|3|10–12', 'Hollow Hold|3|30 s', 'Seitstütz|3|30 s']],
   arms: ['Arme', 'w', ['SZ-Curls|4|8–10', 'Enges Bankdrücken|4|8–10|b', 'Hammercurls|3|10–12', 'Trizepsdrücken am Kabel|3|10–12', 'Konzentrationscurls|2|12–15']]
 };
 // Auswahl für zu Hause ohne Geräte, dort tippt man an, worauf man Lust hat
@@ -57,9 +68,21 @@ const SPLITS = [
   ['Fit und stark, 6 Tage', 'Dreimal Kraft, zweimal HIIT, einmal Mobilität.', ['fullA', 'hiitB', 'mobAll', 'fullB', 'hiitA', 'fullC', '']],
   ['Fit und stark, 4 Tage', 'Zweimal Kraft, einmal HIIT, einmal Mobilität.', ['fullA', 'hiitA', '', 'fullB', '', 'mobAll', '']],
   ['Fit in den Alltag, 3 Tage', 'Kraft, HIIT und Mobilität je einmal.', ['fullA', '', 'hiitA', '', 'mobAll', '', '']],
-  ['Ganzkörper, 2 Tage', 'Der einfachste Einstieg.', ['fullA', '', '', 'fullB', '', '', '']],
+  ['Ganzkörper kompakt, 2 Tage', 'Zweimal pro Woche alles, mit großen Übungen.', ['fullA', '', '', 'fullB', '', '', '']],
   ['5er-Split, 5 Tage', 'Jeden Tag eine andere Muskelgruppe.', ['chest', 'back', 'legs', 'shoulders', 'arms', '', '']],
-  ['Ganzkörper, 3 Tage', 'Wenig Zeit, große Übungen.', ['fullA', '', 'fullB', '', 'fullC', '', '']]
+  ['Ganzkörper, 3 Tage', 'Wenig Zeit, große Übungen.', ['fullA', '', 'fullB', '', 'fullC', '', '']],
+  ['Einstieg ganz in Ruhe, 2 Tage', 'Einfache Übungen an Geräten.', ['startA', '', '', 'startB', '', '', '']],
+  ['Einstieg an Geräten, 3 Tage', 'Einfache Übungen für den ganzen Körper.', ['startA', '', 'startB', '', 'startC', '', '']],
+  ['Einstieg im Mix, 3 Tage', 'Kraft, HIIT und Mobilität je einmal.', ['startA', '', 'hiitA', '', 'mobAll', '', '']],
+  ['Einstieg plus Mobilität, 4 Tage', 'Dreimal Kraft, einmal Mobilität.', ['startA', '', 'startB', 'mobAll', 'startC', '', '']],
+  ['Einstieg rundum, 5 Tage', 'Dreimal Kraft, dazu HIIT und Mobilität.', ['startA', 'hiitA', 'startB', 'mobAll', 'startC', '', '']],
+  ['Zuhause starten in Ruhe, 2 Tage', 'Leichte Übungen ohne Geräte.', ['zuA', '', '', 'zuB', '', '', '']],
+  ['Zuhause starten, 3 Tage', 'Leichte Übungen ohne Geräte.', ['zuA', '', 'zuB', '', 'zuC', '', '']],
+  ['Zuhause starten im Mix, 4 Tage', 'Zweimal Kraft, einmal HIIT ohne Springen, einmal Mobilität.', ['zuA', 'hiitLeise', '', 'zuB', 'mobAll', '', '']],
+  ['Stark zu Hause, 3 Tage', 'Fordernde Übungen ohne Geräte.', ['zuSA', '', 'zuSB', '', 'zuSC', '', '']],
+  ['Stark zu Hause plus HIIT, 4 Tage', 'Dreimal Kraft, einmal HIIT, alles ohne Geräte.', ['zuSA', 'hiitB', '', 'zuSB', 'zuSC', '', '']],
+  ['Stark zu Hause im Mix, 5 Tage', 'Kraft, HIIT und Mobilität ohne Geräte.', ['zuSA', 'hiitB', 'zuSB', 'mobAll', 'zuSC', '', '']],
+  ['Stark zu Hause rundum, 6 Tage', 'Dreimal Kraft, zweimal HIIT, einmal Mobilität.', ['zuSA', 'hiitB', 'mobHip', 'zuSB', 'hiitLeise', 'zuSC', '']]
 ];
 // Richtwerte pro 100 g: Name, kcal, Eiweiß, Kohlenhydrate, Fett, übliche Portion in g
 const FOODS = [
