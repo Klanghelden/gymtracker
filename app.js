@@ -599,7 +599,38 @@ function hello(p, done, schon) {
 // ---------- Einstieg beim ersten Start ----------
 let onb = null, sexT;
 const needOnb = () => S.live && !S.mem && !act && !S.settings.onb;
-const newOnb = () => ({ i: 0, st: S.plan ? ['name', 'sex', 'goal'] : ['name', 'sex', 'goal', 'days', 'body', 'plan'], sex: S.settings.sex || '', name: S.settings.name || '', goals: [...(S.settings.goals || [])], days: 3, exp: 0, kg: '', ziel: inp(S.settings.goal) });
+const newOnb = () => ({ i: 0, st: S.plan ? ['name', 'sex', 'goal', ...(S.settings.kcal ? [] : ['body', 'kcal'])] : ['name', 'sex', 'goal', 'days', 'body', 'kcal', 'plan'], sex: S.settings.sex || '', name: S.settings.name || '', goals: [...(S.settings.goals || [])], days: 3, exp: 0, kcal: 0 });
+// ---------- Kalorienrechner, beim Start und unter „Ziele einstellen“ ----------
+// Grundumsatz nach Mifflin-St Jeor, mal Alltag, dazu ein kleiner Aufschlag je Trainingstag. Abnehmen: höchstens 20 % oder 500 kcal weniger und nie unter den Grundumsatz. Zunehmen: höchstens 10 % oder 300 kcal mehr.
+// Unter 18 und bei einem Ziel im Untergewicht wird nichts zum Abnehmen empfohlen.
+const AKT = [['Ich sitze viel', 1.4], ['Mal so, mal so', 1.55], ['Ich bin viel auf den Beinen', 1.75]];
+let kr = null;
+const krNeu = () => ({ kg: inp(weights().at(-1)?.kg), cm: inp(S.settings.cm), alter: S.settings.geb ? String(new Date().getFullYear() - S.settings.geb) : '', ziel: inp(S.settings.goal), akt: AKT[S.settings.akt] ? S.settings.akt : 0, v: 0, erg: null });
+const krLies = () => { if ($('#o-kg')) for (const k of ['kg', 'cm', 'alter', 'ziel']) kr[k] = $('#o-' + k).value.trim(); };
+const krCm = () => { const c = num(kr.cm); return Math.round(c > 0 && c < 3 ? c * 100 : c); };
+const krIn = (v, a, b) => v >= a && v <= b;
+const krWerte = () => ({ kg: krIn(num(kr.kg), 30, 300) ? num(kr.kg) : 0, cm: krIn(krCm(), 120, 230) ? krCm() : 0, alter: krIn(num(kr.alter), 10, 100) ? Math.floor(num(kr.alter)) : 0, ziel: krIn(num(kr.ziel), 30, 300) ? num(kr.ziel) : 0 });
+const krFehler = () => { const w = krWerte(); return kr.kg && !w.kg ? 'Das Gewicht passt nicht. Trag es in kg ein, zum Beispiel 75.' : kr.cm && !w.cm ? 'Die Größe passt nicht. Trag sie in cm ein, zum Beispiel 175.' : kr.alter && !w.alter ? 'Das Alter passt nicht. Trag es in Jahren ein.' : kr.ziel && !w.ziel ? 'Das Wunschgewicht passt nicht. Trag es in kg ein.' : ''; };
+function krRechne() {
+  const { kg, cm, alter, ziel } = krWerte(), sex = (onb ? onb.sex : S.settings.sex) || 'd', goals = (onb ? onb.goals : S.settings.goals) || [], tage = onb && !S.plan ? onb.days : S.plan?.week.filter(Boolean).length || 0;
+  if (!kg || !cm || !alter || alter < 18) return kr.erg = null;
+  const grund = 10 * kg + 6.25 * cm - 5 * alter + ({ m: 5, w: -161 }[sex] ?? -78), tag = grund * (AKT[kr.akt][1] + .03 * Math.min(6, tage));
+  let dir = ziel ? (ziel < kg - 1 ? -1 : ziel > kg + 1 ? 1 : 0) : goals.includes('ab') ? -1 : goals.includes('mu') ? 1 : 0; const tief = dir < 0 && (ziel || kg) / (cm / 100) ** 2 < 18.5; if (tief) dir = 0;
+  const min = Math.ceil(Math.max(grund, { m: 1500, w: 1200 }[sex] || 1350) / 50) * 50; kr.v = Math.max(min, Math.round((dir < 0 ? tag - Math.min(500, tag * .2) : dir > 0 ? tag + Math.min(300, tag * .1) : tag) / 50) * 50);
+  return kr.erg = { tag, min: tief ? kr.v : min, max: Math.round(tag / 50) * 50 + 800, tief, kg, ziel };
+}
+const krForm = () => `<div class="g2">${field('o-kg', 'Gewicht in kg', kr.kg)}${field('o-cm', 'Größe in cm', kr.cm)}</div><div class="g2">${field('o-alter', 'Alter', kr.alter, 'inputmode="numeric" maxlength="3"')}${field('o-ziel', 'Wunschgewicht in kg', kr.ziel)}</div><p class="krl">Wie sieht dein Alltag aus?</p><div class="ogo krakt" role="group" aria-label="Alltag">${AKT.map(([t], i) => `<button type="button" class="rw" data-a="krakt" data-v="${i}" aria-pressed="${kr.akt === i}"><span>${t}</span><i></i></button>`).join('')}</div>`;
+function krBox() {
+  const e = kr.erg, w = (kr.v - e.tag) * 7 / 7700, r = Math.abs(w) < .08 ? 0 : w, n = r && e.ziel && Math.sign(e.ziel - e.kg) === Math.sign(r) ? Math.abs(e.ziel - e.kg) / Math.abs(r) * 1.15 : 0, d = new Date(Date.now() + n * 6048e5), m = macPct();
+  return `<div class="krz"><button type="button" data-a="krplus" data-v="-50" aria-label="50 Kalorien weniger" ${kr.v <= e.min ? 'disabled' : ''}>−</button><p role="status"><b class="num">${fmt(kr.v)}</b><small>kcal am Tag</small></p><button type="button" data-a="krplus" data-v="50" aria-label="50 Kalorien mehr" ${kr.v >= e.max ? 'disabled' : ''}>+</button></div>
+<p class="krs">${e.tief && !r ? 'Mit weniger kämst du unter ein gesundes Gewicht. Deshalb empfehle ich dir, dein Gewicht zu halten.' : r ? `So nimmst du etwa ${fmt(Math.max(.1, Math.abs(r)), 1)} kg pro Woche ${r < 0 ? 'ab' : 'zu'}.` : 'So hältst du dein Gewicht.'}${n && n < 105 ? ` Dein Wunschgewicht erreichst du damit ungefähr im ${d.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}.` : ''}</p>
+<div class="krm">${MK.map(k => `<p><b class="num">${fmt(gramm(k, m[k], kr.v))} g</b><small>${MAC[k][0]}</small></p>`).join('')}</div>`;
+}
+const krSatz = () => `Dein Körper verbraucht etwa ${fmt(Math.round(kr.erg.tag / 50) * 50)} kcal am Tag.${kr.erg.tief ? '' : ' Das passt zu deinem Ziel:'}`;
+const krHinweis = '<p class="rwt">Das ist ein Richtwert. In der Schwangerschaft oder bei einer Erkrankung frag bitte ärztlich nach.</p>';
+// Angaben, die in die Einstellungen gehören. Statt des Alters wird das Geburtsjahr gemerkt, damit es mitwächst.
+const krSet = () => { const w = krWerte(); return { ...(w.cm ? { cm: w.cm } : {}), ...(w.alter ? { geb: new Date().getFullYear() - w.alter } : {}), ...(w.cm || w.alter ? { akt: kr.akt } : {}) }; };
+const krKg = () => { const { kg } = krWerte(); if (kg && kg !== weights().at(-1)?.kg) put('weights', iso(), { date: iso(), kg }); };
 // Pläne nach Tagen, Zielen und Erfahrung sortieren
 function suggest() {
   return SPLITS.map((s, i) => {
@@ -612,24 +643,25 @@ function suggest() {
 let es = { name: '', sex: 'm', rest: 120 };
 // Wer die Übungen vormacht: beim Start gefragt, später in den Einstellungen zu ändern
 const FIGUR = [['w', 'Frau'], ['m', 'Mann'], ['d', 'Divers']];
-const sexTiles = (sel, a) => `<div class="sexw" role="group" aria-label="Körper">${FIGUR.map(([k, t]) => `<button type="button" data-a="${a}" data-v="${k}" aria-pressed="${sel === k}"><img src="film/stand-${k}.webp" width="380" height="1040" alt=""><b>${t}</b></button>`).join('')}</div>`;
+const FBILD = { w: 'w', m: 'm', d: 'd2' };   // Endung der Standbilder. Bei neuen Bildern neue Endung, weil film/ dauerhaft auf dem Handy bleibt
+const sexTiles = (sel, a) => `<div class="sexw" role="group" aria-label="Körper">${FIGUR.map(([k, t]) => `<button type="button" data-a="${a}" data-v="${k}" aria-pressed="${sel === k}"><img src="film/stand-${FBILD[k]}.webp" width="380" height="1040" alt=""><b>${t}</b></button>`).join('')}</div>`;
 const OB = {
   sex: () => `<h1>Welcher Körper passt zu dir?</h1><p class="ot">So siehst du alle Übungen. Du kannst das jederzeit ändern.</p>${sexTiles(onb.sex, 'osex')}`,
   name: () => `${BOLT}<h1>Schön, dass du da bist!</h1><p class="ot">Ich begleite dich beim Training, beim Essen und auf dem Weg zu deinem Ziel. Wie heißt du?</p><form data-f="onb"><input id="o-name" value="${esc(onb.name)}" placeholder="Dein Vorname" autocomplete="given-name" autocapitalize="words" maxlength="30" aria-label="Dein Vorname" enterkeyhint="next"><button class="btn wide">Weiter</button></form>${S.plan ? '' : '<button class="link obk" data-a="import">Ich habe schon ein Backup</button>'}<input id="file" type="file" accept=".json,application/json" hidden>`,
-  goal: () => `<h1>Was möchtest du erreichen${onb.name ? ', ' + esc(onb.name) : ''}?</h1><p class="ot">Du kannst mehrere Ziele antippen.</p><div class="ogo">${Object.entries(GOALS).map(([k, g]) => `<button class="rw" data-a="ogoal" data-v="${k}" aria-pressed="${onb.goals.includes(k)}">${exIcon(g[1])}<span>${g[0]}</span><i></i></button>`).join('')}</div><button class="btn wide" data-a="onext" ${onb.goals.length ? '' : 'disabled'}>${onb.st.length > 3 ? 'Weiter' : 'Fertig'}</button>`,
+  goal: () => `<h1>Was möchtest du erreichen${onb.name ? ', ' + esc(onb.name) : ''}?</h1><p class="ot">Du kannst mehrere Ziele antippen.</p><div class="ogo">${Object.entries(GOALS).map(([k, g]) => `<button class="rw" data-a="ogoal" data-v="${k}" aria-pressed="${onb.goals.includes(k)}">${exIcon(g[1])}<span>${g[0]}</span><i></i></button>`).join('')}</div><button class="btn wide" data-a="onext" ${onb.goals.length ? '' : 'disabled'}>${onb.i < onb.st.length - 1 ? 'Weiter' : 'Fertig'}</button>`,
   days: () => `<h1>Wie oft willst du trainieren?</h1><p class="ot">Lieber realistisch als perfekt. Du kannst es jederzeit ändern.</p><div class="onum" role="group" aria-label="Tage pro Woche">${[2, 3, 4, 5, 6].map(n => `<button data-a="oset" data-v="days" data-x="${n}" aria-pressed="${onb.days === n}">${n}</button>`).join('')}</div><p class="mut" style="text-align:center;margin-top:8px">Tage pro Woche</p><h2 style="margin-top:30px">Wie viel Erfahrung hast du?</h2><div class="ogo">${[['Ich fange gerade an'], ['Ich trainiere ab und zu'], ['Ich bin schon lange dabei']].map(([t], k) => `<button class="rw" data-a="oset" data-v="exp" data-x="${k}" aria-pressed="${onb.exp === k}"><span>${t}</span><i></i></button>`).join('')}</div><button class="btn wide" data-a="onext">Weiter</button>`,
-  body: () => `<h1>Wo startest du?</h1><p class="ot">So siehst du später, wie weit du gekommen bist. Beides ist freiwillig und bleibt auf deinem Handy.</p><form data-f="onb"><div class="g2">${field('o-kg', 'Dein Gewicht in kg', onb.kg)}${field('o-ziel', 'Dein Wunschgewicht in kg', onb.ziel)}</div><button class="btn wide">Weiter</button></form>`,
+  body: () => `<h1>Erzähl mir kurz von dir</h1><p class="ot">Daraus berechne ich, wie viel du am Tag essen kannst. Alles ist freiwillig und bleibt auf deinem Handy.</p><form data-f="onb">${krForm()}<button class="btn wide">Weiter</button></form>`,
+  kcal: () => `<h1>Das empfehle ich dir</h1><p class="ot">${krSatz()}</p><div id="krb">${krBox()}</div><button class="btn wide" data-a="krok">Übernehmen</button><button class="link obk" data-a="krohne">Ohne Kalorienziel weiter</button>${krHinweis}`,
   plan: () => { const l = suggest(); return `<h1>${onb.name ? esc(onb.name) + ', das' : 'Das'} passt zu dir</h1><p class="ot">Tippe einen Plan an, um ihn dir anzusehen.</p><div class="cards">${l.map(({ s, i }, k) => planCard(tName(s), `${tLen(s)} Tage`, tWeek(s), `data-a="tpl" data-v="${i}"`, k ? '' : '<em>Empfohlen</em>')).join('')}</div><button class="btn two wide" data-a="oall">Alle Pläne ansehen</button><button class="link obk" data-a="oown">Eigenen Plan erstellen</button>`; }
 };
 function onbView() {
-  onb ||= newOnb(); const k = onb.st[onb.i];
+  if (!onb) { onb = newOnb(); kr = krNeu(); } const k = onb.st[onb.i];
   return `<section class="onb"><div class="row obar">${onb.i ? '<button class="ico" data-a="oback" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>' : '<span class="ico"></span>'}<div class="odots" role="img" aria-label="Schritt ${onb.i + 1} von ${onb.st.length}">${onb.st.map((_, i) => `<i class="${i <= onb.i ? 'on' : ''}"></i>`).join('')}</div><button class="link" data-a="oskip">Später</button></div>${OB[k]()}</section>`;
 }
 // Angaben sichern, vor der Planauswahl oder am Ende
 function saveOnb(o) {
-  const kg = num(o.kg), z = num(o.ziel), t = iso();
-  put('main', 'settings', { ...S.settings, name: o.name, goals: o.goals, ...(o.sex ? { sex: o.sex } : {}), ...(z >= 20 && z <= 400 ? { goal: z } : {}), onb: 1 });
-  if (kg >= 20 && kg <= 400) put('weights', t, { date: t, kg });
+  const { ziel } = krWerte();
+  put('main', 'settings', { ...S.settings, name: o.name, goals: o.goals, ...(o.sex ? { sex: o.sex } : {}), ...(ziel ? { goal: ziel } : {}), ...krSet(), ...(o.kcal ? { kcal: o.kcal } : {}), onb: 1 }); krKg();
 }
 
 const VIS = 7; // so viele Trainings sind im Verlauf sofort zu sehen
@@ -738,7 +770,7 @@ const goalBar = (v, goal, hit, over, cap) => `<div class="bar ${hit ? 'hit' : ov
 // Mit extra (Startseite) nur das Nötigste: Kalorien, Balken, Knopf
 function foodHead(s, extra) {
   const g = num(S.settings.kcal), k = sum(s, 'kcal'), mg = macGoals(), hit = kcalHit(k, g);
-  return `<section class="sec"><div class="row"><h2>${hit ? 'Kalorienziel erreicht' : g ? (k > g ? 'Über dem Maximum' : 'Noch übrig') : 'Kalorien'}</h2>${extra ? '' : `<button class="link" data-a="sheet" data-v="goals">${g ? 'Ziele einstellen' : 'Ziele festlegen'}</button>`}</div><p><span class="num big">${fmt(g && !hit ? Math.abs(g - k) : k)}</span> kcal${hit ? CHECK : ''}</p>${g ? `<div class="kb1">${goalBar(k, g, hit, k > g, isCap())}</div>${extra ? '' : `<p class="bl"><span>${fmt(k)} von ${isCap() ? 'höchstens ' : ''}${fmt(g)} kcal</span><b>${Math.round(k / g * 100)} %</b></p>`}` : `<form class="kmax" data-f="kmax"><label for="k-max">Wie viele Kalorien willst du am Tag höchstens essen?</label><div><input id="k-max" inputmode="decimal" autocomplete="off" placeholder="zum Beispiel 2300"><button class="btn">Speichern</button></div><small>Danach siehst du hier und bei jeder Mahlzeit deinen Fortschrittsbalken.</small></form>`}
+  return `<section class="sec"><div class="row"><h2>${hit ? 'Kalorienziel erreicht' : g ? (k > g ? 'Über dem Maximum' : 'Noch übrig') : 'Kalorien'}</h2>${extra ? '' : `<button class="link" data-a="sheet" data-v="goals">${g ? 'Ziele einstellen' : 'Ziele festlegen'}</button>`}</div><p><span class="num big">${fmt(g && !hit ? Math.abs(g - k) : k)}</span> kcal${hit ? CHECK : ''}</p>${g ? `<div class="kb1">${goalBar(k, g, hit, k > g, isCap())}</div>${extra ? '' : `<p class="bl"><span>${fmt(k)} von ${isCap() ? 'höchstens ' : ''}${fmt(g)} kcal</span><b>${Math.round(k / g * 100)} %</b></p>`}` : `<form class="kmax" data-f="kmax"><label for="k-max">Wie viele Kalorien willst du am Tag höchstens essen?</label><div><input id="k-max" inputmode="decimal" autocomplete="off" placeholder="zum Beispiel 2300"><button class="btn">Speichern</button></div><button type="button" class="btn two wide krbtn" data-a="sheet" data-v="rech">Für mich ausrechnen</button></form>`}
 ${extra || `<div class="mac">${MK.map(key => [MAC[key][0], key, mg[key]]).map(([n, key, goal]) => `<div class="mc-${key}"><small>${n}${macHit(key, sum(s, key), goal) ? CHECK : ''}</small><div><span class="num">${fmt(sum(s, key))}</span> <small>${goal ? 'von ' + fmt(goal) : ''} g</small></div>${goal ? goalBar(sum(s, key), goal, macHit(key, sum(s, key), goal)) : ''}</div>`).join('')}</div>`}</section>`;
 }
 // Alle 14 Tage ans Backup erinnern. Ohne Backup zählt der erste Eintrag.
@@ -863,7 +895,7 @@ const mRow = k => { const v = mVal(k), l = mLast(k); return `<span>${MASS[k][0]}
 function massFig(sel, act = 'mpick') {
   const F = BAND[FEM.k];
   const L = ([a, b, c, d, q]) => `M${a} ${b}Q${(a + c) / 2} ${(b + d) / 2 + q} ${c} ${d}`;
-  return `<svg class="exi ${FEM.cls}" viewBox="8 0 104 258" role="img" aria-label="Figur: ${MASS[sel][0]} wird hier gemessen"><image href="film/koerper-${FEM.k}.webp" x="8" width="104" height="258"/>
+  return `<svg class="exi ${FEM.cls}" viewBox="8 0 104 258" role="img" aria-label="Figur: ${MASS[sel][0]} wird hier gemessen"><image href="film/koerper-${FBILD[FEM.k]}.webp" x="8" width="104" height="258"/>
 <path class="mband an0" d="${L(F[sel])}"/><path class="mband an1" d="${L(F[sel])}"/>
 ${Object.keys(MASS).map(k => `<path data-a="${act}" data-v="${k}" d="${L(F[k])}" fill="none" stroke="transparent" stroke-width="13"/>`).join('')}</svg>`;
 }
@@ -1233,9 +1265,11 @@ const SH = {
   sex: () => head('Welcher Körper passt zu dir?') + `<p class="mut">So siehst du ab jetzt alle Übungen.</p>${sexTiles(S.settings.sex, 'sexset')}`,
   einst: () => head('Einstellungen') + `<form data-f="einst">${field('e-name', 'Dein Name', es.name, 'maxlength="30" autocomplete="given-name"')}<p class="fl">Dein Körper</p><p class="mut eint">So siehst du die Übungen.</p><div class="effs sexs" role="group" aria-label="Dein Körper">${FIGUR.map(([k, t]) => `<button type="button" data-a="einsex" data-v="${k}" aria-pressed="${es.sex === k}">${t}</button>`).join('')}</div>
 <div class="row einp"><span>Satzpause<small>Startet, sobald du einen Satz abhakst</small></span><div class="stp" role="group" aria-label="Satzpause"><button type="button" data-a="einrest" data-v="-15" aria-label="15 Sekunden kürzer">−</button><b id="e-rest">${mmss(es.rest)}</b><button type="button" data-a="einrest" data-v="15" aria-label="15 Sekunden länger">+</button></div></div><button class="btn wide">Speichern</button></form>`,
+  rech: () => kr.erg ? head('Das empfehle ich dir') + `<p class="mut">${krSatz()}</p><div id="krb">${krBox()}</div><button class="btn wide" data-a="krok">Übernehmen</button><button class="link obk" data-a="krback">Angaben ändern</button>${krHinweis}`
+    : head('Kalorien ausrechnen') + `<p class="mut">Ich berechne dir, wie viel du am Tag essen kannst. Deine Angaben bleiben auf deinem Handy.</p><form data-f="rech">${krForm()}<button class="btn wide">Ausrechnen</button></form>`,
   goals: () => {
     zi = { kcal: num(S.settings.kcal), ...macPct() };
-    return head('Ernährungsziele') + `<p class="mut">So viel möchtest du am Tag essen. Daran richten sich deine Balken bei „Essen“.</p><form data-f="goals">${field('z-kcal', 'Kalorien pro Tag, höchstens', inp(S.settings.kcal), 'inputmode="decimal" placeholder="zum Beispiel 2300"')}<div id="mbox">${macBox()}</div>${field('z-goal', 'Zielgewicht in kg', inp(S.settings.goal))}<button class="btn wide">Speichern</button></form>`;
+    return head('Ernährungsziele') + `<p class="mut">So viel möchtest du am Tag essen. Daran richten sich deine Balken bei „Essen“.</p><form data-f="goals">${field('z-kcal', 'Kalorien pro Tag, höchstens', inp(S.settings.kcal), 'inputmode="decimal" placeholder="zum Beispiel 2300"')}<button type="button" class="btn two wide krbtn" data-a="sheet" data-v="rech">Für mich ausrechnen</button><div id="mbox">${macBox()}</div>${field('z-goal', 'Zielgewicht in kg', inp(S.settings.goal))}<button class="btn wide">Speichern</button></form>`;
   },
   food: () => {
     const o = fm.id ? S.food[S.day]?.items[fm.id] : null; scanned = null; foodBase = o?.g ? ['kcal', 'p', 'c', 'f'].map(k => o[k] / o.g * 100) : null;
@@ -1292,7 +1326,7 @@ const heimTag = () => ({ id: '', name: 'Zuhause', color: DAYS.home[1], kind: 'hi
 const heimTxt = () => hm.sel.length ? `${hm.sel.length} ${hm.sel.length === 1 ? 'Übung' : 'Übungen'} ausgewählt` : 'Such dir aus, worauf du heute Lust hast.';
 const drawHeim = () => { $('#pgrid').innerHTML = heimGrid(); $('#hgo').disabled = !hm.sel.length; $('.hmt').textContent = heimTxt(); };
 let imp = null;
-function openSheet(name, arg) { if (!SH[name]) return; if (name === 'weight') wg = { v: '', d: iso() }; if (name === 'mass') ms = { k: arg in MASS ? arg : 'br', t: {}, d: iso(), neu: true }; stopScan(); pullOff(); open = { name, arg }; const y = 0; sheet.innerHTML = SH[name](arg); if (!sheet.open) { sheet.style.animation = ''; sheet.showModal(); sheet.focus(); } sheet.scrollTop = y; if (name === 'rez') rSehen(); if (name === 'planname' || name === 'note') $('input', sheet).focus(); if (name === 'scan') { if (hiTon()) sound(); startScan(); } }
+function openSheet(name, arg) { if (!SH[name]) return; if (name === 'rech') kr = krNeu(); if (name === 'weight') wg = { v: '', d: iso() }; if (name === 'mass') ms = { k: arg in MASS ? arg : 'br', t: {}, d: iso(), neu: true }; stopScan(); pullOff(); open = { name, arg }; const y = 0; sheet.innerHTML = SH[name](arg); if (!sheet.open) { sheet.style.animation = ''; sheet.showModal(); sheet.focus(); } sheet.scrollTop = y; if (name === 'rez') rSehen(); if (name === 'planname' || name === 'note') $('input', sheet).focus(); if (name === 'scan') { if (hiTon()) sound(); startScan(); } }
 function redraw() { if (pull) pullOff(); const y = sheet.scrollTop; sheet.innerHTML = SH[open.name](open.arg); if (open.name === 'rez') rSehen(); sheet.scrollTop = y; snap(); }
 const closeSheet = () => sheet.open && sheet.close();
 sheet.addEventListener('close', () => { if (sheet.open) return; stopScan(); // schon wieder geöffnet: das verspätete Signal ignorieren
@@ -1622,8 +1656,16 @@ const A = {
   einst() { if (!ready()) return; es = { name: S.settings.name || '', sex: S.settings.sex || 'm', rest: num(S.settings.rest) || 120 }; openSheet('einst'); },
   einsex(k) { es.sex = k; $$('.sexs button', sheet).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === k)); },
   einrest(by) { es.rest = Math.min(600, Math.max(15, es.rest + +by)); $('#e-rest').textContent = mmss(es.rest); },
-  oback() { onb.i--; render(); scrollTo(0, 0); },
-  oskip() { onb.name ||= ($('#o-name')?.value || '').trim(); const o = onb; onb = null; S.tab = 'heute'; saveOnb(o); render(); scrollTo(0, 0); },
+  krakt(i) { kr.akt = +i; $$('.krakt button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === i)); },
+  krplus(by) { kr.v = Math.min(kr.erg.max, Math.max(kr.erg.min, kr.v + +by)); $('#krb').innerHTML = krBox(); },
+  krok() {
+    if (onb) { onb.kcal = kr.v; return A.onext(); } if (!ready()) return;
+    const m = macPct(), v = kr.v; put('main', 'settings', { ...S.settings, ...krSet(), goal: krWerte().ziel, kcal: v, macro: m.own ? 1 : 0, ...Object.fromEntries(MK.map(k => [MAC[k][3], m.own ? gramm(k, m[k], v) : 0])) }); krKg(); closeSheet(); toast(`Gespeichert: ${fmt(v)} kcal am Tag.`);
+  },
+  krohne() { onb.kcal = 0; A.onext(); },
+  krback() { kr.erg = null; redraw(); },
+  oback() { krLies(); onb.i--; render(); scrollTo(0, 0); },
+  oskip() { onb.name ||= ($('#o-name')?.value || '').trim(); krLies(); const o = onb; onb = null; S.tab = 'heute'; saveOnb(o); render(); scrollTo(0, 0); },
   ogoal(k) { onb.goals = onb.goals.includes(k) ? onb.goals.filter(x => x !== k) : [...onb.goals, k]; render(); },
   oset(k, v) { onb[k] = +v; render(); },
   oplan(i) { const n = onb.name; onb = null; S.tab = 'heute'; A.split(i); toast(n ? `Dein Plan steht, ${n}. Los geht’s!` : 'Dein Plan steht. Los geht’s!'); },
@@ -1824,7 +1866,7 @@ async function save(filename, data, msg) {
 function parseBackup(txt) {
   const j = JSON.parse(txt); if (j?.app !== 'gym-log') throw 0;
   const D = /^\d{4}-\d\d-\d\d$/, n = v => typeof v === 'number' && isFinite(v) ? v : 0, s = v => String(v ?? '').slice(0, 120), map = (o, ok, f) => Object.fromEntries(Object.entries(o || {}).filter(([k, v]) => v && ok(k, v)).map(([k, v]) => [k, f(v, k)]));
-  const st = j.settings || {}, settings = { kcal: n(st.kcal), protein: n(st.protein), ...(st.macro === 0 || st.macro === 1 ? { macro: st.macro, carbs: n(st.carbs), fat: n(st.fat) } : {}), goal: n(st.goal), rest: n(st.rest) || 120, ...(st.ton === 0 ? { ton: 0 } : {}), time: /^\d\d:\d\d$/.test(st.time) ? st.time : '18:00', min: n(st.min) || 75, ...(st.name ? { name: s(st.name).slice(0, 30) } : {}), ...(FIGUR.some(([k]) => k === st.sex) ? { sex: st.sex } : {}), ...(st.sexq ? { sexq: 1 } : {}), ...(st.heim && typeof st.heim === 'object' ? { heim: heimWahl(st.heim) } : {}), ...(Array.isArray(st.goals) ? { goals: st.goals.filter(k => GOALS[k]) } : {}), ...(st.onb ? { onb: 1 } : {}), ...(Array.isArray(st.rez) ? { rez: st.rez.filter(k => REZBY[k]) } : {}), ...(st.tage && typeof st.tage === 'object' ? { tage: Object.fromEntries(Object.entries(st.tage).filter(([k, v]) => D.test(k) && /^[01]{7}$/.test(v))) } : {}), ...(st.weeks && typeof st.weeks === 'object' ? { weeks: Object.fromEntries(Object.entries(st.weeks).filter(([k, v]) => D.test(k) && v >= 1 && v <= 7).map(([k, v]) => [k, Math.round(+v)])) } : {}) };
+  const st = j.settings || {}, settings = { kcal: n(st.kcal), protein: n(st.protein), ...(st.macro === 0 || st.macro === 1 ? { macro: st.macro, carbs: n(st.carbs), fat: n(st.fat) } : {}), goal: n(st.goal), rest: n(st.rest) || 120, ...(krIn(n(st.cm), 120, 230) ? { cm: n(st.cm) } : {}), ...(krIn(n(st.geb), 1900, 2100) ? { geb: n(st.geb) } : {}), ...(AKT[st.akt] ? { akt: +st.akt } : {}), ...(st.ton === 0 ? { ton: 0 } : {}), time: /^\d\d:\d\d$/.test(st.time) ? st.time : '18:00', min: n(st.min) || 75, ...(st.name ? { name: s(st.name).slice(0, 30) } : {}), ...(FIGUR.some(([k]) => k === st.sex) ? { sex: st.sex } : {}), ...(st.sexq ? { sexq: 1 } : {}), ...(st.heim && typeof st.heim === 'object' ? { heim: heimWahl(st.heim) } : {}), ...(Array.isArray(st.goals) ? { goals: st.goals.filter(k => GOALS[k]) } : {}), ...(st.onb ? { onb: 1 } : {}), ...(Array.isArray(st.rez) ? { rez: st.rez.filter(k => REZBY[k]) } : {}), ...(st.tage && typeof st.tage === 'object' ? { tage: Object.fromEntries(Object.entries(st.tage).filter(([k, v]) => D.test(k) && /^[01]{7}$/.test(v))) } : {}), ...(st.weeks && typeof st.weeks === 'object' ? { weeks: Object.fromEntries(Object.entries(st.weeks).filter(([k, v]) => D.test(k) && v >= 1 && v <= 7).map(([k, v]) => [k, Math.round(+v)])) } : {}) };
   const lim = (v, [a, b], d) => Math.min(b, Math.max(a, Math.round(n(v)) || (v === 0 ? 0 : d)));
   const more = d => d.kind === 'sport' ? { kind: 'sport', sport: s(d.sport), min: lim(d.min, LIM.min, 60), ...(/^\d\d:\d\d$/.test(d.at) ? { at: d.at } : {}) } : timed(d) ? { kind: d.kind, work: lim(d.work, LIM.work, 40), rest: lim(d.rest, LIM.rest, 20), rounds: lim(d.rounds, LIM.rounds, 3) } : {};
   const plan = p => {
@@ -1865,7 +1907,11 @@ function ics(time, min) {
 }
 const F = {
   ...CREW_F, ...LI_F,
-  onb() { if ($('#o-name')) onb.name = $('#o-name').value.trim().slice(0, 30); else { onb.kg = $('#o-kg').value; onb.ziel = $('#o-ziel').value; } document.activeElement?.blur(); A.onext(); },
+  onb() { if ($('#o-name')) onb.name = $('#o-name').value.trim().slice(0, 30); else {
+      krLies(); const f = krFehler(); if (f) return toast(f); krRechne(); onb.kcal = 0;
+      onb.st = onb.st.filter(x => x !== 'kcal'); if (kr.erg) onb.st.splice(onb.i + 1, 0, 'kcal');
+    } document.activeElement?.blur(); A.onext(); },
+  rech() { krLies(); const f = krFehler(), w = krWerte(); if (f) return toast(f); if (!w.kg || !w.cm || !w.alter) return toast('Ich brauche dein Gewicht, deine Größe und dein Alter.'); if (w.alter < 18) return toast('Unter 18 empfehle ich dir kein Kalorienziel. Iss regelmäßig und ausgewogen.'); document.activeElement?.blur(); krRechne(); redraw(); sheet.scrollTop = 0; },
   code() { const c = $('#c-code').value.replace(/\D/g, ''); if (c.length < 8) return toast('Die Nummer hat 8 bis 14 Ziffern.'); lookup(c); },
   planname(f) {
     const n = $('#p-name').value.trim(); if (!n || !ready()) return;
