@@ -589,7 +589,8 @@ function summary(w, undo) {
 }
 
 // ---------- Begrüßung ----------
-const GOALS = { ab: ['Abnehmen', 'Laufen'], mu: ['Muskeln aufbauen', 'Kurzhantelcurls'], fit: ['Fitter werden', 'Skater Jumps'], mob: ['Beweglicher werden', 'Weltbeste Dehnung'], ges: ['Gesund bleiben', 'Yoga'] };
+// Ziele beim Start, das Bild dazu ist film/ziel-<Kürzel>-<Figur>.webp
+const GOALS = { ab: 'Abnehmen', mu: 'Muskeln aufbauen', fit: 'Fitter werden', mob: 'Beweglicher werden', ges: 'Gesund bleiben' };
 function hello(p, done, schon) {
   const t = iso(), soll = S.plan?.week.filter(Boolean).length || 0, ws = weights(), diff = ws.length > 1 ? ws.at(-1).kg - ws[0].kg : 0;
   const st = streak(), wk = st.now.n, n = S.settings.name, any = a => a[Math.round(day(t) / 864e5) % a.length];
@@ -647,12 +648,12 @@ function suggest() {
 let es = { name: '', sex: 'm', rest: 120 };
 // Wer die Übungen vormacht: beim Start gefragt, später in den Einstellungen zu ändern
 const FIGUR = [['w', 'Frau'], ['m', 'Mann'], ['d', 'Divers']];
-const FBILD = { w: 'w', m: 'm', d: 'd2' };   // Endung der Standbilder. Bei neuen Bildern neue Endung, weil film/ dauerhaft auf dem Handy bleibt
+const FBILD = { w: 'w2', m: 'm2', d: 'd3' };   // Endung der Standbilder. Bei neuen Bildern neue Endung, weil film/ dauerhaft auf dem Handy bleibt
 const sexTiles = (sel, a) => `<div class="sexw" role="group" aria-label="Körper">${FIGUR.map(([k, t]) => `<button type="button" data-a="${a}" data-v="${k}" aria-pressed="${sel === k}"><img src="film/stand-${FBILD[k]}.webp" width="380" height="1040" alt=""><b>${t}</b></button>`).join('')}</div>`;
 const OB = {
   sex: () => `<h1>Welcher Körper passt zu dir?</h1><p class="ot">So siehst du alle Übungen. Du kannst das jederzeit ändern.</p>${sexTiles(onb.sex, 'osex')}`,
   name: () => `${BOLT}<h1>Schön, dass du da bist!</h1><p class="ot">Ich begleite dich beim Training, beim Essen und auf dem Weg zu deinem Ziel. Wie heißt du?</p><form data-f="onb"><input id="o-name" value="${esc(onb.name)}" placeholder="Dein Vorname" autocomplete="given-name" autocapitalize="words" maxlength="30" aria-label="Dein Vorname" enterkeyhint="next"><button class="btn wide">Weiter</button></form>${S.plan ? '' : '<button class="link obk" data-a="import">Ich habe schon ein Backup</button>'}<input id="file" type="file" accept=".json,application/json" hidden>`,
-  goal: () => `<h1>Was möchtest du erreichen${onb.name ? ', ' + esc(onb.name) : ''}?</h1><p class="ot">Du kannst mehrere Ziele antippen.</p><div class="ogo">${Object.entries(GOALS).map(([k, g]) => `<button class="rw" data-a="ogoal" data-v="${k}" aria-pressed="${onb.goals.includes(k)}">${exIcon(g[1])}<span>${g[0]}</span><i></i></button>`).join('')}</div><button class="btn wide" data-a="onext" ${onb.goals.length ? '' : 'disabled'}>${onb.i < onb.st.length - 1 ? 'Weiter' : 'Fertig'}</button>`,
+  goal: () => `<h1>Was möchtest du erreichen${onb.name ? ', ' + esc(onb.name) : ''}?</h1><p class="ot">Du kannst mehrere Ziele antippen.</p><div class="ogo">${Object.entries(GOALS).map(([k, g]) => `<button class="rw" data-a="ogoal" data-v="${k}" aria-pressed="${onb.goals.includes(k)}"><img class="exi" src="film/ziel-${k}-${onb.sex || 'm'}.webp" width="240" height="240" alt=""><span>${g}</span><i></i></button>`).join('')}</div><button class="btn wide" data-a="onext" ${onb.goals.length ? '' : 'disabled'}>${onb.i < onb.st.length - 1 ? 'Weiter' : 'Fertig'}</button>`,
   days: () => `<h1>Wie willst du trainieren?</h1><div class="oort" role="group" aria-label="Ort">${[['Im Studio', 'Mit Geräten'], ['Zu Hause', 'Ohne Geräte']].map(([t, x], k) => `<button data-a="oset" data-v="ort" data-x="${k}" aria-pressed="${onb.ort === k}"><b>${t}</b><small>${x}</small></button>`).join('')}</div><h2>Wie oft pro Woche?</h2><p class="ot">Lieber realistisch als perfekt. Du kannst es jederzeit ändern.</p><div class="onum" role="group" aria-label="Tage pro Woche">${[2, 3, 4, 5, 6].map(n => `<button data-a="oset" data-v="days" data-x="${n}" aria-pressed="${onb.days === n}">${n}</button>`).join('')}</div><h2>Wie viel Erfahrung hast du?</h2><div class="ogo">${[['Ich fange gerade an'], ['Ich trainiere ab und zu'], ['Ich bin schon lange dabei']].map(([t], k) => `<button class="rw" data-a="oset" data-v="exp" data-x="${k}" aria-pressed="${onb.exp === k}"><span>${t}</span><i></i></button>`).join('')}</div><button class="btn wide" data-a="onext">Weiter</button>`,
   body: () => `<h1>Erzähl mir kurz von dir</h1><p class="ot">Daraus berechne ich, wie viel du am Tag essen kannst. Alles ist freiwillig und bleibt auf deinem Handy.</p><form data-f="onb">${krForm()}<button class="btn wide">Weiter</button></form>`,
   kcal: () => `<h1>Das empfehle ich dir</h1><p class="ot">${krSatz()}</p><div id="krb">${krBox()}</div><button class="btn wide" data-a="krok">Übernehmen</button><button class="link obk" data-a="krohne">Ohne Kalorienziel weiter</button>${krHinweis}`,
@@ -891,9 +892,9 @@ const MASS = {
 };
 // Messbänder auf der Figur: von x, y bis x, y und Durchhang. Ausgerechnet am 3D-Modell, passend zu film/koerper-….webp
 const BAND = {
-  m: { br: [31.9, 70.4, 88.1, 70.4, 5], ar: [87.5, 74.8, 101.2, 71.3, 3], ta: [38.6, 96.3, 81.4, 96.3, 5], ba: [36.0, 106.5, 84.0, 106.5, 5], hu: [34.7, 125.5, 85.3, 125.5, 6], ob: [60.6, 140.0, 88.0, 138.5, 4], wa: [71.1, 200.8, 88.6, 200.1, 3] },
-  w: { br: [36.8, 73.6, 83.2, 73.6, 5], ar: [82.8, 76.9, 94.3, 73.5, 3], ta: [41.0, 95.5, 79.0, 95.5, 5], ba: [37.8, 105.4, 82.2, 105.4, 5], hu: [33.8, 128.1, 86.2, 128.1, 6], ob: [61.8, 142.3, 87.3, 140.6, 4], wa: [70.5, 202.0, 87.3, 201.1, 3] },
-  d: { br: [35.4, 71.0, 84.6, 71.0, 5], ar: [84.5, 75.9, 97.3, 72.4, 3], ta: [40.0, 94.9, 80.0, 94.9, 5], ba: [37.4, 105.0, 82.6, 105.0, 5], hu: [35.0, 126.6, 85.0, 126.6, 6], ob: [60.9, 140.9, 87.1, 139.2, 4], wa: [71.3, 200.7, 87.4, 200.0, 3] }
+  m: { br: [35.4, 70.4, 84.6, 70.4, 5], ar: [84.6, 75.0, 97.3, 71.5, 3], ta: [39.1, 95.3, 80.9, 95.3, 5], ba: [37.0, 105.5, 83.0, 105.5, 5], hu: [35.4, 125.8, 84.8, 125.8, 6], ob: [60.6, 140.2, 87.3, 138.7, 4], wa: [71.2, 200.3, 88.2, 199.7, 3] },
+  w: { br: [38.0, 73.8, 82.0, 73.8, 5], ar: [82.7, 76.7, 91.9, 74.0, 3], ta: [42.2, 96.4, 77.8, 96.4, 5], ba: [38.6, 106.4, 81.4, 106.4, 5], hu: [34.6, 127.8, 85.4, 127.8, 6], ob: [61.9, 141.5, 86.3, 140.6, 4], wa: [67.9, 201.2, 84.7, 200.9, 3] },
+  d: { br: [36.4, 70.8, 83.6, 70.8, 5], ar: [83.6, 75.7, 95.4, 72.5, 3], ta: [40.1, 95.4, 79.9, 95.4, 5], ba: [37.4, 105.5, 82.6, 105.5, 5], hu: [35.0, 127.0, 85.0, 127.0, 6], ob: [60.8, 141.4, 87.0, 139.8, 4], wa: [71.3, 201.2, 87.6, 200.5, 3] }
 };
 let ms = null;
 const bodies = () => Object.values(S.body).sort((a, b) => a.date < b.date ? -1 : 1);
@@ -1664,7 +1665,7 @@ const A = {
     wg.v = v; $('#wgd').innerHTML = wgShow(); $('#wgb').disabled = !wgOk();
   },
   onext() { if (onb.i === onb.st.length - 1) { const o = onb, n = o.name; onb = null; S.tab = 'heute'; saveOnb(o); render(); toast(n ? `Los geht’s, ${n}!` : 'Los geht’s!'); } else { onb.i++; if (onb.st[onb.i] === 'plan') saveOnb(onb); render(); } scrollTo(0, 0); },
-  osex(k) { onb.sex = k; render(); clearTimeout(sexT); sexT = setTimeout(() => { if (onb?.st[onb.i] === 'sex') A.onext(); }, 350); },
+  osex(k) { onb.sex = k; render(); Object.keys(GOALS).forEach(z => { new Image().src = `film/ziel-${z}-${k}.webp`; }); clearTimeout(sexT); sexT = setTimeout(() => { if (onb?.st[onb.i] === 'sex') A.onext(); }, 350); },
   sexset(k) { if (!ready()) return; put('main', 'settings', { ...S.settings, sex: k }); if (open?.name === 'sex') { closeSheet(); toast('Passt. Ändern kannst du das unter Verlauf in den Einstellungen.'); } },
   einst() { if (!ready()) return; es = { name: S.settings.name || '', sex: S.settings.sex || 'm', rest: num(S.settings.rest) || 120 }; openSheet('einst'); },
   einsex(k) { es.sex = k; $$('.sexs button', sheet).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === k)); },
