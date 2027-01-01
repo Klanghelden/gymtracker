@@ -864,7 +864,7 @@ function massFig(sel, act = 'mpick') {
   const F = BAND[FEM.k];
   const L = ([a, b, c, d, q]) => `M${a} ${b}Q${(a + c) / 2} ${(b + d) / 2 + q} ${c} ${d}`;
   return `<svg class="exi ${FEM.cls}" viewBox="8 0 104 258" role="img" aria-label="Figur: ${MASS[sel][0]} wird hier gemessen"><image href="film/koerper-${FEM.k}.webp" x="8" width="104" height="258"/>
-${Object.keys(MASS).filter(k => k !== sel).map(k => `<path class="mband" d="${L(F[k])}"/>`).join('')}<path class="mband an0" d="${L(F[sel])}"/><path class="mband an1" d="${L(F[sel])}"/>
+<path class="mband an0" d="${L(F[sel])}"/><path class="mband an1" d="${L(F[sel])}"/>
 ${Object.keys(MASS).map(k => `<path data-a="${act}" data-v="${k}" d="${L(F[k])}" fill="none" stroke="transparent" stroke-width="13"/>`).join('')}</svg>`;
 }
 const DEL = 'aria-label="Letzte Ziffer löschen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6.500-7zM12 9.500l5 5M17 9.500l-5 5"/></svg>';
