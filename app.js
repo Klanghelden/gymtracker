@@ -612,7 +612,7 @@ function suggest() {
 let es = { name: '', sex: 'm', rest: 120 };
 // Wer die Übungen vormacht: beim Start gefragt, später in den Einstellungen zu ändern
 const FIGUR = [['w', 'Frau'], ['m', 'Mann'], ['d', 'Divers']];
-const sexTiles = (sel, a) => `<div class="sexw" role="group" aria-label="Körper">${FIGUR.map(([k, t]) => `<button type="button" data-a="${a}" data-v="${k}" aria-pressed="${sel === k}">${alsFigur(k, standBild)}<b>${t}</b></button>`).join('')}</div>`;
+const sexTiles = (sel, a) => `<div class="sexw" role="group" aria-label="Körper">${FIGUR.map(([k, t]) => `<button type="button" data-a="${a}" data-v="${k}" aria-pressed="${sel === k}"><img src="film/stand-${k}.webp" width="380" height="1040" alt=""><b>${t}</b></button>`).join('')}</div>`;
 const OB = {
   sex: () => `<h1>Welcher Körper passt zu dir?</h1><p class="ot">So siehst du alle Übungen. Du kannst das jederzeit ändern.</p>${sexTiles(onb.sex, 'osex')}`,
   name: () => `${BOLT}<h1>Schön, dass du da bist!</h1><p class="ot">Ich begleite dich beim Training, beim Essen und auf dem Weg zu deinem Ziel. Wie heißt du?</p><form data-f="onb"><input id="o-name" value="${esc(onb.name)}" placeholder="Dein Vorname" autocomplete="given-name" autocapitalize="words" maxlength="30" aria-label="Dein Vorname" enterkeyhint="next"><button class="btn wide">Weiter</button></form>${S.plan ? '' : '<button class="link obk" data-a="import">Ich habe schon ein Backup</button>'}<input id="file" type="file" accept=".json,application/json" hidden>`,
@@ -838,15 +838,21 @@ const logSport = (sport, d) => { lg = { sport, name: d?.name || sport, color: d?
 // Tastenfeld fürs Gewicht: eine Nachkommastelle, das Komma setzt sich bei Bedarf selbst (955 wird 95,5)
 let wg = { v: '', d: '' };
 // ---------- Körpermaße ----------
-// Name, wo gemessen wird, Linie auf der Figur (von x, y bis x, y und Durchhang), einmal für Mann und einmal für Frau
+// Name, wo gemessen wird
 const MASS = {
-  br: ['Brust', 'An der breitesten Stelle, auf Höhe der Brustwarzen.', [38.5, 66, 81.5, 66, 6], [41.5, 66, 78.5, 66, 6]],
-  ar: ['Oberarm', 'An der dicksten Stelle, Arm locker hängen lassen. Immer dieselbe Seite.', [84, 75, 97, 71.5, 3], [81.5, 74, 92.5, 70.5, 3]],
-  ta: ['Taille', 'An der schmalsten Stelle, zwischen unterster Rippe und Beckenknochen.', [43.5, 92, 76.5, 92, 5], [46.5, 91, 73.5, 91, 5]],
-  ba: ['Bauch', 'Auf Höhe des Bauchnabels. Nicht einziehen.', [42.5, 105, 77.5, 105, 5], [43.5, 104, 76.5, 104, 5]],
-  hu: ['Hüfte', 'An der breitesten Stelle, einmal um den Po.', [37.5, 124, 82.5, 124, 6], [36.5, 126, 83.5, 126, 6]],
-  ob: ['Oberschenkel', 'An der dicksten Stelle, knapp unter dem Po. Immer dieselbe Seite.', [62, 148, 83, 146, 4], [62.5, 148, 83.5, 146, 4]],
-  wa: ['Wade', 'An der dicksten Stelle. Immer dieselbe Seite.', [65, 206, 78, 205, 3], [64.5, 204, 77, 203, 3]]
+  br: ['Brust', 'An der breitesten Stelle, auf Höhe der Brustwarzen.'],
+  ar: ['Oberarm', 'An der dicksten Stelle, Arm locker hängen lassen. Immer dieselbe Seite.'],
+  ta: ['Taille', 'An der schmalsten Stelle, zwischen unterster Rippe und Beckenknochen.'],
+  ba: ['Bauch', 'Auf Höhe des Bauchnabels. Nicht einziehen.'],
+  hu: ['Hüfte', 'An der breitesten Stelle, einmal um den Po.'],
+  ob: ['Oberschenkel', 'An der dicksten Stelle, knapp unter dem Po. Immer dieselbe Seite.'],
+  wa: ['Wade', 'An der dicksten Stelle. Immer dieselbe Seite.']
+};
+// Messbänder auf der Figur: von x, y bis x, y und Durchhang. Ausgerechnet am 3D-Modell, passend zu film/koerper-….webp
+const BAND = {
+  m: { br: [31.9, 70.4, 88.1, 70.4, 5], ar: [87.5, 74.8, 101.2, 71.3, 3], ta: [38.6, 96.3, 81.4, 96.3, 5], ba: [36.0, 106.5, 84.0, 106.5, 5], hu: [34.7, 125.5, 85.3, 125.5, 6], ob: [60.6, 140.0, 88.0, 138.5, 4], wa: [71.1, 200.8, 88.6, 200.1, 3] },
+  w: { br: [36.8, 73.6, 83.2, 73.6, 5], ar: [82.8, 76.9, 94.3, 73.5, 3], ta: [41.0, 95.5, 79.0, 95.5, 5], ba: [37.8, 105.4, 82.2, 105.4, 5], hu: [33.8, 128.1, 86.2, 128.1, 6], ob: [61.8, 142.3, 87.3, 140.6, 4], wa: [70.5, 202.0, 87.3, 201.1, 3] },
+  d: { br: [35.4, 71.0, 84.6, 71.0, 5], ar: [84.5, 75.9, 97.3, 72.4, 3], ta: [40.0, 94.9, 80.0, 94.9, 5], ba: [37.4, 105.0, 82.6, 105.0, 5], hu: [35.0, 126.6, 85.0, 126.6, 6], ob: [60.9, 140.9, 87.1, 139.2, 4], wa: [71.3, 200.7, 87.4, 200.0, 3] }
 };
 let ms = null;
 const bodies = () => Object.values(S.body).sort((a, b) => a.date < b.date ? -1 : 1);
@@ -854,24 +860,12 @@ const mVal = k => k in ms.t ? ms.t[k] : inp(S.body[ms.d]?.[k]), mOk = k => num(m
 const mLast = k => bodies().filter(b => b[k] && b.date !== ms.d).at(-1)?.[k];
 const mReady = () => Object.keys(ms.t).length > 0;
 const mRow = k => { const v = mVal(k), l = mLast(k); return `<span>${MASS[k][0]}</span>${v ? `<b class="num">${v}</b><small>cm</small>` : l ? `<b class="num leer">${fmt(l, 1)}</b><small>cm</small>` : '<b class="num leer">–</b>'}`; };
-const spiegel = d => `<path d="${d}"/><path d="${d}" transform="matrix(-1 0 0 1 120 0)"/>`;
-const MANN = `<g class="sk">${spiegel('M81 47C89 48 92 55 94 64C97 76 99 86 101 96C103 107 104 115 104.500 124C107 128 106.500 136 103 138C99.500 138 98 132 98.500 125C96 115 93 106 90.500 97C87.500 86 84 76 82 66Z')}${spiegel('M61 132H82.500C84.500 148 81 164 77.500 180C76.500 188 79.500 196 78.500 207C77.500 219 74.500 230 73.500 241H65.500C65 230 64 219 64 207C64 197 65 188 64 180C62.500 164 61 148 61 132Z')}<path d="M54 30H66V41C69 44 72 45 76 46V52H44V46C48 45 51 44 54 41Z"/><ellipse cx="60" cy="21" rx="11.500" ry="14"/></g>
-<path d="M48.300 20C46.500 8 52 3.500 60 3.500S73.500 8 71.700 20C70.500 15 68.500 12.500 66 11.500C61 13.500 55 13 52 12C50 14 49 16.500 48.300 20Z" fill="var(--hair)"/><g fill="#4a2f22"><circle cx="55.700" cy="21.500" r="1.100"/><circle cx="64.300" cy="21.500" r="1.100"/></g><path d="M56.500 28Q60 30.500 63.500 28" fill="none" stroke="#8a4f35" stroke-width="1.100" stroke-linecap="round"/>
-<g class="sr"><path d="M42.500 108C40 115 37.500 120 37 127C36.500 137 36.500 147 38 158L57.500 159L60 141L62.500 159L82 158C83.500 147 83.500 137 83 127C82.500 120 80 115 77.500 108Z"/></g>
-<g class="ts"><path d="M50 43.500C53 50 67 50 70 43.500C76 45 83 45.500 87 49C91 53 92.500 59 93.500 64.500L83.500 68C82 74 77.500 84 76.500 92C76 98 78 106 79.500 113C68 116 52 116 40.500 113C42 106 44 98 43.500 92C42.500 84 38 74 36.500 68L26.500 64.500C27.500 59 29 53 33 49C37 45.500 44 45 50 43.500Z"/></g>
-<g class="so">${spiegel('M65 239H74C75 244 80 247 80.500 251.500C80.500 254 78 254.500 72 254.500C66 254.500 64 254 64 250Z')}</g>`;
-const FRAU = `<path class="ha" d="M49 24C46 8 52 2 60 2S74 8 71.500 24C73.500 31 76 38 75 47C74 53 71 55 69.500 50C68 44 67.500 36 66 31H54Z"/><g class="sk">${spiegel('M77 47C84.500 48 88.500 54 90 63C92.500 75 94.500 85 96.500 95C98.500 106 99.500 114 100 122C102.500 126 102 134 99 136.500C95.500 136.500 94 130.500 94.500 124C92 114 89.500 106 87 97C84 86 81 76 79 65Z')}${spiegel('M65 214H75.500C74.500 224 73.500 233 72.500 241H66C65.500 232 65 223 65 214Z')}<path d="M55 30H65V41C68 44 72 45.500 77 46.600V60H43V46.600C48 45.500 52 44 55 41Z"/><ellipse cx="60" cy="21" rx="10.700" ry="13.500"/></g>
-<path class="ha" d="M49 22C47 8 52 3 60 3S73 8 71 22C70 16 67 12.500 60.500 9.500C54 12.500 50 16 49 22Z"/><g fill="#4a2f22"><circle cx="55.800" cy="21.500" r="1.200"/><circle cx="64.200" cy="21.500" r="1.200"/></g><path d="M56.500 28Q60 30.500 63.500 28" fill="none" stroke="#b5483f" stroke-width="1.300" stroke-linecap="round"/>
-<g class="sr">${spiegel('M60 107H77C80 113 82.800 119 83.600 126C84.500 138 84.500 150 81.500 163C79.500 172 77 179 76 185C76 192 77.500 197 77.200 205C76.800 212 75.800 217 75 223H65.200C64.800 217 64.300 211 64.200 205C64 197 65 191 64.300 184C62.800 170 61.500 156 60 142Z')}<path class="hip" d="M57 110H63V136L60 141L57 136Z"/></g>
-<g class="ts"><path d="M47 45.500C49 57 71 57 73 45.500L78 46.800C77 53 77.800 59 79 64.500C79.500 73 75 82 73.500 91C73.700 97 76.500 103 78.300 110.500C67 113.500 53 113.500 41.700 110.500C43.500 103 46.300 97 46.500 91C45 82 40.500 73 41 64.500C42.200 59 43 53 42 46.800Z"/><path d="M45.500 69.500Q52 75 58.300 70M61.700 70Q68 75 74.500 69.500" fill="none" stroke-linecap="round" opacity=".7"/></g>
-<g class="so">${spiegel('M65 239H73.500C74.500 244 79 247 79.500 251.500C79.500 254 77 254.500 71.500 254.500C66 254.500 64 254 64 250Z')}</g>`;
-const DIVERS = '<path class="ha" d="M60 2C50 2 46 9 46.200 19C46.300 27 45.500 33 46.500 38C50 40 70 40 73.500 38C74.500 33 73.700 27 73.800 19C74 9 70 2 60 2Z"/>' + MANN.replace(/<path d="M48\.3[^>]*>/, '<path class="ha" d="M48.500 24C46.500 9 52 3 60 3S73.500 9 71.500 24C71 17 69 13 65 10.500C61 14.500 54 16 50.500 16C49.500 18 48.800 21 48.500 24Z"/>');
 function massFig(sel, act = 'mpick') {
-  const F = FEM.on ? 3 : 2;
+  const F = BAND[FEM.k];
   const L = ([a, b, c, d, q]) => `M${a} ${b}Q${(a + c) / 2} ${(b + d) / 2 + q} ${c} ${d}`;
-  return `<svg class="exi ${FEM.cls}" viewBox="8 0 104 258" role="img" aria-label="Figur: ${MASS[sel][0]} wird hier gemessen">${FEM.on ? FRAU : FEM.d ? DIVERS : MANN}
-${Object.entries(MASS).filter(([k]) => k !== sel).map(([k, m]) => `<path class="mband" d="${L(m[F])}"/>`).join('')}<path class="mband an0" d="${L(MASS[sel][F])}"/><path class="mband an1" d="${L(MASS[sel][F])}"/>
-${Object.entries(MASS).map(([k, m]) => `<path data-a="${act}" data-v="${k}" d="${L(m[F])}" fill="none" stroke="transparent" stroke-width="13"/>`).join('')}</svg>`;
+  return `<svg class="exi ${FEM.cls}" viewBox="8 0 104 258" role="img" aria-label="Figur: ${MASS[sel][0]} wird hier gemessen"><image href="film/koerper-${FEM.k}.webp" x="8" width="104" height="258"/>
+${Object.keys(MASS).filter(k => k !== sel).map(k => `<path class="mband" d="${L(F[k])}"/>`).join('')}<path class="mband an0" d="${L(F[sel])}"/><path class="mband an1" d="${L(F[sel])}"/>
+${Object.keys(MASS).map(k => `<path data-a="${act}" data-v="${k}" d="${L(F[k])}" fill="none" stroke="transparent" stroke-width="13"/>`).join('')}</svg>`;
 }
 const DEL = 'aria-label="Letzte Ziffer löschen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6.500-7zM12 9.500l5 5M17 9.500l-5 5"/></svg>';
 function massSheet() {
