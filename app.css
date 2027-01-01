@@ -175,7 +175,7 @@ dialog{color:var(--ink);border:0;padding:0;max-width:none;max-height:none}
 .hi h2{font-size:32px}.hi .ht{font-size:clamp(84px,17vh,132px);line-height:.95;margin-top:4px}.hbar{height:12px;border-radius:6px;background:color-mix(in srgb,currentColor,transparent 78%);overflow:hidden;margin-top:10px}.hbar b{display:block;height:100%;background:currentColor}
 .hn{margin-top:12px;min-height:1.5em}.hc{display:flex;justify-content:center;align-items:center;gap:22px;margin-top:14px}.hc button{width:60px;height:60px;border-radius:50%;padding:0;display:grid;place-items:center;background:color-mix(in srgb,currentColor,transparent 82%)}.hc .go{width:78px;height:78px;background:#161616;color:#fff}.hi:not(.work) .hc .go{background:var(--ink);color:var(--bg)}
 .hc svg{width:28px;height:28px;fill:currentColor;stroke:currentColor;stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
-.hero .hfig{position:absolute;right:4px;top:4px;width:min(41vw,190px)}.hfig .exi{width:100%;height:auto;aspect-ratio:1;background:none;--steel:color-mix(in srgb,var(--on),transparent 45%)}.hfig .far{filter:brightness(.8)}
+.hero .hfig{position:absolute;right:4px;top:4px;width:min(41vw,160px)}.hfig .exi{width:100%;height:auto;aspect-ratio:1;background:none;--steel:color-mix(in srgb,var(--on),transparent 45%)}.hfig .far{filter:brightness(.8)}
 .bk{background:var(--soft);border-radius:12px;padding:18px}.bk p{margin:4px 0 14px}.bk .btn{padding:0 10px}.bk .btn.two{background:var(--bg)}
 .rp0{padding:14px 0;border-bottom:1px solid var(--line)}.rp0 small{display:block;font-size:13px}
 
@@ -192,7 +192,7 @@ dialog{color:var(--ink);border:0;padding:0;max-width:none;max-height:none}
 .onum{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:20px}.onum button{padding:0;min-height:64px;border-radius:14px;background:#ffffff17;font:700 30px var(--head)}.onum [aria-pressed=true]{background:#b9f34a;color:#10160f}
 @media(prefers-reduced-motion:no-preference){.onb>.bolt,.hi1 .bolt{animation:pump .5s ease-out}@keyframes pump{0%{transform:scale(.8)}60%{transform:scale(1.07)}100%{transform:none}}}
 .onb input::placeholder{color:#b4beb5;opacity:1}
-.two2{grid-template-columns:repeat(2,minmax(0,1fr))}.hero .hk{align-self:start;color:inherit;margin-top:8px;padding:0}
+.two2{grid-template-columns:repeat(2,minmax(0,1fr))}.hero .kurs{align-self:start;color:inherit;margin-top:8px;padding:0;white-space:nowrap}
 
 /* Feiern, Serie, Zusammenfassung */
 .conf{position:fixed;inset:0;width:100vw;height:100dvh;pointer-events:none;z-index:9}
