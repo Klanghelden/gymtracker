@@ -3,6 +3,9 @@
 // Neues oben ergänzen: Version und höchstens drei kurze Punkte. Das Fenster erscheint höchstens alle drei Tage.
 // Punkt: Bild (Kennung eines Rezepts oder ein Symbol aus NEUBILD), Überschrift, ein Satz, [was sich beim Antippen öffnet]
 const NEUES = [
+  { v: 128, t: [
+    ['wolke', 'Automatische Sicherung', 'Handy verloren oder neu? Mit deinem Code holst du alles zurück. Nur du kannst es lesen.', 'sheet', 'backup']
+  ] },
   { v: 120, t: [
     ['figur', 'Übungen in 3D', 'Jede Kraftübung zeigt dir jetzt eine 3D-Figur, mit dem trainierten Muskel in Rot. Wähle hier deine Figur.', 'sheet', 'sex'],
     ['koerper', 'Kalorien ausrechnen', 'Ein paar Angaben zu dir, und die App empfiehlt dir, wie viel du am Tag essen kannst.', 'sheet', 'rech']
@@ -29,6 +32,7 @@ const NEUES = [
   ] }
 ];
 const NEUBILD = {
+  wolke: ['#2f6fb0', 'M7 18.500a4.500 4.500 0 0 1-.5-8.970a6 6 0 0 1 11.600 1.200A3.900 3.900 0 0 1 17.500 18.500M12 20v-7.500M9 15l3-3l3 3'],
   figur: ['#1d9a92', 'M12 2.5a2.5 2.5 0 1 1 0 5a2.5 2.5 0 1 1 0-5zM5 10.500h14M9.500 10.500V16l-1 5.500M14.500 10.500V16l1 5.500M9.500 15.500h5'],
   korb: ['#1f7a45', 'M3 4h2.500l2.200 11h10.300l2-8H6.300M9 19.500h.01M16.500 19.500h.01'],
   koerper: ['#6a3aa0', 'M7.5 3.500h9a4 4 0 0 1 4 4v9a4 4 0 0 1-4 4h-9a4 4 0 0 1-4-4v-9a4 4 0 0 1 4-4zM7.500 12.500a4.500 4.500 0 0 1 9 0zM12 12.500V10.500'],

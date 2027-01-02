@@ -8,7 +8,7 @@
   "send_metrics": false,
   "triggers": { "crons": ["0,10,20,30 16,17 * * *"] },
   // Gemeinsame Einkaufslisten: je Liste ein eigener kleiner Speicher, im kostenlosen Tarif enthalten
-  "durable_objects": { "bindings": [{ "name": "LISTE", "class_name": "Liste" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Liste"] }],
+  "durable_objects": { "bindings": [{ "name": "LISTE", "class_name": "Liste" }, { "name": "SICHER", "class_name": "Sicher" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Liste"] }, { "tag": "v2", "new_sqlite_classes": ["Sicher"] }],
   "kv_namespaces": [{ "binding": "ABO", "id": "254b0595e0e243939aaff642caf1d11f" }]
 }

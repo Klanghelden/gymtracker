@@ -31,7 +31,7 @@ const pathOf = (c, id) => c === 'main' ? `${base}/${id}` : `${base}/lists/${c}/$
 function send(op) { if (S.local) return persist(); if (!db) return; box[op.path + (op.item ? '#' + op.item : '')] = op; saveBox(); pump(op.path); }
 // Außerhalb von Claude (z. B. GitHub Pages) liegt alles im Speicher dieses Geräts.
 const LOCAL = 'gymlog-daten', PARTS = ['settings', 'plan', 'saved', 'products', 'meals', 'notes', 'shop', 'active', 'workouts', 'food', 'weights', 'body'];
-function persist() { try { localStorage.setItem(LOCAL, JSON.stringify(Object.fromEntries(PARTS.map(k => [k, S[k]])))); } catch { toast('Speichern hat nicht geklappt. Sichere deine Daten unter Verlauf als Backup.'); } }
+function persist() { try { localStorage.setItem(LOCAL, JSON.stringify(Object.fromEntries(PARTS.map(k => [k, S[k]])))); sichBald(); } catch { toast('Speichern hat nicht geklappt. Sichere deine Daten im Verlauf unter „Sicherung“.'); } }
 function bootLocal() {
   try { localStorage.setItem('gymlog-test', '1'); localStorage.removeItem('gymlog-test'); } catch { S.mem = S.live = true; return; }
   S.local = S.live = true;
@@ -591,7 +591,7 @@ function saveWork(w) {
   // Kam vorher schon Extra-Sport dazu, zählt das geplante Training als geplant und der Sport als zusätzlich
   const p = planned(w.date), o = w.x && p && w.dayId === p.id && Object.entries(S.workouts).find(([, o]) => o.date === w.date && o.start !== w.start && !o.x && neben(o, p));
   if (o) { w.x = 0; put('workouts', o[0], { ...o[1], x: 1 }); }
-  put('workouts', String(w.start), w); const m = monday(iso());
+  put('workouts', String(w.start), w); sichBald(5000); const m = monday(iso());
   if (monday(w.date) === m && S.settings.weeks?.[m] !== soll()) put('main', 'settings', { ...S.settings, weeks: { ...S.settings.weeks, [m]: soll() } });
 }
 // Jedes ganze Kilo in Richtung Ziel zählt einmal. Nach dem Zielgewicht ist Schluss.
@@ -735,7 +735,7 @@ const FBILD = { w: 'w2', m: 'm2', d: 'd3' };   // Endung der Standbilder. Bei ne
 const sexTiles = (sel, a) => `<div class="sexw" role="group" aria-label="Körper">${FIGUR.map(([k, t]) => `<button type="button" data-a="${a}" data-v="${k}" aria-pressed="${sel === k}"><img src="film/stand-${FBILD[k]}.webp" width="380" height="1040" alt=""><b>${t}</b></button>`).join('')}</div>`;
 const OB = {
   sex: () => `<h1>Welcher Körper passt zu dir?</h1><p class="ot">So siehst du alle Übungen. Du kannst das jederzeit ändern.</p>${sexTiles(onb.sex, 'osex')}`,
-  name: () => `${BOLT}<h1 class="slo"><span>Trainieren.</span> <span>Stärker werden.</span> <span>Dranbleiben.</span></h1><p class="ot slu">Alles in einer App.</p><form data-f="onb"><label for="o-name">Wie heißt du?</label><input id="o-name" value="${esc(onb.name)}" placeholder="Dein Vorname" autocomplete="given-name" autocapitalize="words" maxlength="30" enterkeyhint="next"><button class="btn wide">Weiter</button></form>${S.plan ? '' : '<button class="link obk" data-a="import">Ich habe schon ein Backup</button>'}<input id="file" type="file" accept=".json,application/json" hidden>`,
+  name: () => `${BOLT}<h1 class="slo"><span>Trainieren.</span> <span>Stärker werden.</span> <span>Dranbleiben.</span></h1><p class="ot slu">Alles in einer App.</p><form data-f="onb"><label for="o-name">Wie heißt du?</label><input id="o-name" value="${esc(onb.name)}" placeholder="Dein Vorname" autocomplete="given-name" autocapitalize="words" maxlength="30" enterkeyhint="next"><button class="btn wide">Weiter</button></form>${S.plan ? '' : '<button class="link obk" data-a="sheet" data-v="zurueck">Ich nutze die App schon</button>'}<input id="file" type="file" accept=".json,application/json" hidden>`,
   goal: () => `<h1>Was möchtest du erreichen${onb.name ? ', ' + esc(onb.name) : ''}?</h1><p class="ot">Du kannst mehrere Ziele antippen.</p><div class="ogo">${Object.entries(GOALS).map(([k, g]) => `<button class="rw" data-a="ogoal" data-v="${k}" aria-pressed="${onb.goals.includes(k)}"><img class="exi" src="film/ziel-${k}-${onb.sex || 'm'}.webp" width="240" height="240" alt=""><span>${g}</span><i></i></button>`).join('')}</div><button class="btn wide" data-a="onext" ${onb.goals.length ? '' : 'disabled'}>${onb.i < onb.st.length - 1 ? 'Weiter' : 'Fertig'}</button>`,
   days: () => `<h1>Wie willst du trainieren?</h1><div class="oort" role="group" aria-label="Ort">${[['Im Studio', 'Mit Geräten'], ['Zu Hause', 'Ohne Geräte']].map(([t, x], k) => `<button data-a="oset" data-v="ort" data-x="${k}" aria-pressed="${onb.ort === k}"><b>${t}</b><small>${x}</small></button>`).join('')}</div><h2>Wie oft pro Woche?</h2><p class="ot">Lieber realistisch als perfekt. Du kannst es jederzeit ändern.</p><div class="onum" role="group" aria-label="Tage pro Woche">${[2, 3, 4, 5, 6].map(n => `<button data-a="oset" data-v="days" data-x="${n}" aria-pressed="${onb.days === n}">${n}</button>`).join('')}</div><h2>Wie viel Erfahrung hast du?</h2><div class="ogo">${[['Ich fange gerade an'], ['Ich trainiere ab und zu'], ['Ich bin schon lange dabei']].map(([t], k) => `<button class="rw" data-a="oset" data-v="exp" data-x="${k}" aria-pressed="${onb.exp === k}"><span>${t}</span><i></i></button>`).join('')}</div><button class="btn wide" data-a="onext">Weiter</button>`,
   body: () => `<h1>Erzähl mir kurz von dir</h1><p class="ot">Daraus berechne ich, wie viel du am Tag essen kannst. Alles ist freiwillig und bleibt auf deinem Handy.</p><form data-f="onb">${krForm()}<button class="btn wide">Weiter</button></form>`,
@@ -791,7 +791,7 @@ ${S.plan.days.length ? '' : '<section class="sec"><p class="empty">Dein Plan ist
 <section class="sec"><div class="row"><h2>Deine Serie</h2><button class="link" data-a="sheet" data-v="serie">So zählt sie</button></div><div class="serk ${st.cur ? 'an' : ''}"><div><p><span class="num big">${st.cur}</span> ${st.cur === 1 ? 'Woche' : 'Wochen'} am Stück</p><p class="vstat">${frei1() ? 'Dein Plan startet nächste Woche' : `Diese Woche ${st.now.n} von ${soll()} Einheiten`}${st.now.plus ? `, dazu ${st.now.plus} zusätzlich` : ''}${st.max > st.cur ? `. Längste Serie: ${wochen(st.max)}` : ''}</p></div><svg viewBox="0 0 24 24" aria-hidden="true">${KI.hiit}</svg></div>${calendar()}${serBox()}</section>
 ${h.length ? `<section class="sec" id="vtr"><h2>Trainings</h2><p class="mut">Letzte 7 Tage: ${wk.length} ${wk.length === 1 ? 'Einheit' : 'Einheiten'}, ${(n => `${fmt(n)} ${n === 1 ? 'Minute' : 'Minuten'}`)(wk.reduce((a, x) => a + x.min, 0))}</p>${h.slice(0, S.allw ? h.length : VIS).map((x, i) => `${S.allw && x.date.slice(0, 7) !== h[i - 1]?.date.slice(0, 7) ? `<h3 class="vmon">${day(x.date).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}</h3>` : ''}<details class="vt"><summary><i class="vk ${col(x.color)}">${kIcon(x)}</i><span class="t">${esc(x.name)}<small>${nice(x.date)}${x.kind ? `, ${kName(x)}` : ''}${x.x ? ', zusätzlich' : ''}</small></span><span class="num" style="font-size:22px">${x.min} Min.</span></summary>${x.kind === 'sport' ? `<p>${esc(x.sport)}, ${EFF[x.eff]?.[0].toLowerCase() || 'mittel'}<br><small>${doneTxt(x)}</small></p>` : ''}${x.ex.map(e => `<p>${esc(e.n)}<br><small>${x.kind ? rnd(e.sets.length) + ' je ' + e.sets[0].r + ' Sekunden' : e.sets.map(s => setTxt(s, e.u)).join(', ')}</small></p>`).join('')}${monday(x.date) === monday(t) && S.plan ? `<button class="link" data-a="extra" data-v="${esc(x.id)}">${x.x ? 'Als geplant zählen' : 'Als zusätzlich zählen'}</button><br>` : ''}${!x.kind && x.ex.length ? `<button class="link" data-a="sheet" data-v="satzfix" data-x="${esc(x.id)}">Sätze korrigieren</button><br>` : ''}<button class="link" data-a="delwork" data-v="${esc(x.id)}">Training löschen</button></details>`).join('')}${h.length > VIS ? `<button class="btn two wide vmehr" data-a="allw">${S.allw ? 'Weniger anzeigen' : `Alle ${h.length} anzeigen`}</button>` : ''}</section>` : ''}
 <section class="sec"><h2>Kraft</h2>${names.length ? `<select id="lift" aria-label="Übung" style="margin-top:12px">${names.map(n => `<option ${n === S.lift ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>${lift.length > 1 ? chart('lift', lift, w, { unit: bw ? UN[lu] : 'kg' }) : `<p class="empty">Nach dem zweiten Training mit dieser Übung erscheint die Kurve. Bisher: ${fmt(lift[0].v, 1)} ${bw ? UN[lu] : 'kg'}.</p>`}<small>${lu ? 'Bester Wert in einem Satz.' : bw ? 'Meiste Wiederholungen in einem Satz.' : 'Geschätztes Maximalgewicht für eine Wiederholung, berechnet aus deinem besten Satz.'}</small>` : `<p class="empty">Nach deinem ersten Training siehst du hier, wie du stärker wirst.</p>`}</section>
-<section class="sec"><div class="vfuss"><button class="vf1" data-a="einst"><span>Einstellungen<small>Name und Körper</small></span></button><button data-a="sheet" data-v="backup"><span>Backup<small>${S.settings.backup ? 'Zuletzt ' + nice(S.settings.backup).replace(/^(Heute|Gestern)$/, x => x.toLowerCase()) : 'Noch keins'}</small></span></button>${VERSION ? `<button data-a="sheet" data-v="neu"><span>Was ist neu?<small>Version ${VERSION}</small></span></button>` : ''}</div></section>`;
+<section class="sec"><div class="vfuss"><button class="vf1" data-a="einst"><span>Einstellungen<small>Name und Körper</small></span></button><button data-a="sheet" data-v="backup"><span>Sicherung<small>${sAn() && sich.at ? `Automatisch, zuletzt ${sichWann()}` : S.settings.backup ? 'Zuletzt ' + nice(S.settings.backup).replace(/^(Heute|Gestern)$/, x => x.toLowerCase()) : 'Noch keine'}</small></span></button>${VERSION ? `<button data-a="sheet" data-v="neu"><span>Was ist neu?<small>Version ${VERSION}</small></span></button>` : ''}</div></section>`;
   },
   koerper() {
     const ws = weights(), l = ws.at(-1), g = num(S.settings.goal), w = view.clientWidth - 36;
@@ -862,7 +862,44 @@ function foodHead(s) {
   return `<section class="sec"><div class="row"><h2>${hit ? 'Kalorienziel erreicht' : g ? (k > g ? 'Über dem Maximum' : 'Noch übrig') : 'Kalorien'}</h2><button class="link" data-a="sheet" data-v="goals">${g ? 'Ziele einstellen' : 'Ziele festlegen'}</button></div><p><span class="num big ${g ? `kcz ${!hit && k > g ? 'over' : ''}` : ''}">${fmt(g && !hit ? Math.abs(g - k) : k)}</span> kcal${hit ? CHECK : ''}</p>${g ? `<div class="kb1">${goalBar(k, g, hit, k > g, isCap())}</div><p class="bl"><span>${fmt(k)} von ${isCap() ? 'höchstens ' : ''}${fmt(g)} kcal</span><b>${Math.round(k / g * 100)} %</b></p>` : `<form class="kmax" data-f="kmax"><label for="k-max">Wie viele Kalorien willst du am Tag höchstens essen?</label><div><input id="k-max" inputmode="decimal" autocomplete="off" placeholder="zum Beispiel 2300"><button class="btn">Speichern</button></div><button type="button" class="btn two wide krbtn" data-a="sheet" data-v="rech">Für mich ausrechnen</button></form>`}
 <div class="mac">${MK.map(key => [MAC[key][0], key, mg[key]]).map(([n, key, goal]) => `<div class="mc-${key}"><small>${n}${macHit(key, sum(s, key), goal) ? CHECK : ''}</small><div><span class="num">${fmt(sum(s, key))}</span> <small>${goal ? 'von ' + fmt(goal) : ''} g</small></div>${goal ? goalBar(sum(s, key), goal, macHit(key, sum(s, key), goal)) : ''}</div>`).join('')}</div></section>`;
 }
-// Alle 14 Tage ans Backup erinnern. Ohne Backup zählt der erste Eintrag.
+// Alles, was in eine Sicherung gehört
+const backupAlles = (mehr = { workouts: S.workouts, food: S.food, weights: S.weights, body: S.body }) => ({ app: 'gym-log', version: 1, settings: S.settings, plan: S.plan, saved: S.saved, products: S.products, meals: S.meals, notes: S.notes, shop: S.shop, ...mehr, ...(crewOut() ? { crew: crewOut() } : {}), ...(li.l.length ? { lists: li.l.map(L => ({ c: L.c, t: L.t })) } : {}) });
+// ---------- Automatische Sicherung ----------
+// Aus dem Code entstehen Ablageort und Schlüssel. Verschlüsselt wird auf dem Handy, beim Dienst liegt nur unlesbarer Inhalt (dienst/worker.js, Klasse Sicher).
+// sich: c = Code, g = Kennung dieses Handys, at = letzte Sicherung, h = Fingerabdruck davon, err = ging zuletzt nicht, weg = ein anderes Handy sichert jetzt
+const SKEY = 'gymlog-sicher'; let sich = {}, sichT, sLauf = false, sEil = 0;
+try { sich = JSON.parse(localStorage.getItem(SKEY)) || {}; } catch {}
+const sichMerk = o => { sich = o; try { localStorage.setItem(SKEY, JSON.stringify(sich)); } catch {} };
+const sTxt = c => c.match(/.{4}/g).join(' '), sCode = t => { const c = String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return /^[A-HJ-NP-Z2-9]{16}$/.test(c) ? c : ''; };
+const sHex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''), sNeu = (n, l = ABC) => [...crypto.getRandomValues(new Uint8Array(n))].map(x => l[x % l.length]).join('');
+const sAn = () => !!sich.c && !sich.weg, sStrom = async (b, s) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(s)).arrayBuffer());
+async function sSchl(c) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(c), 'HKDF', false, ['deriveBits', 'deriveKey']), p = info => ({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info: new TextEncoder().encode(info) });
+  return { i: sHex(await crypto.subtle.deriveBits(p('gymtracker ort'), k, 128)), k: await crypto.subtle.deriveKey(p('gymtracker inhalt'), k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']) };
+}
+async function sRuf(a, d) {
+  const r = await fetch(PUSH.url + 'sicher', { method: 'POST', headers: { Authorization: 'Bearer ' + await crewTok(), 'Content-Type': 'application/json' }, body: JSON.stringify({ a, ...d }) });
+  if (!r.ok) throw Object.assign(new Error('Fehler'), { status: r.status }); return r.json();
+}
+// Format: 1 Byte (1 = gepackt), 12 Byte Zufall, Inhalt
+async function sichRaus(jetzt) {
+  if (!S.local || !sAn() || sLauf || needOnb()) return; clearTimeout(sichT); sLauf = true;
+  try {
+    let b = new TextEncoder().encode(JSON.stringify(backupAlles())); const h = sHex(await crypto.subtle.digest('SHA-256', b)); if (!jetzt && h === sich.h && !sich.err && Date.now() - sich.at < 30 * 864e5) return;
+    const gz = typeof CompressionStream !== 'undefined'; if (gz) b = await sStrom(b, new CompressionStream('gzip'));
+    const { i, k } = await sSchl(sich.c), iv = crypto.getRandomValues(new Uint8Array(12)), x = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, b)), v = new Uint8Array(13 + x.length); v[0] = +gz; v.set(iv, 1); v.set(x, 13);
+    let t = ''; for (let n = 0; n < v.length; n += 8192) t += String.fromCharCode(...v.subarray(n, n + 8192));
+    await sRuf('rein', { i, g: sich.g, d: btoa(t) }); const { err, ...o } = sich; sichMerk({ ...o, at: Date.now(), h }); return true;
+  } catch (e) { sichMerk({ ...sich, ...(e?.status === 409 ? { weg: 1 } : { err: 1 }) }); } finally { sLauf = false; if (open?.name === 'backup') openSheet('backup'); }
+}
+// Höchstens alle sechs Stunden, nach einem Training sofort
+function sichBald(ms) { if (!sAn()) return; if (ms) sEil = Date.now() + ms; clearTimeout(sichT); sichT = setTimeout(() => { sEil = 0; sichRaus(); }, Math.max(4000, sEil ? sEil - Date.now() : (sich.at || 0) + 216e5 - Date.now())); }
+async function sichHolen(c) {
+  const { i, k } = await sSchl(c), r = await sRuf('raus', { i, g: sich.g || 'neuesHandy' }), v = Uint8Array.from(atob(r.d), x => x.charCodeAt(0));
+  let b = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: v.subarray(1, 13) }, k, v.subarray(13))); if (v[0]) b = await sStrom(b, new DecompressionStream('gzip')); return { ...parseBackup(new TextDecoder().decode(b)), sc: c, sat: r.at };
+}
+const sichWann = () => sich.at ? nice(iso(new Date(sich.at))).replace(/^(Heute|Gestern)$/, x => x.toLowerCase()) : '';
+// Ohne automatische Sicherung nach drei Tagen daran erinnern, mit Datei alle 14 Tage. Ohne Backup zählt der erste Eintrag.
 function backupDays() {
   const from = S.settings.backup || [...Object.values(S.workouts).map(w => w.date), ...Object.keys(S.weights), ...Object.keys(S.body), ...Object.keys(S.food).filter(d => items(d).length)].sort()[0];
   return from ? Math.round((day(iso()) - day(from)) / 864e5) : 0;
@@ -927,8 +964,9 @@ function wiegeHint() {
   return karte('Wie viel wiegst du gerade?', `Du hast dich vor ${zahl(Math.floor(n / 7))} Wochen zuletzt gewogen.`, ['Eintragen', 'data-a="sheet" data-v="weight"'], ['Später', 'data-a="wgLater"']);
 }
 function backupHint() {
-  const n = backupDays(); if (!S.local || act || n < 14 || S.settings.bkLater > iso()) return '';
-  return `<section class="sec"><div class="bk"><h3>Zeit für ein Backup</h3><p>${S.settings.backup ? `Dein letztes Backup ist ${n} Tage her.` : 'Du hast noch kein Backup.'} Deine Daten liegen nur auf diesem Gerät.</p><div class="g2"><button class="btn" data-a="export">Jetzt sichern</button><button class="btn two" data-a="bkLater">In 3 Tagen</button></div></div></section>`;
+  if (!S.local || act || S.settings.bkLater > iso()) return '';
+  if (sAn()) return sich.err && Date.now() - (sich.at || 0) > 7 * 864e5 ? karte('Die Sicherung klappt gerade nicht', sich.at ? `Zuletzt gesichert: ${sichWann()}.` : 'Deine Daten sind noch nicht gesichert.', ['Nochmal versuchen', 'data-a="sichjetzt"'], ['Später', 'data-a="bkLater"']) : '';
+  return backupDays() < (S.settings.backup ? 14 : 3) ? '' : karte('Sichere deine Daten', 'Sie liegen nur auf diesem Handy. Mit der automatischen Sicherung geht nichts verloren.', ['Einschalten', 'data-a="sichan"'], ['Später', 'data-a="bkLater"']);
 }
 function recents(meal) {
   const m = {};
@@ -1150,7 +1188,7 @@ async function crewNews() {
   if (!neu) return; crew.list = list; crewSave(); render(); if (open?.name === 'crew') redraw();
 }
 document.addEventListener('pointerdown', () => { const lang = Date.now() - lTouch > 180000; lTouch = Date.now(); if (lang) crewLive(300); }, { passive: true, capture: true });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(lT); serieSync(); } else { lTouch = Date.now(); lErr = 0; crewLive(200); pushLook(); liAlle(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(lT); serieSync(); } else { lTouch = Date.now(); lErr = 0; crewLive(200); pushLook(); liAlle(); sichBald(); } });
 addEventListener('online', () => { lErr = 0; crewLive(500); liAlle(); });
 // Eigenen Stand senden, wenn sich etwas geändert hat, danach die Gruppe neu laden
 async function crewSync(force) {
@@ -1321,7 +1359,7 @@ const CREW_A = {
     if (navigator.share) try { await navigator.share({ text }); return; } catch (e) { if (e?.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(text); toast('Einladung kopiert. Schick sie deinen Freunden.'); } catch { toast('Code: ' + codeTxt(crew.code)); }
   },
-  async crewcopy(c) { try { await navigator.clipboard.writeText(codeTxt(c)); toast('Code kopiert.'); } catch { toast('Merk dir den Code: ' + codeTxt(c)); } },
+  async crewcopy(c) { const codeTxt = sTxt; try { await navigator.clipboard.writeText(codeTxt(c)); toast('Code kopiert.'); } catch { toast('Merk dir den Code: ' + codeTxt(c)); } },
   async crewleave() {
     if (cBusy) return toast('Einen Moment noch.'); cBusy = true;
     try { await fb('DELETE', `/groups/${crew.code}/members/${crew.uid}`); crewFort(); closeSheet(); render(); toast('Du hast die Gruppe verlassen.'); } catch (e) { crewErr(e); }
@@ -1403,7 +1441,10 @@ const SH = {
   note: n => head(esc(n)) + `<form data-f="note" data-n="${esc(n)}">${field('nz-t', 'Deine Notiz', noteOf(n), 'maxlength="80" placeholder="Zum Beispiel: Sitz auf Stufe 4" enterkeyhint="done"')}<button class="btn wide">Speichern</button></form>`,
   mass: () => massSheet(),
   serie: () => head('So zählt deine Serie') + '<p class="mut" style="margin-top:12px">Eine Woche zählt, wenn du alle geplanten Einheiten schaffst. Stehen an einem Tag zwei Trainings, zählen sie zusammen als eine.</p><p class="mut" style="margin-top:10px">Ein grüner Haken im Kalender heißt: trainiert oder geplante Pause.</p>',
-  backup: () => head('Backup') + `<p class="mut" style="margin:10px 0 16px">${S.local ? 'Deine Daten liegen nur auf diesem Gerät. ' : ''}Sichere alles als Datei, zum Beispiel in iCloud Drive, und lies es auf einem neuen Handy wieder ein.${crew.code ? ' Deine Challenge-Gruppe ist mit drin, gib die Datei deshalb nicht weiter.' : ''}</p><div class="g2"><button class="btn" data-a="export">Sichern</button><button class="btn two" data-a="import">Einlesen</button></div><p style="margin-top:14px"><small>${S.settings.backup ? `Letztes Backup: ${nice(S.settings.backup)}. ` : ''}${S.local ? 'Alle 14 Tage erinnert dich die App daran.' : ''}</small></p><input id="file" type="file" accept=".json,application/json" hidden>`,
+  backup: () => head('Sicherung') + (!S.local ? '' : sAn() ? (sich.at ? `<p class="sok">${sich.err ? '' : CHECK}<span><b>Automatische Sicherung ist an</b><small>Zuletzt ${sichWann()}${sich.err ? ', gerade klappt es nicht' : ''}</small></span></p>` : `<p class="mut" style="margin:10px 0 16px">${sich.err ? 'Das hat noch nicht geklappt. Sobald du Netz hast, geht es von allein weiter.' : 'Wird gerade gesichert …'}</p>`) + (sich.err ? '<button class="btn wide" data-a="sichjetzt">Nochmal versuchen</button>' : '') + (sich.at ? `<div class="scode"><small>Dein Code</small><b class="num">${sTxt(sich.c)}</b></div><p class="mut">Mit diesem Code holst du alles auf ein neues Handy. Heb ihn gut auf: Ohne ihn kommt niemand an deine Daten, auch du nicht.</p><div class="g2" style="margin-top:16px"><button class="btn" data-a="sichteil">Code speichern</button><button class="btn two" data-a="crewcopy" data-v="${sich.c}">Kopieren</button></div>` : '') : `<p class="mut" style="margin:10px 0 16px">${sich.weg ? 'Deine Sicherung läuft jetzt auf einem anderen Handy. Hier wird nichts mehr gesichert.' : 'Deine Daten liegen nur auf diesem Handy. Mit der automatischen Sicherung geht nichts verloren.'}</p><button class="btn wide" data-a="sichan">${sich.weg ? 'Hier neu einschalten' : 'Automatisch sichern'}</button><p class="mut sklein">Alles wird schon auf deinem Handy verschlüsselt. Lesen kannst nur du es, mit deinem Code.</p>`)
+    + `<details class="sdat"><summary>${S.local ? 'Lieber als Datei' : 'Als Datei'}</summary><p class="mut">Zum Beispiel in iCloud Drive.${S.settings.backup ? ` Zuletzt ${nice(S.settings.backup).replace(/^(Heute|Gestern)$/, x => x.toLowerCase())}.` : ''}${crew.code ? ' Deine Challenge-Gruppe ist mit drin, gib die Datei deshalb nicht weiter.' : ''}</p><div class="g2"><button class="btn two" data-a="export">Sichern</button><button class="btn two" data-a="import">Einlesen</button></div></details><input id="file" type="file" accept=".json,application/json" hidden>${S.local ? `<div class="slinks">${sAn() ? '<button class="link" data-a="sichaus">Ausschalten</button>' : '<button class="link" data-a="sheet" data-v="zurueck">Mit Code zurückholen</button>'}</div>` : ''}`,
+  zurueck: () => head('Daten zurückholen') + `<form data-f="sichhol">${field('s-c', 'Dein Code von der Sicherung', '', 'autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="24" placeholder="ABCD EFGH JKLM NPQR" required')}<button class="btn wide">Zurückholen</button></form><button class="link obk" data-a="import">Ich habe eine Datei</button><input id="file" type="file" accept=".json,application/json" hidden>`,
+  sichaus: () => head('Sicherung ausschalten?') + `<p>Deine gesicherten Daten werden gelöscht, der Code gilt dann nicht mehr. Auf diesem Handy bleibt alles, wie es ist.</p><div class="g2"><button class="btn" data-a="sichauswirk">Ausschalten</button><button class="btn two" data-a="close">Abbrechen</button></div>`,
   masses: () => head('Alle Maße') + `<ul class="list">${bodies().reverse().map(b => `<li><span class="t">${nice(b.date)}<small>${Object.keys(MASS).filter(k => b[k]).map(k => `${MASS[k][0]} ${fmt(b[k], 1)}`).join(', ')} cm</small></span><button class="ico" data-a="delmass" data-v="${esc(b.date)}" aria-label="Maße von ${nice(b.date)} löschen">×</button></li>`).join('')}</ul>`,
   weights: () => head('Alle Werte') + `<ul class="list">${weights().reverse().map(w => `<li><span class="t">${nice(w.date)}</span><span class="num">${fmt(w.kg, 1)} kg</span><button class="ico" data-a="delweight" data-v="${esc(w.date)}" aria-label="Löschen">×</button></li>`).join('')}</ul>`,
   sex: () => head('Welcher Körper passt zu dir?') + `<p class="mut">So siehst du ab jetzt alle Übungen.</p>${sexTiles(S.settings.sex, 'sexset')}`,
@@ -1439,7 +1480,7 @@ const SH = {
 ${ed.kind === 'sport' ? `${isHK(ed) ? '' : `<p class="fl">Sportart</p><button type="button" class="exn" data-a="sports" data-v="swap" style="margin-top:6px">${sIcon(ed.sport)}<span>${esc(ed.sport)}<small>Antippen zum Ändern</small></span></button>`}<div class="g2">${field('e-min', 'Dauer in Minuten', ed.min, 'inputmode="numeric" data-k="min" required')}${field('e-at', 'Beginn, freiwillig', ed.at || '', 'type="time" data-k="at"')}</div>` : ''}${timed(ed) ? `${field('e-at', 'Beginn, freiwillig', ed.at || '', 'type="time" data-k="at"')}<div class="opts">${opt('work', ed.kind === 'hiit' ? 'Belastung' : 'Halten', 5, 's')}${opt('rest', ed.kind === 'hiit' ? 'Pause' : 'Wechsel', 5, 's')}${opt('rounds', 'Runden', 1, '')}</div><p class="mut" style="font-size:14px;margin-top:8px">${ed.ex.length ? `Dauert etwa ${mins(ed)} Minuten.` : ''}</p>` : ''}${ed.isNew && ed.kind !== 'sport' ? `<p class="fl">Mit Vorlage starten</p><div class="pf tpl">${Object.entries(DAYS).filter(([, d]) => (d[3]?.kind || '') === (ed.kind || '')).map(([k, d]) => `<button type="button" data-a="etpl" data-v="${k}" aria-pressed="${ed.tpl === k}"><span class="dot ${d[1]}"></span>${esc(d[0])}</button>`).join('')}</div>` : ''}${ed.kind === 'sport' ? '' : `<p class="fl">Übungen</p>
 ${ed.ex.length ? '' : '<p class="empty" style="margin-top:6px">Noch keine Übungen. Such dir welche aus oder starte mit einer Vorlage.</p>'}${ed.ex.map((e, i) => `<div class="exr"><button type="button" class="exn" data-a="eswap" data-v="${i}" aria-label="${esc(e.n)} tauschen">${exIcon(e.n)}<span>${esc(e.n)}<small>${esc(muscle(e.n))}</small></span></button><button type="button" class="ico" data-a="edel" data-v="${i}" aria-label="${esc(e.n)} entfernen">×</button><div>${ed.kind ? '<span style="flex:1"></span>' : `<div class="stp" role="group" aria-label="Sätze"><button type="button" data-a="eset" data-v="${i}" data-x="-1" aria-label="Ein Satz weniger">−</button><b>${esc(e.s)}<small>${num(e.s) === 1 ? 'Satz' : 'Sätze'}</small></b><button type="button" data-a="eset" data-v="${i}" data-x="1" aria-label="Ein Satz mehr">+</button></div><label class="rp"><input id="e-r${i}" value="${esc(e.r)}" data-k="r" data-i="${i}" autocomplete="off" aria-label="Wiederholungen oder Zeit"><small>${unit(e.r) ? '' : 'Wdh.'}</small></label>`}<button type="button" class="ico" data-a="eup" data-v="${i}" aria-label="Nach oben" ${i ? '' : 'disabled'}>↑</button><button type="button" class="ico" data-a="edown" data-v="${i}" aria-label="Nach unten" ${i < ed.ex.length - 1 ? '' : 'disabled'}>↓</button></div>${EXBY[e.n] || ed.kind ? '' : `<label class="ck"><input id="e-b${i}" type="checkbox" data-k="b" data-i="${i}" ${e.b ? 'checked' : ''}>Mit Langhantel, Scheiben anzeigen</label>`}</div>`).join('')}
 <button type="button" class="btn two wide" data-a="eadd">Übungen aussuchen</button>`}<button class="btn wide" style="margin-top:10px">Speichern</button>${ed.isNew ? '' : '<p style="text-align:center;margin-top:8px"><button type="button" class="link" data-a="ekill">Trainingstag löschen</button></p>'}</form>`,
-  import: () => head('Backup einlesen') + `<p>Gefunden: ${Object.keys(imp.workouts).length} Trainings, ${Object.keys(imp.weights).length} Gewichtswerte und ${Object.keys(imp.food).length} Tage mit Essen.</p><p class="mut" style="margin-top:8px">Einträge vom selben Tag oder Training werden überschrieben, ebenso Plan und Ziele. Alles andere bleibt.</p>${crewCan(imp.crew) ? `<p style="margin-top:12px">Danach bist du als <b>${esc(imp.crew.name)}</b> in der Gruppe „${esc(imp.crew.title)}“.${crew.code ? ' Dein jetziger Eintrag dort wird ersetzt.' : ''}</p>` : ''}<button class="btn wide" data-a="doimport">Einlesen</button>`
+  import: () => head(imp.sc ? 'Deine Daten sind da' : 'Backup einlesen') + `<p>Gefunden: ${Object.keys(imp.workouts).length} Trainings, ${Object.keys(imp.weights).length} Gewichtswerte und ${Object.keys(imp.food).length} Tage mit Essen.</p><p class="mut" style="margin-top:8px">Einträge vom selben Tag oder Training werden überschrieben, ebenso Plan und Ziele. Alles andere bleibt.</p>${crewCan(imp.crew) ? `<p style="margin-top:12px">Danach bist du als <b>${esc(imp.crew.name)}</b> in der Gruppe „${esc(imp.crew.title)}“.${crew.code ? ' Dein jetziger Eintrag dort wird ersetzt.' : ''}</p>` : ''}<button class="btn wide" data-a="doimport">${imp.sc ? 'Zurückholen' : 'Einlesen'}</button>`
 };
 const opt = (k, label, by, u) => `<div><span>${label}</span><div class="stp" role="group" aria-label="${label}"><button type="button" data-a="estep" data-v="${k}" data-x="${-by}" aria-label="${label} verringern">−</button><b>${ed[k]}${u ? `<small>${u}</small>` : ''}</b><button type="button" data-a="estep" data-v="${k}" data-x="${by}" aria-label="${label} erhöhen">+</button></div></div>`;
 const LIM = { work: [10, 300], rest: [0, 180], rounds: [1, 20], min: [5, 600] };
@@ -2026,20 +2067,35 @@ const A = {
   delweight(v) { const o = S.weights[v]; put('weights', v, null); redraw(); toast('Wert gelöscht.', 'Rückgängig', () => { put('weights', v, o); if (open?.name === 'weights') redraw(); }); },
   delwork(v) { const o = S.workouts[v]; put('workouts', v, null); toast('Training gelöscht.', 'Rückgängig', () => put('workouts', v, o)); },
   npLater() { ruheKarte = iso(); put('main', 'settings', { ...S.settings, npLater: shift(iso(), 28) }); }, wgLater() { ruheKarte = iso(); put('main', 'settings', { ...S.settings, wgLater: shift(iso(), 14) }); },
-  bkLater() { put('main', 'settings', { ...S.settings, bkLater: shift(iso(), 3) }); },
+  bkLater() { put('main', 'settings', { ...S.settings, bkLater: shift(iso(), 7) }); },
   rstep(by) { const n = Math.min(600, Math.max(15, restLen() + +by)); if (act?.pause) { act.pause = n; saveAct(); } else put('main', 'settings', { ...S.settings, rest: n }); $('#rlen').textContent = mmss(n); },
   async export() {
     if (!ready()) return; let food = S.food, workouts = S.workouts, weights = S.weights, body = S.body;
     try { // alles holen, nicht nur die geladenen Tage
       if (db) [food, workouts, weights, body] = await Promise.all(['food', 'workouts', 'weights', 'body'].map(async c => { const m = { ...S[c] }; const s = await db.collection(`${base}/lists/${c}`).get(); s.docs.forEach(d => m[d.id] ||= d.data()); return m; }));
     } catch { return toast('Export gerade nicht möglich. Prüf deine Verbindung.'); }
-    const ok = await save(`gym-backup-${iso()}.json`, JSON.stringify({ app: 'gym-log', version: 1, created: new Date().toISOString(), settings: S.settings, plan: S.plan, saved: S.saved, products: S.products, meals: S.meals, notes: S.notes, shop: S.shop, workouts, food, weights, body, ...(crewOut() ? { crew: crewOut() } : {}), ...(li.l.length ? { lists: li.l.map(L => ({ c: L.c, t: L.t })) } : {}) }, null, 1), 'Backup gesichert.');
+    const ok = await save(`gym-backup-${iso()}.json`, JSON.stringify({ created: new Date().toISOString(), ...backupAlles({ workouts, food, weights, body }) }, null, 1), 'Backup gesichert.');
     if (ok) { put('main', 'settings', { ...S.settings, backup: iso(), bkLater: '' }); if (open?.name === 'backup') { closeSheet(); toast('Backup gesichert.'); } }
   },
-  import() { if (ready()) $('#file').click(); },
+  import() { if (ready()) ($('#file', sheet) || $('#file')).click(); },
+  async sichan() {
+    if (!ready() || sLauf) return; sichMerk({ c: sNeu(16), g: sNeu(20) }); openSheet('backup');
+    if (await sichRaus(true)) { render(); toast('Alles gesichert. Speichere dir noch deinen Code.'); } else toast('Keine Verbindung. Ich versuche es später nochmal.');
+  },
+  async sichjetzt() { const ok = await sichRaus(true); render(); toast(ok ? 'Alles gesichert.' : 'Das hat nicht geklappt. Versuch es später nochmal.'); },
+  async sichteil() {
+    const text = `Mein Code für die Gym-App: ${sTxt(sich.c)}\nDamit hole ich meine Trainings auf ein neues Handy.`;
+    if (navigator.share) try { await navigator.share({ text }); return; } catch (e) { if (e?.name === 'AbortError') return; }
+    A.crewcopy(sich.c);
+  },
+  sichaus() { openSheet('sichaus'); },
+  async sichauswirk() {
+    try { const { i } = await sSchl(sich.c); await sRuf('weg', { i, g: sich.g }); } catch (e) { if (e?.status !== 404 && e?.status !== 409) return toast('Keine Verbindung. Versuch es gleich nochmal.'); }
+    clearTimeout(sichT); sichMerk({}); closeSheet(); render(); toast('Sicherung ausgeschaltet.');
+  },
   doimport() {
-    const i = imp; closeSheet(); if (i.plan) put('main', 'plan', i.plan); if (Object.keys(i.saved.plans).length) put('main', 'saved', { plans: { ...S.saved?.plans, ...i.saved.plans } }); if (Object.keys(i.products.list).length) put('main', 'products', { list: { ...S.products?.list, ...i.products.list } }); if (Object.keys(i.meals.list).length) put('main', 'meals', { list: { ...S.meals?.list, ...i.meals.list } }); if (Object.keys(i.notes.list).length) put('main', 'notes', { list: { ...S.notes?.list, ...i.notes.list } }); if ((Object.keys(i.shop.r).length || i.shop.own.length || i.shop.alt.length) && !Object.keys(shop().r).length && !shop().own.length) put('main', 'shop', i.shop); if (i.settings) put('main', 'settings', { ...(S.settings.name ? { name: S.settings.name } : {}), ...(S.settings.goals ? { goals: S.settings.goals } : {}), ...(S.settings.onb ? { onb: 1 } : {}), ...(S.settings.sex ? { sex: S.settings.sex } : {}), ...i.settings, backup: iso() }); onb = null;
-    ['workouts', 'food', 'weights', 'body'].forEach(c => Object.entries(i[c]).forEach(([id, d]) => { S[c][id] = d; send({ op: 'set', path: pathOf(c, id), data: d }); })); sortWeek(); render(); toast('Backup eingelesen.');
+    const i = imp; closeSheet(); if (i.sc) { const g = sNeu(20); sichMerk({ c: i.sc, g, at: i.sat }); sSchl(i.sc).then(x => sRuf('nimm', { i: x.i, g })).catch(() => sichMerk({ ...sich, err: 1 })); } if (i.plan) put('main', 'plan', i.plan); if (Object.keys(i.saved.plans).length) put('main', 'saved', { plans: { ...S.saved?.plans, ...i.saved.plans } }); if (Object.keys(i.products.list).length) put('main', 'products', { list: { ...S.products?.list, ...i.products.list } }); if (Object.keys(i.meals.list).length) put('main', 'meals', { list: { ...S.meals?.list, ...i.meals.list } }); if (Object.keys(i.notes.list).length) put('main', 'notes', { list: { ...S.notes?.list, ...i.notes.list } }); if ((Object.keys(i.shop.r).length || i.shop.own.length || i.shop.alt.length) && !Object.keys(shop().r).length && !shop().own.length) put('main', 'shop', i.shop); if (i.settings) put('main', 'settings', { ...(S.settings.name ? { name: S.settings.name } : {}), ...(S.settings.goals ? { goals: S.settings.goals } : {}), ...(S.settings.onb ? { onb: 1 } : {}), ...(S.settings.sex ? { sex: S.settings.sex } : {}), ...i.settings, backup: iso() }); onb = null;
+    ['workouts', 'food', 'weights', 'body'].forEach(c => Object.entries(i[c]).forEach(([id, d]) => { S[c][id] = d; send({ op: 'set', path: pathOf(c, id), data: d }); })); sortWeek(); render(); toast(i.sc ? 'Alles wieder da!' : 'Backup eingelesen.');
     crewBack(i.crew).then(() => { if (!S.local) return; i.lists.forEach(x => { if (!li.l.some(L => L.c === x.c)) li.l.push({ ...x, m: {}, x: {}, v: 0, q: {} }); }); liMerk(); liAlle(); });
   }
 };
@@ -2127,6 +2183,10 @@ const F = {
     if (!ex.length) return toast('Ein Satz muss bleiben. Das ganze Training kannst du im Verlauf löschen.');
     put('workouts', id, { ...w, ex }); closeSheet(); toast('Sätze korrigiert.', 'Rückgängig', () => put('workouts', id, w));
   },
+  async sichhol(f) {
+    const c = sCode($('#s-c').value), b = $('.btn', f); if (!c) return toast('Der Code hat 16 Zeichen, zum Beispiel ABCD EFGH JKLM NPQR.'); if (b.disabled) return; b.disabled = true; b.textContent = 'Einen Moment …';
+    try { imp = await sichHolen(c); openSheet('import'); } catch (e) { b.disabled = false; b.textContent = 'Zurückholen'; toast(e?.status === 404 ? 'Zu diesem Code gibt es keine Sicherung. Prüf ihn nochmal.' : e?.status || navigator.onLine === false || e instanceof TypeError ? 'Keine Verbindung. Versuch es gleich nochmal.' : 'Die Sicherung lässt sich nicht lesen.'); }
+  },
   note(f) { const n = f.dataset.n, t = $('#nz-t').value.trim().slice(0, 80), l = { ...S.notes?.list }; if (t) l[n] = t; else delete l[n]; put('main', 'notes', { list: l }); closeSheet(); if (gym.open && act && !act.kind) drawGym(); },
   mass() {
     if (!ready()) return; const o = S.body[ms.d] || {}, v = {}, bad = Object.keys(MASS).find(k => mVal(k) && !mOk(k)); if (bad) { ms.k = bad; ms.neu = true; redraw(); return toast(`${MASS[bad][0]}: Bitte einen Wert zwischen 10 und 250 cm.`); }
@@ -2206,6 +2266,7 @@ document.addEventListener('keydown', e => {
 });
 let today = iso();
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (open?.name === 'scan') stopScan(); if (act && gym.open) { clearTimeout(saveT); put('main', 'active', clone(act)); } } else { if (open?.name === 'scan' && !stream && !photoBusy) startScan(); if (gym.open) keepOn(); flush(); if (iso() !== today) { today = iso(); S.day = today; } render(); } });
+setTimeout(sichBald, 2000);
 const hot = window.claude?.hot;
 if (hot?.ready) hot.ready(d => boot(d)); else boot(hot?.data);
 }

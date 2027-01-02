@@ -1,4 +1,4 @@
-// Zwei Aufgaben: gemeinsame Einkaufslisten (Klasse Liste, ganz unten) und Nachrichten aufs Handy.
+// Drei Aufgaben: Nachrichten aufs Handy, gemeinsame Einkaufslisten (Klasse Liste) und die automatische Sicherung (Klasse Sicher, beide ganz unten).
 // Schickt Nachrichten aufs Handy: wenn jemand in der Challenge angefeuert wird, und abends, wenn eine Serie zu reißen droht. Läuft kostenlos bei Cloudflare Workers.
 // Braucht nur den KV-Speicher ABO: darin liegen die Adressen der Handys und der Absender-Schlüssel, den der Dienst beim ersten Aufruf selbst erzeugt.
 // Jede Anfrage bringt die Anmeldung aus der App mit. Gespeichert werden je Person die Push-Adresse (verfällt nach 120 Tagen ohne Nutzung)
@@ -97,6 +97,11 @@ const WEGE = {
     if (!(bis > Date.now() - 2 * 864e5 && bis < Date.now() + 15 * 864e5) || !z(d.w, 9999) || !z(d.n, 7)) throw new Nein(400);
     await env.ABO.put('r:' + uid, '1', { expirationTtl: Math.max(60, Math.ceil((bis - Date.now()) / 1000) + 2 * 86400), metadata: { d: d.d, w: d.w, n: d.n } }); return { ok: 1 };
   },
+  // Automatische Sicherung: i = Ort, aus dem Code berechnet. Der Inhalt kommt schon verschlüsselt an, lesen kann ihn hier niemand.
+  async sicher(req, env, d) {
+    await wer(req); if (!/^[0-9a-f]{32}$/.test(d.i) || !/^\w{8,40}$/.test(d.g)) throw new Nein(400);
+    const r = await env.SICHER.get(env.SICHER.idFromName(d.i)).fetch('https://sicher/', { method: 'POST', body: JSON.stringify({ a: d.a, g: d.g, d: d.d }) }); if (!r.ok) throw new Nein(r.status); return r.json();
+  },
   // Wer wen womit anfeuert, liest der Dienst selbst aus der Gruppe. So kann niemand Nachrichten erfinden.
   async feuer(req, env, d) {
     const { uid, t } = await wer(req), { g, to } = d;
@@ -155,6 +160,25 @@ export class Liste {
     return Response.json({ v: l.v, ...(voll ? { voll } : {}), ...(d.v === l.v ? {} : { t: l.t, m: l.m, x: l.x }) });
   }
 }
+// ---------- Eine automatische Sicherung ----------
+// Gespeichert: d = verschlüsselter Inhalt, g = das Handy, das hier sichern darf, at = wann. Wer mit dem Code zurückholt, übernimmt mit „nimm“, damit ein altes Handy nichts überschreibt.
+// Ein Jahr lang nichts gesichert: alles weg.
+export class Sicher {
+  constructor(ctx) { this.sp = ctx.storage; }
+  async alarm() { await this.sp.deleteAll(); }
+  async fetch(req) {
+    const { a, g, d } = await req.json(), s = await this.sp.get('s'), nein = status => new Response('', { status });
+    if (a === 'rein') {
+      if (typeof d !== 'string' || d.length < 40 || !/^[\w+/=]+$/.test(d)) return nein(400); if (s && s.g !== g) return nein(409);
+      await this.sp.put('s', { g, d, at: Date.now() }); await this.sp.setAlarm(Date.now() + JAHR); return Response.json({ ok: 1 });
+    }
+    if (!s) return nein(404);
+    if (a === 'raus') return Response.json({ d: s.d, at: s.at });
+    if (a === 'nimm') { await this.sp.put('s', { ...s, g }); return Response.json({ ok: 1 }); }
+    if (a === 'weg') { if (s.g !== g) return nein(409); await this.sp.deleteAlarm(); await this.sp.deleteAll(); return Response.json({ ok: 1 }); }
+    return nein(400);
+  }
+}
 export default {
   async scheduled(ev, env) { await abends(env); },
   async fetch(req, env) {
@@ -164,7 +188,7 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: kopf });
     const weg = Object.hasOwn(WEGE, new URL(req.url).pathname.slice(1)) && WEGE[new URL(req.url).pathname.slice(1)];
     if (!weg || req.method !== 'POST') return sag({ ok: 0 }, 404);
-    try { const txt = await req.text(); if (txt.length > (weg === WEGE.liste ? 12000 : 4000)) throw new Nein(413); let d; try { d = JSON.parse(txt); } catch { throw new Nein(400); } return sag(await weg(req, env, d || {})); }
+    try { const txt = await req.text(); if (txt.length > (weg === WEGE.sicher ? 19e5 : weg === WEGE.liste ? 12000 : 4000)) throw new Nein(413); let d; try { d = JSON.parse(txt); } catch { throw new Nein(400); } return sag(await weg(req, env, d || {})); }
     catch (e) { return sag({ ok: 0 }, e instanceof Nein ? e.status : 500); }
   }
 };
