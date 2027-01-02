@@ -526,3 +526,5 @@ function figure(o, e) {
   if (o.x) out += o.x;
   return out;
 }
+// Zweiter Name, unter dem viele die Übung kennen: wird bei der Suche gefunden und in der Anleitung gezeigt
+const AUCH = { 'Scottcurls': 'Preacher Curls', 'Scottcurls Maschine': 'Preacher Curls Maschine' };
