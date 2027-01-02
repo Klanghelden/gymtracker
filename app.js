@@ -158,9 +158,10 @@ const imPlan = w => tagD(w.date).some(p => p.id === w.dayId);   // steht an dies
 const planned = s => hauptVon(tagD(s)), beide = l => l.map(p => p.name).join(' und ');
 // Was von den geplanten Trainings eines Tages noch offen ist. l: die Trainings, die an dem Tag gemacht wurden. Ein anderes Training der gleichen Art gilt als Ersatz.
 function offenVon(i, l, m) {
-  const pl = tagPl(i, m), h = hauptVon(pl), rest = pl.filter(p => !l.some(w => w.dayId === p.id));
+  // An vergangenen Tagen gilt auch ein anderes Training als Ersatz. Heute bleibt Schwimmen nach dem Krafttraining offen
+  const alt = shift(m || monday(iso()), i) < iso(), pl = tagPl(i, m), h = hauptVon(pl), rest = pl.filter(p => !l.some(w => w.dayId === p.id));
   l.filter(w => !pl.some(p => p.id === w.dayId)).forEach(w => {
-    let k = rest.findIndex(p => w.kind === p.kind && (w.kind !== 'sport' || w.sport === p.sport)); if (k < 0) k = rest.findIndex(p => p === h && !neben(w, p)); if (k >= 0) rest.splice(k, 1);
+    let k = rest.findIndex(p => w.kind === p.kind && (w.kind !== 'sport' || w.sport === p.sport)); if (k < 0 && alt) k = rest.findIndex(p => p === h && !neben(w, p)); if (k >= 0) rest.splice(k, 1);
   });
   return rest;
 }
@@ -618,6 +619,8 @@ function saveWork(w) {
   w.x = extra(w);
   // Kam vorher schon Extra-Sport dazu, zählt das geplante Training als geplant und der Sport als zusätzlich
   const p = planned(w.date), o = w.x && p && w.dayId === p.id && Object.entries(S.workouts).find(([, o]) => o.date === w.date && o.start !== w.start && !o.x && neben(o, p));
+  // Ein Training von einem anderen Plantag vorgezogen: dann zählen beide als geplant
+  if (!o && w.x && p && w.dayId === p.id && Object.values(S.workouts).some(o => o.date === w.date && o.start !== w.start && !o.x && byId(o.dayId) && o.kind !== w.kind && !imPlan(o))) w.x = 0;
   if (o) { w.x = 0; put('workouts', o[0], { ...o[1], x: 1 }); }
   put('workouts', String(w.start), w); sichBald(5000); const m = monday(iso());
   if (monday(w.date) === m && !leer() && S.settings.weeks?.[m] !== soll()) put('main', 'settings', { ...S.settings, weeks: { ...S.settings.weeks, [m]: soll() } });
@@ -819,7 +822,7 @@ ${S.plan.days.length ? '' : '<section class="sec"><p class="empty">Dein Plan ist
     const lift = lp.map(x => { const e = x.ex.find(e => e.n === S.lift); return { d: x.date, v: bw ? Math.max(...e.sets.map(s => s.r)) : best(e.sets) }; });
     const st = streak();
     return `<div class="top"><h1>Verlauf</h1></div>
-<section class="sec"><div class="row"><h2>Deine Serie</h2><button class="link" data-a="sheet" data-v="serie">So zählt sie</button></div><div class="serk ${st.cur ? 'an' : ''}"><div><p><span class="num big">${st.cur}</span> ${st.cur === 1 ? 'Woche' : 'Wochen'} am Stück</p><p class="vstat">${frei1() ? freiTxt() : `Diese Woche ${st.now.n} von ${soll()} Einheiten`}${st.now.plus ? `, dazu ${st.now.plus} zusätzlich` : ''}${st.max > st.cur ? `. Längste Serie: ${wochen(st.max)}` : ''}</p></div><svg viewBox="0 0 24 24" aria-hidden="true">${KI.hiit}</svg></div>${calendar()}${serBox()}</section>
+<section class="sec"><div class="row"><h2>Deine Serie</h2><button class="link" data-a="sheet" data-v="serie">So zählt sie</button></div><div class="serk ${st.cur ? 'an' : ''}"><div><p><span class="num big">${st.cur}</span> ${st.cur === 1 ? 'Woche' : 'Wochen'} am Stück</p><p class="vstat">${frei1() ? freiTxt() : `Diese Woche ${Math.min(st.now.n, soll())} von ${soll()} Einheiten`}${st.now.plus ? `, dazu ${st.now.plus} zusätzlich` : ''}${st.max > st.cur ? `. Längste Serie: ${wochen(st.max)}` : ''}</p></div><svg viewBox="0 0 24 24" aria-hidden="true">${KI.hiit}</svg></div>${calendar()}${serBox()}</section>
 ${h.length ? `<section class="sec" id="vtr"><div class="row"><h2>Trainings</h2><button class="link" data-a="nach">Nachtragen</button></div><p class="mut">Letzte 7 Tage: ${wk.length} ${wk.length === 1 ? 'Einheit' : 'Einheiten'}, ${(n => `${fmt(n)} ${n === 1 ? 'Minute' : 'Minuten'}`)(wk.reduce((a, x) => a + x.min, 0))}</p>${h.slice(0, S.allw ? h.length : VIS).map((x, i) => `${S.allw && x.date.slice(0, 7) !== h[i - 1]?.date.slice(0, 7) ? `<h3 class="vmon">${day(x.date).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}</h3>` : ''}<details class="vt"><summary><i class="vk ${col(x.color)}">${kIcon(x)}</i><span class="t">${esc(x.name)}<small>${nice(x.date)}${x.kind ? `, ${kName(x)}` : ''}${x.x && !imPlan(x) ? ', zusätzlich' : ''}</small></span><span class="num" style="font-size:22px">${x.min} Min.</span></summary>${x.kind === 'sport' ? `<p>${esc(x.sport)}, ${EFF[x.eff]?.[0].toLowerCase() || 'mittel'}<br><small>${doneTxt(x)}</small></p>` : ''}${x.ex.map(e => `<p>${esc(e.n)}<br><small>${x.kind ? rnd(e.sets.length) + ' je ' + e.sets[0].r + ' Sekunden' : e.sets.map(s => setTxt(s, e.u)).join(', ')}</small></p>`).join('')}${monday(x.date) === monday(t) && S.plan && !(x.x && imPlan(x)) ? `<button class="link" data-a="extra" data-v="${esc(x.id)}">${x.x ? 'Als geplant zählen' : 'Als zusätzlich zählen'}</button><br>` : ''}${!x.kind && x.ex.length ? `<button class="link" data-a="sheet" data-v="satzfix" data-x="${esc(x.id)}">Sätze korrigieren</button><br>` : ''}<button class="link" data-a="delwork" data-v="${esc(x.id)}">Training löschen</button></details>`).join('')}${h.length > VIS ? `<button class="btn two wide vmehr" data-a="allw">${S.allw ? 'Weniger anzeigen' : `Alle ${h.length} anzeigen`}</button>` : ''}</section>` : ''}
 <section class="sec"><h2>Kraft</h2>${names.length ? `<button class="liw" data-a="sheet" data-v="lift" aria-label="${esc(S.lift)}, andere Übung wählen">${exIcon(S.lift)}<span>${esc(S.lift)}<small>${lp.length === 1 ? 'Einmal' : lp.length + ' Mal'} trainiert</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.500l6 6l6-6"/></svg></button>${lift.length > 1 ? chart('lift', lift, w, { unit: bw ? UN[lu] : 'kg' }) : `<p class="empty">Nach dem zweiten Training mit dieser Übung erscheint die Kurve. Bisher: ${fmt(lift[0].v, 1)} ${bw ? UN[lu] : 'kg'}.</p>`}<small>${lu ? 'Bester Wert in einem Satz.' : bw ? 'Meiste Wiederholungen in einem Satz.' : 'Geschätztes Maximalgewicht für eine Wiederholung, berechnet aus deinem besten Satz.'}</small>` : `<p class="empty">Nach deinem ersten Training siehst du hier, wie du stärker wirst.</p>`}</section>
 <section class="sec"><div class="vfuss"><button class="vf1" data-a="einst"><span>Einstellungen<small>Name und Körper</small></span></button><button data-a="sheet" data-v="backup"><span>Sicherung<small>${sAn() && sich.at ? `Automatisch, zuletzt ${sichWann()}` : S.settings.backup ? 'Zuletzt ' + nice(S.settings.backup).replace(/^(Heute|Gestern)$/, x => x.toLowerCase()) : 'Noch keine'}</small></span></button>${VERSION ? `<button data-a="sheet" data-v="neu"><span>Was ist neu?<small>Version ${VERSION}</small></span></button>` : ''}</div></section>`;
@@ -984,7 +987,7 @@ function wocheHome() {
     const platz = x => pl.findIndex(p => p.id === (x[0].dayId || x[0].id)); z.sort((a, b) => (platz(b) >= 0) - (platz(a) >= 0)).splice(2); z.sort((a, b) => platz(a) - platz(b));
     return `<li class="${d === t ? 'now' : ''}"><button data-a="sheet" data-v="tag" data-x="${d}" aria-label="${WDL[i]}: ${[l.length ? esc(beide(l)) + ', erledigt' : '', offn.length ? esc(beide(offn)) + (d < t ? ', nicht gemacht' : ', geplant') : ''].filter(Boolean).join('. ') || 'Pause'}, ansehen"><span>${w}</span>${kachel(z, d)}</button></li>`;
   }).join('');
-  return `<section class="sec"><div class="row"><h2>Diese Woche</h2><p class="wtz"><span class="num">${g ? `${n} von ${g}` : alle.filter(x => x.date >= m && x.date <= t).length}</span> geschafft${g && ok ? CHECK : ''}</p></div><ul class="wt">${tage}</ul></section>`;
+  return `<section class="sec"><div class="row"><h2>Diese Woche</h2><p class="wtz"><span class="num">${g ? `${Math.min(n, g)} von ${g}` : alle.filter(x => x.date >= m && x.date <= t).length}</span> geschafft${g && ok ? CHECK : ''}</p></div><ul class="wt">${tage}</ul></section>`;
 }
 const zahl = n => ['', 'einer', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn', 'elf', 'zwölf'][n] || n;
 let ruheKarte = ''; // Nach „Später“ kommt am selben Tag keine weitere Karte
@@ -1079,7 +1082,10 @@ function quickTiles(art = otab) {
 let lg = null;
 const ownSports = () => [...new Set([...(S.plan?.days || []), ...Object.values(S.workouts)].map(x => x.sport))].filter(n => n && !SPORTBY[n]);
 const burnTxt = () => { if (!num(lg.min)) return 'Mit der Dauer schätzt die App auch den Verbrauch.'; const k = burn((SPORTBY[lg.sport]?.met || 6) * EFF[lg.eff][1], num(lg.min)); return k ? `Verbrauch: etwa ${fmt(k)} kcal. Das ist ein grober Richtwert, dein Kalorienziel ändert sich dadurch nicht.` : 'Trag dein Körpergewicht ein, dann schätzt die App auch den Verbrauch.'; };
-const logSport = (sport, d, nach) => { lg = { sport, name: d?.name || sport, color: d?.color || 'g', dayId: d?.id || '', min: d?.min || SPORTBY[sport]?.min || 60, eff: 2, date: nach || (freiLeer() && act.nach) || iso() }; openSheet('log'); };
+// Woher eine Sportart geöffnet wurde. Schließt man sie ohne Eintrag, geht es dorthin zurück
+let lgVon = null;
+const zuBlatt = () => { const v = open?.name === 'log' && lgVon; lgVon = null; if (!v || v.name === 'pick' && !gym.open) return closeSheet(); openSheet(v.name, v.arg); sheet.scrollTop = v.y; };
+const logSport = (sport, d, nach) => { lgVon = sheet.open && ['other', 'sports', 'pick', 'nach'].includes(open?.name) ? { name: open.name, arg: open.arg, y: sheet.scrollTop } : null; lg = { sport, name: d?.name || sport, color: d?.color || 'g', dayId: d?.id || '', min: d?.min || SPORTBY[sport]?.min || 60, eff: 2, date: nach || (freiLeer() && act.nach) || iso() }; openSheet('log'); };
 // Tastenfeld fürs Gewicht: eine Nachkommastelle, das Komma setzt sich bei Bedarf selbst (955 wird 95,5)
 let wg = { v: '', d: '' };
 // ---------- Körpermaße ----------
@@ -1577,7 +1583,8 @@ const closeSheet = () => sheet.open && sheet.close();
 sheet.addEventListener('close', () => { if (sheet.open) return; stopScan(); // schon wieder geöffnet: das verspätete Signal ignorieren
   if (/^crew(fire)?$/.test(open?.name || '') && crew.code && cheerNew().length) cheerSeen(); // angesehen: die Meldung verschwindet
   open = null; snap(); });
-sheet.addEventListener('click', e => { if (e.target === sheet && e.offsetY < 0) closeSheet(); });
+sheet.addEventListener('click', e => { if (e.target === sheet && e.offsetY < 0) zuBlatt(); });
+sheet.addEventListener('cancel', e => { if (open?.name === 'log' && lgVon) { e.preventDefault(); zuBlatt(); } });
 // Runterziehen schließt jedes Blatt. Steht schon etwas Ungespeichertes drin, geht es nur oben am Griff, damit nichts aus Versehen weg ist.
 let pull = null, pullT;
 function pullOff() { clearTimeout(pullT); pull = null; sheet.classList.remove('zieh', 'los'); sheet.style.transform = ''; sheet.style.removeProperty('--bd'); }
@@ -1601,7 +1608,7 @@ const pullEnd = e => {
   if (!pull) return; const p = pull, [a, y] = p.log[0], v = (p.log.at(-1)[1] - y) / Math.max(16, e.timeStamp - a); pull = null; if (!p.on) return;
   sheet.classList.remove('zieh'); sheet.classList.add('los');
   const zu = !p.dead && e.type === 'touchend' && (p.dy > Math.min(150, sheet.offsetHeight * .3) || p.dy > 30 && v > .4); pullTo(zu ? sheet.offsetHeight : 0);
-  pullT = setTimeout(() => { if (zu) closeSheet(); pullOff(); }, matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 210);
+  pullT = setTimeout(() => { if (zu) zuBlatt(); pullOff(); }, matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 210);
 };
 sheet.addEventListener('touchend', pullEnd); sheet.addEventListener('touchcancel', pullEnd);
 function snap() { window.claude?.hot?.snapshot?.(() => ({ tab: S.tab, day: S.day, gym: gym.open ? 1 : 0, open: open && !['finish', 'import', 'scan', 'pick', 'log', 'sports', 'fav'].includes(open.name) ? { ...open, ed, foodBase, vals: $$('input', sheet).filter(i => i.id && i.type !== 'checkbox').map(i => [i.id, i.value]) } : null })); }
@@ -1943,7 +1950,7 @@ const A = {
   oown() { onb = null; S.tab = 'plan'; render(); openSheet('planname', 'new'); },
   oall() { tDays = onb.days; onb = null; S.tab = 'plan'; render(); scrollTo(0, 0); },
   tab(v) { wv = 0; nurW = null; if (v !== S.tab) $$('details', view).forEach(d => d.open = false); S.tab = v; S.allw = false; cal = { m: '', d: '' }; if (v === 'essen') S.day = iso(); render(); scrollTo(0, 0); snap(); },
-  sheet(v, x) { openSheet(v, x); }, close: closeSheet, other() { openSheet('other'); }, otab(k) { otab = k; redraw(); }, look(k) { lookY = sheet.scrollTop; openSheet('look', k); }, lookback() { openSheet('other'); sheet.scrollTop = lookY; }, food(v) { if (S.tab !== 'essen') S.day = iso(); fm = { m: v || mealAt(new Date()), id: '' }; openSheet('food'); },
+  sheet(v, x) { openSheet(v, x); }, close: zuBlatt, other() { openSheet('other'); }, otab(k) { otab = k; redraw(); }, look(k) { lookY = sheet.scrollTop; openSheet('look', k); }, lookback() { openSheet('other'); sheet.scrollTop = lookY; }, food(v) { if (S.tab !== 'essen') S.day = iso(); fm = { m: v || mealAt(new Date()), id: '' }; openSheet('food'); },
   foodedit(v) { const f = S.food[S.day]?.items[v]; if (!f) return; fm = { m: mealOf(f), id: v }; openSheet('food'); },
   macro(v) { zi.own = !!v; if (!v) Object.assign(zi, autoPct(zi.kcal)); $('#mbox').innerHTML = macBox(); },
   macfill() { let c = 100 - zi.p - zi.f; if (c < 0) return toast('Eiweiß und Fett sind zusammen schon über 100 %. Mach davon eins kleiner.'); zi.c = c; $('#mbox').innerHTML = macBox(); },
