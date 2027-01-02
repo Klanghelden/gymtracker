@@ -182,7 +182,7 @@ const setTxt = (s, u = '') => s.kg ? `${fmt(s.kg, 2)} kg × ${s.r}${u ? ' ' + UN
 const KI = {
   kraft: '<path d="M8 12h8M6.500 6.500v11M17.500 6.500v11M3 9.500v5M21 9.500v5"/>',
   hiit: '<path class="f" d="M13.500 2.800L5.500 13.500h5.300l-1.500 7.700 8.700-11.200h-5.500z"/>',
-  mobil: '<circle class="f" cx="12" cy="4.800" r="2.100"/><path d="M12 9.500v4.500M12 9.800L6 14M12 9.800L18 14M4 19.500c3.500.6 6-.8 8-3 2 2.200 4.500 3.600 8 3"/>'
+  mobil: '<circle class="f" cx="10.800" cy="5" r="2.100"/><path d="M3.300 10H20M10.500 10v4.800M17.200 21v-6.200h-6.700L3.300 21"/>'
 };
 // Ein eigenes Zeichen je Sportart. Selbst eingetragene Sportarten bekommen über Stichwörter das ähnlichste, sonst den Stern.
 const KS = {
