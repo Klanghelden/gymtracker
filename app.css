@@ -422,7 +422,7 @@ i.mp,.mc-p .bar b{background:var(--mp)}i.mc,.mc-c .bar b{background:var(--mk)}i.
 .ekfo{margin-top:16px}.ekfo span{font-weight:600}.ekba{height:12px;margin-top:6px;border-radius:6px;overflow:hidden;background:var(--soft)}.ekba b{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--l1,#a6ea2f),var(--l2,#c8fb4f))}
 #sheet .ekrz{display:flex;align-items:center;justify-content:center;gap:10px}.ekrz svg{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ekg{margin-top:14px;padding:12px 4px 2px 14px;border-radius:16px;background:var(--soft)}.ekg .ekh{display:flex;align-items:center;gap:11px;margin:0}.ekg .ekh i{width:36px;height:36px;flex:none;border-radius:11px;display:grid;place-items:center;background:light-dark(#fff,#33312f)}.ekg .ekh svg{width:23px;height:23px;fill:none;stroke:light-dark(var(--e1),var(--e2));stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.ekg .ekp{padding-right:10px}.ekg .mut,.ekg .ekmb:not(.da),.ekg .ico,.ekl .ok span{color:light-dark(#45433f,#bdbab4)}.ekg .ekl li:last-child{border:0}
+.ekg .ekp{padding-right:10px}.ekg .mut,.ekg .ekmb:not(.da),.ekg .ico,.ekl .ok span{color:light-dark(#45433f,#bdbab4)}.ekg .ekl li:last-child{border:0}.ekg .ekl li>.ekn:last-child{padding-right:10px}
 #ekl .ekfe:not(:disabled),.ekg .ekp [data-a=mgzu]{background:linear-gradient(135deg,var(--l1,#a6ea2f),var(--l2,#c8fb4f));color:var(--lo,#10160f)}
 .ekg .ekp button:not([aria-pressed=true]):not([data-a=mgzu]){background:light-dark(#fff,#33312f)}
 
@@ -444,3 +444,4 @@ i.mp,.mc-p .bar b{background:var(--mp)}i.mc,.mc-c .bar b{background:var(--mk)}i.
 @media(max-width:350px){.halbe .hfig{width:54px}.halbe .hero{gap:9px;padding:0 12px 0 8px}.halbe .btn{padding:0 11px}.wtz .num{font-size:22px}}.wtz{white-space:nowrap}.wtz .chk{margin-top:-8px;margin-bottom:-8px}
 .tgl{margin:10px 0 16px;display:grid;gap:10px}.tgl li{display:flex;align-items:center;gap:6px;background:var(--soft);border-radius:14px;padding-right:6px}.tgl .tgk{flex:1;min-width:0;margin:0;padding:12px;text-align:left;color:inherit}.tgl .tgk b{display:block}.tgl .tgk small{font-weight:400;color:var(--mut)}.tgh{margin-top:12px;font-size:15px}
 .edz{display:block;margin-top:6px}
+.set.sf{grid-template-columns:28px minmax(0,1fr) minmax(0,1fr)}.set.sf.nokg{grid-template-columns:28px minmax(0,1fr)}.set.sf .num{font-size:20px}#sheet .set.sf input{margin:0}.sfh{margin-top:20px}.sfp{margin:18px 0 12px}.meint{margin:10px 0 0}
