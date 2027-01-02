@@ -623,7 +623,6 @@ function prBanner(e, s) {
 }
 // Zusammenfassung nach dem Training
 let sm = null;
-const FERTIG = '<svg class="hak" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path d="M6.800 12.600l3.600 3.600L17.300 8.800"/></svg>';
 const bestw = w => w.kind ? [] : w.ex.map(e => { const s = record(e, e.sets, w.start); return s && [e.n, setTxt(s, e.u)]; }).filter(Boolean);
 const sumBest = pr => pr.length ? `<div class="prs"><h3>${pr.length === 1 ? 'Neue Bestleistung' : 'Neue Bestleistungen'}</h3><ul>${pr.map(([a, b]) => `<li><span>${esc(a)}</span><b>${b}</b></li>`).join('')}</ul></div>` : '';
 function sumZahl(w) {
@@ -632,7 +631,7 @@ function sumZahl(w) {
   return `<div class="sums">${f.map(([a, b]) => `<div><span class="num">${a}</span><small>${b}</small></div>`).join('')}</div>`;
 }
 // Ein Tag aus „Diese Woche“: was gemacht wurde, sonst was geplant ist oder war
-const tagKopf = (x, sub, ok) => `<div class="tgk"><i class="vk ${col(x.color)}">${kIcon(x)}</i><div><h3>${esc(x.name)}</h3><small>${sub}</small></div>${ok ? FERTIG : ''}</div>`;
+const tagKopf = (x, sub, ok) => `<div class="tgk"><i class="vk ${col(x.color)}">${kIcon(x)}</i><div><h3>${esc(x.name)}</h3><small>${sub}</small></div>${ok ? CHECK : ''}</div>`;
 function tagBlatt(d) {
   const t = iso(), m = monday(d), i = wd(d), l = history().filter(x => x.date === d).sort((a, b) => a.start - b.start), gilt = S.plan && (m !== monday(t) || i >= abTag(m)), pl = gilt ? tagPl(i) : [], offn = gilt ? offenVon(i, l) : [];
   let h = head(day(d).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }));
@@ -755,21 +754,10 @@ const V = {
   heute() {
     const t = iso(), heut = history().filter(w => w.date === t), pl = tagPl(wd(t)), offn = offenVon(wd(t), heut), p = offn[0], schon = p && heut.length ? heut[0] : null, done = p ? null : heut[0], aus = S.plan && !pl.length && !done && !act ? verpasst() : null;
     let h;
-    const x = act || done || p || aus?.p, sets = p ? p.ex.reduce((a, e) => a + e.s, 0) : 0;
     h = hello(offn, done, schon, aus);
     if (!S.plan) h += `<section class="sec"><h2>Welcher Plan passt zu dir?</h2>${splitList()}</section>`;
-    else if (!S.plan.days.length && !act) h += `<section class="hero g"><div class="hfig">${exIcon('Hampelmann')}</div><span class="chip">Dein Plan</span><h2>${esc(S.plan.name)}</h2><p class="meta">Leg jetzt deinen ersten Trainingstag an.</p><div class="acts"><button class="btn" data-a="edit" data-v="">Trainingstag anlegen</button></div></section>`;
-    else if (!act && pl.length > 1) h += duo(pl, offn, heut) + wocheHome();
-    else {
-      const fig = done ? FERTIG : !x ? CUP : x.kind === 'sport' ? sIcon(x.sport) : exIcon(x.ex[0]?.n || 'Hampelmann');
-      h += `<section class="hero ${x ? col(x.color) : 'w'} ${done && !act ? 'fertig' : ''}"><div class="hfig">${fig}</div><span class="chip">${act ? 'Läuft gerade' : done ? 'Geschafft' : aus ? 'Nachholen' : 'Heute'}</span><h2>${esc(x ? x.name : 'Pause')}</h2>`
-        + (act ? `<p class="meta">${act.kind ? 'Mach da weiter, wo du aufgehört hast.' : `Geschaffte Sätze: ${act.ex.reduce((a, e) => a + e.sets.filter(s => s.ok).length, 0)}`}</p><div class="acts"><button class="btn" data-a="gym">Weiter trainieren</button></div>`
-          : done ? `<p class="meta">${done.kind ? doneTxt(done) : `${(n => `${n} ${n === 1 ? 'Satz' : 'Sätze'}`)(done.ex.reduce((a, e) => a + e.sets.length, 0))}${vol(done) ? `, ${fmt(vol(done))} kg bewegt` : ''}`}${weiter() ? `<br>${esc(weiter())}` : ''}</p><button class="link kurs" data-a="other">Noch ein Training machen</button>`
-          : p ? `<p class="meta">${p.kind ? about(p) : `${p.ex.length} ${p.ex.length === 1 ? 'Übung' : 'Übungen'}, ${sets} ${sets === 1 ? 'Satz' : 'Sätze'}`}</p><div class="acts"><button class="btn" data-a="start" data-v="${esc(p.id)}">${p.kind === 'sport' ? 'Als erledigt eintragen' : p.kind ? KIND[p.kind] + ' starten' : 'Training starten'}</button><button class="btn two" data-a="other">Spontan trainieren</button></div>${p.kind === 'hiit' ? `<button class="link kurs" data-a="course" data-v="${esc(p.id)}">Ich mache das als Kurs</button>` : ''}`
-          : aus ? `<p class="meta">Das ist ${aus.tag} ausgefallen.${weiter() ? `<br>${esc(weiter())}` : ''}</p><div class="acts"><button class="btn" data-a="start" data-v="${esc(aus.p.id)}">Heute nachholen</button><button class="btn two" data-a="other">Etwas anderes</button></div>`
-          : `<p class="meta">${esc(weiter()) || 'Heute ist kein Training geplant.'}</p><div class="acts"><button class="btn" data-a="other">Trotzdem trainieren</button></div>`) + '</section>';
-      h += wocheHome();
-    }
+    else if (!S.plan.days.length && !act) h += heutKarte(eine('g', exIcon('Hampelmann'), 'Dein Plan', S.plan.name, 'Leg jetzt deinen ersten Trainingstag an.', 'data-a="edit" data-v=""', 'Trainingstag anlegen'));
+    else h += heutKarte(...heutTeile(offn, heut, pl, aus)) + wocheHome();
     return h + planHint() + kcalHome(t) + crewHome() + (planNeu() || ruheKarte === t ? '' : wiegeHint() || backupHint());
   },
   plan() {
@@ -886,12 +874,26 @@ function wochePlan() {
   }).join('')}</ul>`;
 }
 const tagTxt = d => { const l = WDL.filter((_, i) => tagPl(i).includes(d)); return !l.length ? daySub(d) : l.length < 3 ? l.join(' und ') : l.length === 7 ? 'Jeden Tag' : WD.filter((_, i) => tagPl(i).includes(d)).join(', '); };
-// Zwei Trainings heute: die Karte ist geteilt, jede Hälfte hat ihren eigenen Knopf
-function duo(pl, offn, heut) {
-  return `<section class="duo">${pl.map(p => {
-    const w = offn.includes(p) ? null : heut.find(w => w.dayId === p.id) || heut.find(w => w.kind === p.kind) || heut[0], z = w || p;
-    return `<div class="hero ${col(z.color)} ${w ? 'fertig' : ''}"><div class="hfig">${w ? FERTIG : p.kind === 'sport' ? sIcon(p.sport) : exIcon(p.ex[0]?.n || 'Hampelmann')}</div><span class="chip">${w ? 'Geschafft' : 'Heute'}</span><h2>${esc(z.name)}</h2><p class="meta">${w ? w.kind ? doneTxt(w) : `${w.min} Minuten` : p.kind ? (p.at ? p.at + ' Uhr, ' : '') + daySub(p) : daySub(p)}</p>${w ? '' : `<div class="acts"><button class="btn" data-a="start" data-v="${esc(p.id)}" aria-label="${esc(p.name)} ${p.kind === 'sport' ? 'als erledigt eintragen' : 'starten'}">${p.kind === 'sport' ? 'Als erledigt eintragen' : 'Starten'}</button></div>${p.kind === 'hiit' ? `<button class="link kurs" data-a="course" data-v="${esc(p.id)}">Ich mache das als Kurs</button>` : ''}`}</div>`;
-  }).join('')}<button class="link" data-a="other">${offn.length ? 'Etwas anderes trainieren' : 'Noch ein Training machen'}</button></section>`;
+// Die Karte für heute ist immer gleich groß und gleich aufgebaut: Bild rechts, links Name und Angabe, ein Knopf, darunter ein Link. Zwei Trainings teilen sich dieselbe Fläche.
+const bild = x => x.kind === 'sport' ? sIcon(x.sport) : exIcon(x.ex[0]?.n || 'Hampelmann');
+const heutKarte = (k, links = '') => `<section class="heut">${k}<div class="hli">${links}</div></section>`;
+const eine = (c, fig, chip, name, meta, a, knopf) => `<div class="hero ${c}"><div class="hfig">${fig}</div><span class="chip">${chip}</span><h2 class="${name.length > 18 ? 'lg' : ''}">${esc(name)}</h2><p class="meta">${esc(meta)}</p><div class="acts"><button class="btn" ${a}>${knopf}</button></div></div>`;
+const zahlS = n => `${n} ${n === 1 ? 'Satz' : 'Sätze'}`, minT = n => `${n} ${n === 1 ? 'Minute' : 'Minuten'}`;
+const planT = p => p.kind ? (p.at ? p.at + ' Uhr, ' : '') + daySub(p) : `${p.ex.length} ${p.ex.length === 1 ? 'Übung' : 'Übungen'}, ${zahlS(p.ex.reduce((a, e) => a + e.s, 0))}`;
+const ansehen = w => `data-a="sheet" data-v="tag" data-x="${w.date}"`, starten = p => `data-a="start" data-v="${esc(p.id)}"`;
+function heutTeile(offn, heut, pl, aus) {
+  const link = t => `<button class="link" data-a="other">${t}</button>`, zumPlan = '<button class="link" data-a="tab" data-v="plan">Plan ansehen</button>', kurs = offn.find(p => p.kind === 'hiit'), anders = link('Etwas anderes trainieren') + (kurs ? `<button class="link" data-a="course" data-v="${esc(kurs.id)}">Als HIIT-Kurs</button>` : '');
+  if (act) return [eine(col(act.color), bild(act), 'Läuft gerade', act.name, act.kind ? 'Mach da weiter, wo du aufgehört hast.' : `Geschaffte Sätze: ${act.ex.reduce((a, e) => a + e.sets.filter(s => s.ok).length, 0)}`, 'data-a="gym"', 'Weiter trainieren'), zumPlan];
+  // Offenes geht vor, dann Geschafftes: zuerst das aus dem Plan, dann das neueste. Gezeigt wird in der Reihenfolge des Plans, Extra-Sport davor.
+  const platz = x => pl.findIndex(p => p.id === (x.dayId || x.id)), l = [...offn, ...[...heut].sort((a, b) => (platz(b) >= 0) - (platz(a) >= 0))].slice(0, 2).sort((a, b) => platz(a) - platz(b)), unten = offn.length ? anders : link('Noch ein Training machen');
+  if (l.length > 1) return [`<div class="halbe">${l.map(x => {
+    const ok = !offn.includes(x), was = `<div class="hfig">${bild(x)}</div><span class="hn"><b>${esc(x.name)}</b><small>${ok ? `Geschafft, ${minT(x.min)}` : planT(x)}</small></span>`;
+    return ok ? `<button class="hero ok" ${ansehen(x)}>${was}${CHECK}</button>` : `<div class="hero ${col(x.color)}">${was}<button class="btn" ${starten(x)} aria-label="${esc(x.name)} ${x.kind === 'sport' ? 'als erledigt eintragen' : 'starten'}">${x.kind === 'sport' ? 'Eintragen' : 'Starten'}</button></div>`;
+  }).join('')}</div>`, unten];
+  const x = l[0];
+  if (!x) return aus ? [eine(col(aus.p.color), bild(aus.p), 'Nachholen', aus.p.name, `Das ist ${aus.tag} ausgefallen.`, starten(aus.p), 'Heute nachholen'), anders] : [eine('w', CUP, 'Heute', 'Pause', weiter() || 'Heute ist kein Training geplant.', 'data-a="other"', 'Trotzdem trainieren'), zumPlan];
+  if (offn.length) return [eine(col(x.color), bild(x), 'Heute', x.name, planT(x), starten(x), x.kind === 'sport' ? 'Als erledigt eintragen' : x.kind ? KIND[x.kind] + ' starten' : 'Training starten'), unten];
+  return [eine('ok', bild(x), CHECK + 'Geschafft', x.name, x.kind ? minT(x.min) : `${minT(x.min)}, ${zahlS(x.ex.reduce((a, e) => a + e.sets.length, 0))}`, ansehen(x), 'Ansehen'), unten];
 }
 // Eine Tageskachel: ein Zeichen, oder bei zwei Trainings zwei Hälften. Jeder Eintrag ist [Training, Klasse]
 const kachel = (l, d) => l.length > 1 ? `<i class="halb">${l.slice(0, 2).map(([x, k]) => `<em class="${k}">${kIcon(x)}</em>`).join('')}</i>` : `<i class="${l[0]?.[1] || ''}">${l[0] ? kIcon(l[0][0]) : `<b>${+d.slice(8)}</b>`}</i>`;
@@ -900,8 +902,8 @@ function wocheHome() {
   const tage = WD.map((w, i) => {
     const d = shift(m, i), l = alle.filter(x => x.date === d).sort((a, b) => a.start - b.start), pl = i >= ab ? tagPl(i) : [], offn = i >= ab ? offenVon(i, l) : [], fertig = x => [x, 'done ' + col(x.color)];
     const o = offn.map(p => [p, d >= t ? 'offen ' + col(p.color) : 'aus']), g = l.map(fertig), z = pl.length > 1 && offn.length === 1 && offn[0] === pl[0] ? [...o, ...g] : [...g, ...o];
-    // Sind beide geplant, zuerst diese zeigen, erst danach Extra-Sport
-    z.sort((a, b) => !pl.some(p => p.id === (a[0].dayId || a[0].id)) - !pl.some(p => p.id === (b[0].dayId || b[0].id)));
+    // Gleiche Reihenfolge wie auf der Karte für heute. Bei mehr als zwei geht das aus dem Plan vor
+    const platz = x => pl.findIndex(p => p.id === (x[0].dayId || x[0].id)); z.sort((a, b) => (platz(b) >= 0) - (platz(a) >= 0)).splice(2); z.sort((a, b) => platz(a) - platz(b));
     return `<li class="${d === t ? 'now' : ''}"><button data-a="sheet" data-v="tag" data-x="${d}" aria-label="${WDL[i]}: ${[l.length ? esc(beide(l)) + ', erledigt' : '', offn.length ? esc(beide(offn)) + (d < t ? ', nicht gemacht' : ', geplant') : ''].filter(Boolean).join('. ') || 'Pause'}, ansehen"><span>${w}</span>${kachel(z, d)}</button></li>`;
   }).join('');
   return `<section class="sec"><div class="row"><h2>Diese Woche</h2><p class="wtz"><span class="num">${g ? `${n} von ${g}` : alle.filter(x => x.date >= m && x.date <= t).length}</span> geschafft${g && ok ? CHECK : ''}</p></div><ul class="wt">${tage}</ul></section>`;
