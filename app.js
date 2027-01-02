@@ -275,6 +275,21 @@ const rZut = r => r.z.map(x => { const g = x.g * rz.p, e = `${fmt(g)} ${RML.test
 // Die offene Liste ist entweder die eigene (S.shop) oder eine gemeinsame, die über den Dienst läuft (siehe „Gemeinsame Einkaufslisten“).
 const meinShop = () => ({ r: {}, ok: {}, own: [], alt: [], ...S.shop }), shop = () => { const L = liJetzt(); return L ? { ...liShop(L), alt: meinShop().alt } : meinShop(); };
 const EKB = { o: 'Obst und Gemüse', b: 'Brot und Backwaren', f: 'Fleisch und Fisch', k: 'Kühlregal', v: 'Vorrat', t: 'Tiefkühl', g: 'Getränke', h: 'Haushalt und Drogerie', s: 'Sonstiges' };
+// Zeichen je Bereich, die Farbe steht in app.css unter .ek-<Kürzel>
+const EKI = {
+  o: 'M12 8c-1.800-1.300-6.500-1.300-6.500 4.200 0 4 2.600 7.800 4.700 7.800.8 0 1.200-.4 1.800-.4s1 .4 1.800.4c2.100 0 4.700-3.800 4.700-7.800C18.500 6.700 13.800 6.700 12 8zM12 8c0-2 .8-3.600 2.500-4.500',
+  b: 'M5 10.500C3.500 9.500 3.500 5.500 8 5.500h8c4.500 0 4.500 4 3 5V19H5zM9.500 10v4.500M14.500 10v4.500',
+  f: 'M3.500 7.500C5 9 6 10.500 7 12c-1 1.500-2 3-3.500 4.500M7 12c2-3.500 5-5.500 8-5.500s5 2.500 6 5.500c-1 3-3 5.500-6 5.500S9 15.500 7 12zM16.500 10.500h.01',
+  k: 'M8 3.500h8M8.500 3.500v3L6.500 10v10.500h11V10l-2-3.500v-3M6.500 13h11',
+  v: 'M7 4h10v3.500H7zM7.500 7.500C6 8.500 5.500 9.500 5.500 11v9.500h13V11c0-1.500-.5-2.500-2-3.500M9 13h6v4H9z',
+  t: 'M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M9.500 4.500L12 7l2.500-2.500M9.500 19.500L12 17l2.500 2.500',
+  g: 'M6 8h12l-1.300 12.500H7.300zM12 8l1.500-5H17M6.500 12.500h11',
+  h: 'M9 9.500h5.500c1.500 1.500 2.500 3 2.500 5v6H7v-6c0-2 .5-3.500 2-5zM9.500 9.500V4h6L18 6.500M12 14v3M10.500 15.500h3',
+  s: 'M5.500 8.500h13l1 12h-15zM9 11V7a3 3 0 0 1 6 0v4',
+  z: 'M4 11.500L12 4.500l8 7M6.500 9.500V20h11V9.500M10.500 20v-5h3v5',
+  ok: 'M4 10h16l-1.800 9.500H5.800zM8 10l3-6M16 10l-3-6M9.500 15l2 2 3.500-3.500'
+};
+const ekSvg = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${EKI[k]}"/></svg>`;
 const EKR = [
   ['h', /papier|spül|wasch|putz|reiniger|müll|beutel|folie|seife|shampoo|dusch|zahn|deo\b|creme\b|windel|taschent|küchenrolle|schwamm|batterie|rasier|kerze|serviette|watte|pflaster/],
   ['t', /tiefkühl|\btk\b|pizza|pommes|fischstäbchen|\beis\b|speiseeis/],
@@ -346,13 +361,13 @@ const ekPort = p => `${p} ${p === 1 ? 'Portion' : 'Portionen'}`;
 const ekZeile = x => { const an = x.own && !x.ok && mg.id === x.k.slice(2), t = an ? `${mg.v || '0'} ${EKE[mg.u][num(mg.v) > 1 ? 1 : 0]}` : x.m[0]; return `<li class="${x.ok ? 'ok' : an ? 'an' : ''}">${x.own && !x.ok ? `<button class="ekc" data-a="shopok" data-v="${esc(x.k)}" aria-pressed="false" aria-label="${esc(x.n)} abhaken"><i>${HAKEN}</i></button><button class="ekn" data-a="shopmenge" data-v="${esc(x.k.slice(2))}" aria-expanded="${!!an}"><span>${esc(x.n)}${liVon(x.w)}</span></button>` : `<button class="ekn" data-a="shopok" data-v="${esc(x.k)}" aria-pressed="${x.ok}"><i>${HAKEN}</i><span>${esc(x.n)}${liVon(x.w)}</span>${x.m[0] && (!x.own || x.ok) ? `<b>${x.m[0]}${x.m[1] ? `<small>${x.m[1]}</small>` : ''}</b>` : ''}</button>`}${x.own ? `${x.ok ? '' : `<button class="ekmb ${t ? 'da' : ''}" data-a="shopmenge" data-v="${esc(x.k.slice(2))}" aria-expanded="${!!an}" aria-label="Menge für ${esc(x.n)}${t ? ': ' + t : ''}">${t || 'Menge'}</button>`}<button class="ico" data-a="shopweg" data-v="${esc(x.k.slice(2))}" aria-label="${esc(x.n)} löschen">×</button>` : ''}${an ? ekFeld() : ''}</li>`; };
 function ekListe() {
   const s = shop(), l = ekAlle(), da = l.filter(x => x.ok), of = l.filter(x => !x.ok), ids = Object.keys(s.r).filter(id => REZBY[id]), hat = new Set(s.own.map(o => o.t.toLowerCase())), alt = s.alt.filter(t => !hat.has(t.toLowerCase())).slice(0, 6);
-  const gr = (t, x, c = '') => x.length ? `<h3 class="ekh">${t}</h3>${c}<ul class="ekl">${x.map(ekZeile).join('')}</ul>` : '';
-  return (alt.length ? `<div class="eka"><small>Zuletzt aufgeschrieben</small><div>${alt.map(t => `<button type="button" data-a="shopalt" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>` : '')
+  const gr = (k, t, x) => x.length ? `<section class="ekg ek-${k}"><h3 class="ekh"><i>${ekSvg(k)}</i>${t}</h3><ul class="ekl">${x.map(ekZeile).join('')}</ul></section>` : '', mit = l.filter(x => x.b !== 'z'), fort = mit.filter(x => x.ok).length;
+  return (da.length && mit.length ? `<div class="ekfo"><span>${fort} von ${mit.length} im Korb</span><p class="ekba" aria-hidden="true"><b style="width:${fort / mit.length * 100}%"></b></p></div>` : '') + (alt.length ? `<div class="eka"><small>Zuletzt aufgeschrieben</small><div>${alt.map(t => `<button type="button" class="ek-${ekBereich(t)}" data-a="shopalt" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>` : '')
     + (l.length ? '' : '<p class="empty">' + (liJetzt() ? 'Eure' : 'Deine') + ' Liste ist leer. Schreib oben etwas auf oder nimm die Zutaten aus deinen Rezepten.</p>')
-    + `<button class="btn two wide" data-a="sheet" data-v="shoprez">${ids.length ? `${ids.length} ${ids.length === 1 ? 'Rezept' : 'Rezepte'} auf der Liste` : 'Aus Rezepten füllen'}</button>`
+    + `<button class="btn two wide ekrz" data-a="sheet" data-v="shoprez"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 20h10M7 20v-5.500a4 4 0 0 1-.8-7.900 6 6 0 0 1 11.600 0 4 4 0 0 1-.8 7.900V20"/></svg>${ids.length ? `${ids.length} ${ids.length === 1 ? 'Rezept' : 'Rezepte'} auf der Liste` : 'Aus Rezepten füllen'}</button>`
     + (l.length && !of.some(x => x.b !== 'z') ? '<p class="ekf1"><b>Alles im Korb!</b></p>' : '')
-    + Object.entries(EKB).map(([k, t]) => gr(t, of.filter(x => x.b === k))).join('') + gr('Vielleicht noch zu Hause', of.filter(x => x.b === 'z')) + gr(`Im Korb: ${da.length}`, da)
-    + (l.length ? `<button class="btn wide" style="margin-top:22px" data-a="shopfertig" ${da.length ? '' : 'disabled'}>Einkauf fertig</button><p style="text-align:center;margin-top:8px"><button class="link" data-a="shopleer">Liste leeren</button></p>` : '');
+    + Object.entries(EKB).map(([k, t]) => gr(k, t, of.filter(x => x.b === k))).join('') + gr('z', 'Vielleicht noch zu Hause', of.filter(x => x.b === 'z')) + gr('ok', `Im Korb: ${da.length}`, da)
+    + (l.length ? `<button class="btn wide ekfe" style="margin-top:22px" data-a="shopfertig" ${da.length ? '' : 'disabled'}>Einkauf fertig</button><p style="text-align:center;margin-top:8px"><button class="link" data-a="shopleer">Liste leeren</button></p>` : '');
 }
 // Nimmt man ein Rezept weg, verschwinden auch die Haken der Zutaten, die nur dort vorkamen
 const ekRez = r => { const n = new Set(Object.keys(r).flatMap(id => REZBY[id] ? [...REZBY[id].z.map(z => (EKK[z.n] || [z.n])[0]), ...ekDazu(REZBY[id].dazu || '')] : [])); ekSave({ r, ok: Object.fromEntries(Object.entries(shop().ok).filter(([k]) => n.has(k))) }); };
@@ -422,7 +437,7 @@ const LEUTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3.500 
 // Oben auf der Einkaufsliste: zwischen den Listen wechseln, darunter, mit wem man teilt
 function ekKopf() {
   if (!S.local) return ''; const J = liJetzt(), z = n => n ? `<b class="ekz">${n}</b>` : '', wer = J ? liLeute(J) : [];
-  return `<div class="pf" role="group" aria-label="Einkaufslisten"><button data-a="listwahl" data-v="" aria-pressed="${!J}">Meine Liste${z(ekOffen(meinShop()))}</button>${li.l.map(L => `<button data-a="listwahl" data-v="${L.c}" aria-pressed="${J === L}">${esc(L.t)}${z(ekOffen(liShop(L)))}</button>`).join('')}<button data-a="sheet" data-v="listneu">${li.l.length ? '+ Neu' : '+ Gemeinsame Liste'}</button></div>`
+  return `<div class="pf" role="group" aria-label="Einkaufslisten"><button data-a="listwahl" data-v="" class="lf0" aria-pressed="${!J}">${ekSvg('s')}Meine Liste${z(ekOffen(meinShop()))}</button>${li.l.map((L, i) => `<button data-a="listwahl" data-v="${L.c}" class="lf${i % 4 + 1}" aria-pressed="${J === L}">${LEUTE}${esc(L.t)}${z(ekOffen(liShop(L)))}</button>`).join('')}<button data-a="sheet" data-v="listneu" class="lf${li.l.length % 4 + 1} neu">${li.l.length ? '' : LEUTE}${li.l.length ? '+ Neu' : 'Gemeinsame Liste'}</button></div>`
     + (J ? `<button class="ekwer" data-a="sheet" data-v="liste">${LEUTE}<span>${J.off ? 'Kein Netz. Deine Änderungen gehen später raus.' : wer.length ? `Mit ${esc(wer.join(', '))}` : 'Lade jemanden ein'}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>` : '');
 }
 const liDazu = (c, j) => { const L = { c, t: String(j.t).slice(0, 40), m: j.m, x: j.x, v: j.v, q: {} }; li.l = [...li.l.filter(x => x.c !== c), L]; li.an = c; liMerk(); return L; };
