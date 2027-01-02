@@ -195,7 +195,7 @@ const JF = 'Jumping Fitness', HK = 'HIIT-Kurs', isHK = d => d?.kind === 'sport' 
 const about = d => d.kind === 'sport' ? `${d.at ? d.at + ' Uhr, ' : ''}${d.min} Minuten` : timed(d) ? `${d.at ? d.at + ' Uhr, ' : ''}${d.ex.length} Übungen, ${rnd(d.rounds)}, etwa ${mins(d)} Minuten` : '';
 // Energieverbrauch grob: MET × Körpergewicht × Stunden
 const burn = (met, min) => { const kg = weights().at(-1)?.kg; return kg ? Math.round(met * kg * min / 60 / 10) * 10 : 0; };
-const sIcon = n => exIcon(SPORTBY[n] ? n : 'Laufen');
+const sName = n => SPORTBY[n] || FILM[n] ? n : 'Laufen', sIcon = n => exIcon(sName(n));
 const doneTxt = w => `${w.min} ${w.min === 1 ? 'Minute' : 'Minuten'}${w.kcal ? `, etwa ${fmt(w.kcal)} kcal verbraucht` : ''}`;
 const lastFor = n => { for (const w of history()) { if (w.kind) continue; const e = w.ex.find(e => e.n === n); if (e) return e.sets; } return []; };
 const setTxt = (s, u = '') => s.kg ? `${fmt(s.kg, 2)} kg × ${s.r}${u ? ' ' + UN[u] : ''}` : `${s.r} ${UN[u]}`;
@@ -753,6 +753,8 @@ function saveOnb(o) {
 }
 
 const VIS = 7; // so viele Trainings sind im Verlauf sofort zu sehen
+// Übungen mit Kraftverlauf, zuletzt trainierte zuerst
+const liftNamen = () => [...new Set(history().filter(x => !x.kind).flatMap(w => w.ex.map(e => e.n)))];
 const V = {
   heute() {
     const t = iso(), heut = history().filter(w => w.date === t), pl = tagPl(wd(t)), offn = offenVon(wd(t), heut), p = offn[0], schon = p && heut.length ? heut[0] : null, done = p ? null : heut[0], aus = S.plan && !pl.length && !done && !act ? verpasst() : null;
@@ -782,7 +784,7 @@ ${S.plan.days.length ? '' : '<section class="sec"><p class="empty">Dein Plan ist
       }).join('')}</section>`;
   },
   verlauf() {
-    const t = iso(), h = history(), wk = h.filter(x => x.date > shift(iso(), -7)), names = [...new Set(h.filter(x => !x.kind).flatMap(w => w.ex.map(e => e.n)))];
+    const t = iso(), h = history(), wk = h.filter(x => x.date > shift(iso(), -7)), names = liftNamen();
     if (!names.includes(S.lift)) S.lift = names[0] || '';
     const w = view.clientWidth - 36, lp = h.filter(x => !x.kind && x.ex.some(e => e.n === S.lift)).reverse(), lu = lp.flatMap(x => x.ex).find(e => e.n === S.lift && e.u)?.u || '', bw = !!lu || !lp.some(x => x.ex.some(e => e.n === S.lift && best(e.sets)));
     const lift = lp.map(x => { const e = x.ex.find(e => e.n === S.lift); return { d: x.date, v: bw ? Math.max(...e.sets.map(s => s.r)) : best(e.sets) }; });
@@ -790,7 +792,7 @@ ${S.plan.days.length ? '' : '<section class="sec"><p class="empty">Dein Plan ist
     return `<div class="top"><h1>Verlauf</h1></div>
 <section class="sec"><div class="row"><h2>Deine Serie</h2><button class="link" data-a="sheet" data-v="serie">So zählt sie</button></div><div class="serk ${st.cur ? 'an' : ''}"><div><p><span class="num big">${st.cur}</span> ${st.cur === 1 ? 'Woche' : 'Wochen'} am Stück</p><p class="vstat">${frei1() ? 'Dein Plan startet nächste Woche' : `Diese Woche ${st.now.n} von ${soll()} Einheiten`}${st.now.plus ? `, dazu ${st.now.plus} zusätzlich` : ''}${st.max > st.cur ? `. Längste Serie: ${wochen(st.max)}` : ''}</p></div><svg viewBox="0 0 24 24" aria-hidden="true">${KI.hiit}</svg></div>${calendar()}${serBox()}</section>
 ${h.length ? `<section class="sec" id="vtr"><h2>Trainings</h2><p class="mut">Letzte 7 Tage: ${wk.length} ${wk.length === 1 ? 'Einheit' : 'Einheiten'}, ${(n => `${fmt(n)} ${n === 1 ? 'Minute' : 'Minuten'}`)(wk.reduce((a, x) => a + x.min, 0))}</p>${h.slice(0, S.allw ? h.length : VIS).map((x, i) => `${S.allw && x.date.slice(0, 7) !== h[i - 1]?.date.slice(0, 7) ? `<h3 class="vmon">${day(x.date).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}</h3>` : ''}<details class="vt"><summary><i class="vk ${col(x.color)}">${kIcon(x)}</i><span class="t">${esc(x.name)}<small>${nice(x.date)}${x.kind ? `, ${kName(x)}` : ''}${x.x ? ', zusätzlich' : ''}</small></span><span class="num" style="font-size:22px">${x.min} Min.</span></summary>${x.kind === 'sport' ? `<p>${esc(x.sport)}, ${EFF[x.eff]?.[0].toLowerCase() || 'mittel'}<br><small>${doneTxt(x)}</small></p>` : ''}${x.ex.map(e => `<p>${esc(e.n)}<br><small>${x.kind ? rnd(e.sets.length) + ' je ' + e.sets[0].r + ' Sekunden' : e.sets.map(s => setTxt(s, e.u)).join(', ')}</small></p>`).join('')}${monday(x.date) === monday(t) && S.plan ? `<button class="link" data-a="extra" data-v="${esc(x.id)}">${x.x ? 'Als geplant zählen' : 'Als zusätzlich zählen'}</button><br>` : ''}${!x.kind && x.ex.length ? `<button class="link" data-a="sheet" data-v="satzfix" data-x="${esc(x.id)}">Sätze korrigieren</button><br>` : ''}<button class="link" data-a="delwork" data-v="${esc(x.id)}">Training löschen</button></details>`).join('')}${h.length > VIS ? `<button class="btn two wide vmehr" data-a="allw">${S.allw ? 'Weniger anzeigen' : `Alle ${h.length} anzeigen`}</button>` : ''}</section>` : ''}
-<section class="sec"><h2>Kraft</h2>${names.length ? `<select id="lift" aria-label="Übung" style="margin-top:12px">${names.map(n => `<option ${n === S.lift ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>${lift.length > 1 ? chart('lift', lift, w, { unit: bw ? UN[lu] : 'kg' }) : `<p class="empty">Nach dem zweiten Training mit dieser Übung erscheint die Kurve. Bisher: ${fmt(lift[0].v, 1)} ${bw ? UN[lu] : 'kg'}.</p>`}<small>${lu ? 'Bester Wert in einem Satz.' : bw ? 'Meiste Wiederholungen in einem Satz.' : 'Geschätztes Maximalgewicht für eine Wiederholung, berechnet aus deinem besten Satz.'}</small>` : `<p class="empty">Nach deinem ersten Training siehst du hier, wie du stärker wirst.</p>`}</section>
+<section class="sec"><h2>Kraft</h2>${names.length ? `<button class="liw" data-a="sheet" data-v="lift" aria-label="${esc(S.lift)}, andere Übung wählen">${exIcon(S.lift)}<span>${esc(S.lift)}<small>${lp.length === 1 ? 'Einmal' : lp.length + ' Mal'} trainiert</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.500l6 6l6-6"/></svg></button>${lift.length > 1 ? chart('lift', lift, w, { unit: bw ? UN[lu] : 'kg' }) : `<p class="empty">Nach dem zweiten Training mit dieser Übung erscheint die Kurve. Bisher: ${fmt(lift[0].v, 1)} ${bw ? UN[lu] : 'kg'}.</p>`}<small>${lu ? 'Bester Wert in einem Satz.' : bw ? 'Meiste Wiederholungen in einem Satz.' : 'Geschätztes Maximalgewicht für eine Wiederholung, berechnet aus deinem besten Satz.'}</small>` : `<p class="empty">Nach deinem ersten Training siehst du hier, wie du stärker wirst.</p>`}</section>
 <section class="sec"><div class="vfuss"><button class="vf1" data-a="einst"><span>Einstellungen<small>Name und Körper</small></span></button><button data-a="sheet" data-v="backup"><span>Sicherung<small>${sAn() && sich.at ? `Automatisch, zuletzt ${sichWann()}` : S.settings.backup ? 'Zuletzt ' + nice(S.settings.backup).replace(/^(Heute|Gestern)$/, x => x.toLowerCase()) : 'Noch keine'}</small></span></button>${VERSION ? `<button data-a="sheet" data-v="neu"><span>Was ist neu?<small>Version ${VERSION}</small></span></button>` : ''}</div></section>`;
   },
   koerper() {
@@ -1427,7 +1429,8 @@ const SH = {
   look: k => { const d = tDay(k); return head(esc(d.name)) + `<p class="mut">${timed(d) ? `${daySub(d)}, ${rnd(d.rounds)}, ${d.work} Sekunden ${d.kind === 'mobil' ? 'halten' : 'Belastung'}` : daySub(d)}</p><ul class="lk">${d.ex.map(e => `<li>${exIcon(e.n)}<span>${esc(e.n)}</span>${timed(d) ? '' : `<small>${zielTxt(e)}</small>`}</li>`).join('')}</ul><div class="pbot"><button class="btn wide" data-a="quick" data-v="${k}">Training starten</button><button class="btn two wide" data-a="lookback">Zurück</button></div>`; },
   kind: x => { const i = parseInt(x); return head(WDL[i] ? `Neu am ${WDL[i]}` : 'Was für ein Tag?') + `<div class="bigs">${[['', 'r', 'Bankdrücken', 'Krafttraining', 'Mit Gewichten'], ['hiit', 'y', 'Skater Jumps', 'HIIT', 'Mit Timer'], ['mobil', 'g', 'Weltbeste Dehnung', 'Mobilität', 'Mit Timer'], ['kurs', 'b', HK, 'HIIT-Kurs', 'Im Gym'], ['sport', 'w', 'Fußball', 'Sport', '']].map(([k, c, p, t, sub]) => big('newday', k, c, exIcon(p), t, sub, WDL[i] ? x : '')).join('')}</div>`; },
   sports: m => head('Welche Sportart?') + `<div class="tiles" style="margin-top:14px">${[...SPORTS.map(x => x.n), ...ownSports()].map(n => `<button class="tile" data-a="sport" data-v="${esc(n)}" data-x="${m}">${sIcon(n)}<span>${esc(n)}</span></button>`).join('')}</div><form data-f="ownsport" data-m="${m}">${field('os', 'Andere Sportart', '', 'maxlength="40" placeholder="Zum Beispiel: Bouldern" required')}<button class="btn two wide">Übernehmen</button></form>`,
-  log: () => head(esc(lg.name)) + `<form data-f="log"><div class="lgi">${sIcon(lg.sport)}</div><p class="fl">Wie anstrengend war es?</p><div class="effs" role="group" aria-label="Anstrengung">${Object.entries(EFF).map(([k, e]) => `<button type="button" data-a="eff" data-v="${k}" aria-pressed="${lg.eff == k}">${e[0]}</button>`).join('')}</div><div class="g2">${field('lg-min', 'Dauer in Minuten', lg.min, 'inputmode="numeric" required')}${field('lg-date', 'Datum', lg.date, `type="date" max="${iso()}" required`)}</div><p id="lgk" class="mut" style="margin-top:12px;font-size:14px">${burnTxt()}</p><button class="btn wide">Eintragen</button></form>`,
+  lift: () => { const l = liftNamen(); return head('Welche Übung?') + [...GROUPS.keys(), -1].map(g => [g, l.filter(n => mGruppe(n) === g)]).filter(([, x]) => x.length).map(([g, x]) => `<h3 class="lih">${GROUPS[g] || 'Eigene Übungen'}</h3><div class="tiles">${x.map(n => `<button class="tile" data-a="liftwahl" data-v="${esc(n)}" aria-pressed="${n === S.lift}">${exIcon(n)}<span>${esc(n)}</span>${n === S.lift ? '<b aria-hidden="true">✓</b>' : ''}</button>`).join('')}</div>`).join(''); },
+  log: () => head(esc(lg.name)) + `<form data-f="log"><div class="lgi">${film(sName(lg.sport)) ? exMove(sName(lg.sport)) : sIcon(lg.sport)}</div><p class="fl">Wie anstrengend war es?</p><div class="effs" role="group" aria-label="Anstrengung">${Object.entries(EFF).map(([k, e]) => `<button type="button" data-a="eff" data-v="${k}" aria-pressed="${lg.eff == k}">${e[0]}</button>`).join('')}</div><div class="g2">${field('lg-min', 'Dauer in Minuten', lg.min, 'inputmode="numeric" required')}${field('lg-date', 'Datum', lg.date, `type="date" max="${iso()}" required`)}</div><p id="lgk" class="mut" style="margin-top:12px;font-size:14px">${burnTxt()}</p><button class="btn wide">Eintragen</button></form>`,
   weight: () => {
     const l = weights().at(-1);
     return head('Gewicht eintragen') + `<form data-f="weight"><p class="wgd" id="wgd" role="status">${wgShow()}</p><p class="mut wgl">${l ? `Letzter Eintrag: ${fmt(l.kg, 1)} kg, ${nice(l.date).replace(/^(Heute|Gestern)$/, x => x.toLowerCase())}` : 'Tippe dein Gewicht ein.'}</p>
@@ -2077,6 +2080,7 @@ const A = {
     const ok = await save(`gym-backup-${iso()}.json`, JSON.stringify({ created: new Date().toISOString(), ...backupAlles({ workouts, food, weights, body }) }, null, 1), 'Backup gesichert.');
     if (ok) { put('main', 'settings', { ...S.settings, backup: iso(), bkLater: '' }); if (open?.name === 'backup') { closeSheet(); toast('Backup gesichert.'); } }
   },
+  liftwahl(n) { S.lift = n; closeSheet(); render(); },
   import() { if (ready()) ($('#file', sheet) || $('#file')).click(); },
   async sichan() {
     if (!ready() || sLauf) return; sichMerk({ c: sNeu(16), g: sNeu(20) }); openSheet('backup');
@@ -2251,7 +2255,6 @@ document.addEventListener('change', async e => {
   if (e.target.id === 'm-date') { const d = e.target.value; ms.d = d && d <= iso() ? d : iso(); ms.neu = true; redraw(); return; }
   if (e.target.id === 'w-date') { if (!e.target.value || e.target.value > iso()) e.target.value = iso(); wg.d = e.target.value; $('#wgdt').textContent = nice(wg.d); return; }
   if (e.target.id === 'cfile') { const f = e.target.files[0]; e.target.value = ''; if (f) readPhoto(f); return; }
-  if (e.target.id === 'lift') { S.lift = e.target.value; render(); }
   if (e.target.id === 'file') { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { imp = parseBackup(await f.text()); openSheet('import'); } catch { toast('Das ist keine Backup-Datei dieser App.'); } }
 });
 document.addEventListener('click', e => { if (e.target.id === 'w-date') try { e.target.showPicker?.(); } catch {} });
