@@ -456,3 +456,5 @@ i.mp,.mc-p .bar b{background:var(--mp)}i.mc,.mc-c .bar b{background:var(--mk)}i.
 #gym.w .gh{--on:#fff;background:radial-gradient(120% 150% at 100% 0,#2f6a2b,#14301a 46%,#0c130d)}#gym.w .gp b{background:#b9f34a}#gym.w .gend{background:#b9f34a;color:#10160f}#gym.w .load-bar{--c:#b9f34a}
 .hero.w.frei{background:linear-gradient(145deg,#c8fb4f,#86dd1c);color:#10160f;--on:#10160f}
 .row[hidden]{display:none}.leer .kachel.w.w{width:100%;min-height:170px;padding:16px;margin-top:20px}.leer .kachel b{font-size:26px;max-width:7em}.leer .kachel small{font-size:16px;max-width:11em}.leer .kachel .exi[style]{--S:min(calc(15000px/var(--w)),calc(12600px/var(--h)),240px)}
+/* Im Kurs liegt ein einfarbiger Clip hinter der Figur, so sieht man keine Kante */
+.hp .cg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.hp .cg+.exi{background:none;border-radius:0;inset:3px;width:calc(100% - 6px);height:calc(100% - 6px)}

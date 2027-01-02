@@ -306,12 +306,13 @@ const GERAET = (() => {
 })();
 // Bewegtes Bild, wenn es eines gibt, sonst das Standbild
 const ruhig = matchMedia('(prefers-reduced-motion:reduce)'), dunkel = matchMedia('(prefers-color-scheme:dark)');
-const filmAn = () => document.querySelectorAll('video.exi').forEach(v => { v.muted = true; if (v.paused) v.play().catch(() => {}); });
-const exFilm = n => { setTimeout(filmAn); const f = 'film/' + film(n); return `<video class="exi" src="${f}-${dunkel.matches ? 'd' : 'h'}.mp4" poster="${f}.webp" width="720" height="720" muted autoplay loop playsinline disablepictureinpicture disableremoteplayback role="img" aria-label="${n} in Bewegung"></video>`; };
+const filmAn = () => document.querySelectorAll('video.exi,video.cg').forEach(v => { v.muted = true; if (v.paused) v.play().catch(() => {}); });
+// Im Kurs liegt ein einfarbiger Clip dahinter: Videos zeigen Farben auf jedem Gerät minimal anders als die App, so sieht man keine Kante
+const exFilm = (n, kurs) => { setTimeout(filmAn); const f = 'film/' + film(n, kurs); return (kurs ? `<video class="cg" src="film/grund-${dunkel.matches ? 'd' : 'h'}.mp4" muted autoplay loop playsinline disablepictureinpicture disableremoteplayback aria-hidden="true"></video>` : '') + `<video class="exi" src="${f}-${dunkel.matches ? 'd' : 'h'}.mp4" poster="${f}.webp" width="720" height="720" muted autoplay loop playsinline disablepictureinpicture disableremoteplayback role="img" aria-label="${n} in Bewegung"></video>`; };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) filmAn(); });
 // Fehlt ein Bild, zum Beispiel ohne Netz, erscheint die gezeichnete Figur
 document.addEventListener('error', e => { const t = e.target; if (t.matches?.('img.exi[data-n]')) t.outerHTML = exZeichen(t.dataset.n); }, true);
-const exMove = name => { if (film(name)) return ruhig.matches ? exIcon(name) : exFilm(name); const g = !MOVES[name] && GERAET.get(name); if (!MOVES[name] && !g) return exIcon(name); setTimeout(MV.run); return `<svg class="exi mv ${FEM.cls}" data-mv="${name}" viewBox="${(g || MOVES[name]).vb || (g ? '-3 -4 70 70' : '-7 -15 78 78')}" role="img" aria-label="${name} in Bewegung">${MV.draw(name, 0)}</svg>`; };
+const exMove = (name, kurs) => { if (film(name)) return ruhig.matches ? exIcon(name) : exFilm(name, kurs); const g = !MOVES[name] && GERAET.get(name); if (!MOVES[name] && !g) return exIcon(name); setTimeout(MV.run); return `<svg class="exi mv ${FEM.cls}" data-mv="${name}" viewBox="${(g || MOVES[name]).vb || (g ? '-3 -4 70 70' : '-7 -15 78 78')}" role="img" aria-label="${name} in Bewegung">${MV.draw(name, 0)}</svg>`; };
 
 // ---------- Kurze Anleitungen ----------
 // Übung | Kurzfassung für den Kurs | Schritte, getrennt mit ; | leichtere Variante oder Tipp
